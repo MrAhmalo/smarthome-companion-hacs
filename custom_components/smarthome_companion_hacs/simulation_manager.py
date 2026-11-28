@@ -30,7 +30,15 @@ class SimulationManager:
             if triggers:
                 self._check_triggers(triggers)
 
-        self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_ha_started)
+        self._unsub_started = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_ha_started)
+
+    def unload(self):
+        if self._unsub_triggers:
+            self._unsub_triggers()
+            self._unsub_triggers = None
+        if getattr(self, "_unsub_started", None):
+            self._unsub_started()
+            self._unsub_started = None
 
     async def async_reload_config(self):
         if self._unsub_triggers:

@@ -32,7 +32,7 @@ from .device_helpers import (
     resolve_group_child_entities,
 )
 from .entity_sync import PROTOCOL_LABELS
-from .hybrid_manager import resolve_source_entity_id
+from .hybrid_manager import build_transport_attributes, resolve_source_entity_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,6 +134,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
             sync_hybrid_covers()
             entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_hybrids_updated", sync_hybrid_covers))
+            entry.async_on_unload(hass.bus.async_listen(EVENT_HOMEASSISTANT_STARTED, sync_hybrid_covers))
 
             @callback
             def _cleanup_hc():
@@ -259,11 +260,21 @@ class CompanionGroupCover(CoverEntity):
         self._added = True
         self._update_tracking()
         _listen_start = getattr(self.hass.bus, "async_listen_once", None)
-        self._unsub_start = _listen_start(EVENT_HOMEASSISTANT_STARTED, lambda _e: self._update_tracking()) if callable(_listen_start) else None
+        if callable(_listen_start):
+            @callback
+            def _on_ha_started_cover(_event):
+                self._update_tracking()
+
+            self._unsub_start = _listen_start(EVENT_HOMEASSISTANT_STARTED, _on_ha_started_cover)
+        else:
+            self._unsub_start = None
         cleanup_duplicated_group_entity_id(self.hass, self.entity_id)
 
     async def async_will_remove_from_hass(self) -> None:
         self._added = False
+        ctrl = getattr(self, "_ctrl", None)
+        if ctrl is not None:
+            ctrl.cancel_pending()
         if self._unsub_tracker:
             self._unsub_tracker()
             self._unsub_tracker = None
@@ -296,7 +307,14 @@ class HybridCover(CoverEntity):
 
     def _seed_initial_snapshot(self) -> None:
         h_cfg = (self._store.get_hybrids() or {}).get(self._hybrid_id, {})
-        snap = (h_cfg.get("initial_channel_states") or {}).get("0")
+        snapshots = h_cfg.get("initial_channel_states") or {}
+        idx_key = "0"
+        if isinstance(self._channel_key, str) and self._channel_key.startswith("ch_"):
+            try:
+                idx_key = str(max(0, int(self._channel_key[3:]) - 1))
+            except ValueError:
+                idx_key = "0"
+        snap = snapshots.get(idx_key) or snapshots.get("0")
         if isinstance(snap, dict):
             self._cached_state = snap.get("state")
             self._cached_attrs = dict(snap.get("attributes") or {})
@@ -370,9 +388,8 @@ class HybridCover(CoverEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        if not self._active_proto:
-            return {}
-        return {"active_transport": PROTOCOL_LABELS.get(self._active_proto, self._active_proto)}
+        h_cfg = (self._store.get_hybrids() or {}).get(self._hybrid_id, {})
+        return build_transport_attributes(self.hass, h_cfg, self._ch.get("sources") or {}, self._active_proto, self._store)
 
     def _refresh_cb(self) -> None:
         self._sync_from_active()
@@ -439,6 +456,9 @@ class HybridCover(CoverEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         self._added = False
+        ctrl = getattr(self, "_ctrl", None)
+        if ctrl is not None:
+            ctrl.cancel_pending()
         if self._unsub_tracker:
             self._unsub_tracker()
             self._unsub_tracker = None

@@ -68,11 +68,15 @@ export class DeviceWizard {
   }
 
   destroy() {
+    this._subModalCleanup?.();
+    this._subModalCleanup = null;
     this._cleanupDropdowns();
     this.el?.remove();
   }
 
   _closeWizard() {
+    this._subModalCleanup?.();
+    this._subModalCleanup = null;
     this._cleanupDropdowns();
     this.onClose?.();
   }
@@ -152,10 +156,13 @@ export class DeviceWizard {
         }
       }
 
-      if (!preserveStep0 && this.initialGroupId && this.groups?.[this.initialGroupId]) {
-        this.dialog.hidden = true;
-        this._openGroupModal(this.groups[this.initialGroupId], true);
-        return;
+      if (!preserveStep0 && this.initialGroupId) {
+        if (this.groups?.[this.initialGroupId]) {
+          this.dialog.hidden = true;
+          this._openGroupModal(this.groups[this.initialGroupId], true);
+          return;
+        }
+        this.dialog.hidden = false;
       }
 
       this._render();
@@ -1212,9 +1219,14 @@ export class DeviceWizard {
     };
 
     const closeGroupModal = () => {
+      this._subModalCleanup = null;
       overlay.remove();
       destroyPickers();
       if (isDirect) this._closeWizard();
+    };
+    this._subModalCleanup = () => {
+      overlay.remove();
+      destroyPickers();
     };
     if (isDirect) {
       overlay.style.background = 'transparent';
@@ -1497,6 +1509,14 @@ export class DeviceWizard {
     ];
 
     const destroyModal = () => {
+      this._subModalCleanup = null;
+      areaDd.destroy();
+      catDd.destroy();
+      prefDd.destroy();
+      transportDropdowns.forEach((d) => d.destroy());
+      overlay.remove();
+    };
+    this._subModalCleanup = () => {
       areaDd.destroy();
       catDd.destroy();
       prefDd.destroy();
@@ -1658,8 +1678,9 @@ export class DeviceWizard {
     return fallbackCat || 'schalter';
   }
 
-  _detectSensorType(entity, devName = '') {
-    if (!entity || isOwnIntegrationEntity(entity) || entity.entity_category === 'diagnostic' || entity.entity_category === 'config') {
+  _detectSensorType(entity, devName = '', options = {}) {
+    const allowOwnHybrid = !!options.allowOwnHybrid;
+    if (!entity || (!allowOwnHybrid && isOwnIntegrationEntity(entity)) || entity.entity_category === 'diagnostic' || entity.entity_category === 'config') {
       return 'ignore';
     }
     const st = this.hass?.states?.[entity.entity_id];
@@ -1842,7 +1863,7 @@ export class DeviceWizard {
         && e.entity_category !== 'config'
         && e.entity_category !== 'diagnostic',
     );
-    let controllable = devEntities.filter((e) => isControllableActuator(e));
+    let controllable = devEntities.filter((e) => isControllableActuator(e, { allowOwnHybrid: isHybrid }));
     const reenableIds = new Set();
     if (!controllable.length && !d.isVirtualEntity) {
       const disabledActs = this.entities.filter(
@@ -1870,7 +1891,7 @@ export class DeviceWizard {
       const saved = existingSensors[e.entity_id] || (e.unique_id
         ? Object.values(existingSensors).find((s) => s?.unique_id === e.unique_id)
         : null);
-      const detectedType = this._detectSensorType(e, devLabel);
+      const detectedType = this._detectSensorType(e, devLabel, { allowOwnHybrid: isHybrid });
       const type = saved?.type || (saved?.enabled === false ? 'ignore' : detectedType);
       return {
         entity_id: e.entity_id,
@@ -2632,7 +2653,8 @@ export class DeviceWizard {
     if (this._activeHybridCfg) {
       const masterCh = (this._activeHybridCfg.channels || [])[0];
       const masterEid = masterCh?.master_entity_id || this.channels[0]?.entity_id;
-      const activeProto = masterEid ? this.hass?.states?.[masterEid]?.attributes?.active_transport : null;
+      const activeProtoRaw = masterEid ? this.hass?.states?.[masterEid]?.attributes?.active_transport : null;
+      const activeProto = String(activeProtoRaw || '').trim().toLowerCase();
       const protoTxt = activeProto === 'zigbee' ? 'Zigbee' : activeProto === 'matter' ? 'Matter' : activeProto === 'wlan' ? 'WLAN' : 'Automatisch';
       const globalPref = this.hybridSettings?.preferred_protocol || 'zigbee';
       const globalLabel = globalPref === 'zigbee' ? 'Zigbee' : globalPref === 'matter' ? 'Matter' : 'WLAN';
@@ -2897,6 +2919,10 @@ export class DeviceWizard {
         force_own_row: !!this.forceOwnRow,
         pinned: !!this.pinned,
       };
+      if (this._activeHybridCfg) {
+        nextOptions.hybrid_id = this._activeHybridCfg.id;
+        nextOptions.preferred_protocol = this._hybridPreferredProtocol || null;
+      }
       if (isMultiDevice) {
         nextOptions.display_mode = this.displayMode;
       }
@@ -2930,19 +2956,14 @@ export class DeviceWizard {
       if (res?.save_failed) throw new Error('Speichern im Backend fehlgeschlagen');
 
       if (this._activeHybridCfg) {
-        const nextPref = this._hybridPreferredProtocol || null;
-        const curPref = this._activeHybridCfg.preferred_protocol || null;
-        if (nextPref !== curPref || this.customName !== this._activeHybridCfg.name || (this.selectedAreaId || '') !== (this._activeHybridCfg.area_id || '')) {
-          await this.hass.callWS({
-            type: 'smarthome_companion/hybrids/save',
-            hybrid_id: this._activeHybridCfg.id,
-            name: this.customName,
-            area_id: this.selectedAreaId || '',
-            category: this.selectedCategory,
-            icon: this.customIcon || null,
-            preferred_protocol: nextPref,
-          }).catch((e) => console.warn('[wizard] hybrid sync update failed', e));
-        }
+        this._activeHybridCfg = {
+          ...this._activeHybridCfg,
+          name: this.customName,
+          area_id: this.selectedAreaId || '',
+          category: this.selectedCategory,
+          icon: this.customIcon || null,
+          preferred_protocol: this._hybridPreferredProtocol || null,
+        };
       }
 
       // Persist pin state on dashboard config (for dev:<id> or entity:<id>)
@@ -2967,6 +2988,8 @@ export class DeviceWizard {
 
       // Optimistic cache update so returning to Step 0 immediately reflects the configured device
       this.configuredDevices[d.id] = {
+        ...(this.configuredDevices[d.id] || {}),
+        ...(this._activeHybridCfg ? { hybrid_id: this._activeHybridCfg.id } : {}),
         device_id: d.id,
         category: this.selectedCategory,
         custom_name: this.customName,

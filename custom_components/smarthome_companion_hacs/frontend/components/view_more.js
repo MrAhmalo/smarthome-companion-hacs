@@ -90,7 +90,7 @@ export class MoreView {
     this._trashList = h('div', { class: 'log-list' });
     this._infoSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('more'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('more'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:calendar-month-outline'), 'Wetter, System & Müllplan')),
@@ -102,7 +102,7 @@ export class MoreView {
     this._batList = h('div', { class: 'log-list' });
     this._batSec = h('section', {
       class: 'subview-section', hidden: true,
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('more'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('more'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:battery-charging-80'), 'Batterie-Übersicht'),
@@ -113,7 +113,7 @@ export class MoreView {
     this._helpersWrap = h('div', { class: 'log-list' });
     this._helpersSec = h('section', {
       class: 'subview-section', hidden: true,
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('more'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('more'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:tune-variant'), 'Konfigurierte Helfer')),
@@ -234,7 +234,7 @@ export class MoreView {
     if (this.ctx?.user !== undefined) this.user = this.ctx.user;
     if (this.ctx?.isAdmin !== undefined) this.isAdmin = Boolean(this.ctx.isAdmin);
 
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._infoSec?.toggleAttribute('data-edit-mode', editMode);
     this._batSec?.toggleAttribute('data-edit-mode', editMode);
     this._helpersSec?.toggleAttribute('data-edit-mode', editMode);
@@ -279,7 +279,7 @@ export class MoreView {
 
   _renderTempAndTrash(states) {
     const cards = [];
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     const wId = this._weatherEntity(states);
     const wst = wId ? states[wId] : null;
     if (wst) {
@@ -390,7 +390,7 @@ export class MoreView {
       return h('div', {
         class: 'log-row', style: targetCal ? { cursor: 'pointer' } : {},
         onClick: (e) => {
-          if (this.ctx?.editMode || !targetCal) return;
+          if (this.ctx?.isEditMode?.() || !targetCal) return;
           e.stopPropagation();
           moreInfo(this.el, targetCal);
         },
@@ -529,7 +529,7 @@ export class MoreView {
   _renderHelpers(states) {
     const customHelpers = this.config?.views?.more?.helpers;
     const items = Array.isArray(customHelpers) ? customHelpers : [];
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     const rows = [];
     for (const item of items) {
       const st = states[item.id];

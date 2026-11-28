@@ -703,12 +703,13 @@ class CompanionGroupEnergySensor(CompanionDeltaEnergySensor):
         changed = new_members != self._member_eids
         self._member_eids = new_members
         self._update_meta()
-        # Seed baseline only for newly added members without adding jumps
-        self._seed_or_process_members()
-        if changed and self._added:
-            self._rebind_tracking()
-        if self._added and self.hass and self.entity_id and self.platform is not None:
-            self._schedule_coalesced_write(force=True)
+        # Seed baseline only once added (after _restore_delta_state has loaded persisted total)
+        if self._added:
+            self._seed_or_process_members()
+            if changed:
+                self._rebind_tracking()
+            if self.hass and self.entity_id and self.platform is not None:
+                self._schedule_coalesced_write(force=True)
 
     def _seed_or_process_members(self) -> None:
         now = time.monotonic()

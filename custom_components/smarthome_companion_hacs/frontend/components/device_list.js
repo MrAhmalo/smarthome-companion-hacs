@@ -180,8 +180,9 @@ export function isOwnIntegrationDevice(d, entities = []) {
 export function getPendingChannelsForDevice(device, entities, configuredCfg) {
   if (!configuredCfg || !device) return [];
   if (device.isVirtualEntity) return [];
+  const allowOwnHybrid = isHybridMasterDevice(device);
   const devEntities = entities.filter((e) => e.device_id === device.id && !e.disabled_by);
-  const controllable = devEntities.filter((e) => isControllableActuator(e));
+  const controllable = devEntities.filter((e) => isControllableActuator(e, { allowOwnHybrid }));
   if (!controllable.length) return [];
 
   const subs = configuredCfg.entities?.sub_entities;

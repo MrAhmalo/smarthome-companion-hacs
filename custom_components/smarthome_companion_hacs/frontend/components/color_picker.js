@@ -80,10 +80,22 @@ export class ColorPicker {
       matchWidth: false,
       alignRight: true,
     });
-    setTimeout(() => document.addEventListener('pointerdown', this._onDocClick), 20);
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
+    this._docTimer = setTimeout(() => {
+      this._docTimer = null;
+      if (!this.isOpen) return;
+      document.addEventListener('pointerdown', this._onDocClick);
+    }, 20);
   }
 
   _close() {
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     if (!this.isOpen) return;
     this.isOpen = false;
     this._portalCleanup?.();
@@ -95,6 +107,10 @@ export class ColorPicker {
 
   destroy() {
     this._close();
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     this._portalCleanup?.();
     this._portalCleanup = null;
     document.removeEventListener('pointerdown', this._onDocClick);

@@ -230,7 +230,13 @@ export class IconPicker {
       maxHeight: 340,
       matchWidth: true,
     });
-    setTimeout(() => {
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
+    this._docTimer = setTimeout(() => {
+      this._docTimer = null;
+      if (!this.isOpen) return;
       if (selectInput && window.matchMedia?.('(pointer: fine)').matches) {
         this.textInput.focus();
         if (this.textInput.value) this.textInput.select();
@@ -240,6 +246,10 @@ export class IconPicker {
   }
 
   _close() {
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     if (!this.isOpen) return;
     this.isOpen = false;
     this._portalCleanup?.();
@@ -251,6 +261,10 @@ export class IconPicker {
 
   destroy() {
     this._close();
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     this._portalCleanup?.();
     this._portalCleanup = null;
     document.removeEventListener('pointerdown', this._onDocClick);

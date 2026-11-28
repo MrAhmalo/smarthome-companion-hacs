@@ -404,7 +404,8 @@ export class Room {
       }
     };
 
-    enableGridPointerReorder(this.grid, {
+    this._cleanupReorder?.();
+    this._cleanupReorder = enableGridPointerReorder(this.grid, {
       itemSelector: '.tile',
       handleSelector: '.tile-drag-handle',
       isEnabled: () => !!this.ctx?.isEditMode?.(),
@@ -496,7 +497,7 @@ export class Room {
             area_id: targetRoom.spec.area_id,
             tile_order: order,
             tile_layout: layout,
-          }).catch(() => {});
+          }).catch(() => { });
           return;
         }
 
@@ -515,6 +516,12 @@ export class Room {
         });
       },
     });
+  }
+
+  destroy() {
+    this._cleanupReorder?.();
+    this._cleanupReorder = null;
+    for (const t of this.tiles || []) t?.destroy?.();
   }
 
   setOpen(open) {
@@ -631,8 +638,8 @@ export class Room {
             if (entityId) moreInfo(this.el, entityId);
           },
         },
-        h('span', { class: 'room-status-badge' }, icon(ic)),
-        h('span', { class: 'room-status-val' }, val)),
+          h('span', { class: 'room-status-badge' }, icon(ic)),
+          h('span', { class: 'room-status-val' }, val)),
       });
     };
 

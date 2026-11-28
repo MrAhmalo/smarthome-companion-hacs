@@ -19,10 +19,16 @@ class SunManager:
         self._remove_update_listener = None
 
     async def async_setup(self):
+        self.unload()
         self._remove_update_listener = async_track_time_interval(
             self.hass, self._update_calculations, timedelta(minutes=2)
         )
         self.hass.async_create_task(self._update_calculations())
+
+    def unload(self):
+        if self._remove_update_listener:
+            self._remove_update_listener()
+            self._remove_update_listener = None
         
     async def _update_calculations(self, now=None):
         import homeassistant.util.dt as dt_util
@@ -145,10 +151,11 @@ class SunManager:
                 continue
             try:
                 f_dt = dt_util.parse_datetime(dt_str)
-                if f_dt:
-                    f_dt = dt_util.as_local(f_dt)
             except Exception:
                 continue
+            if f_dt is None:
+                continue
+            f_dt = dt_util.as_local(f_dt)
                 
             f_date = f_dt.date()
             if f_date != today and f_date != tomorrow:

@@ -444,9 +444,10 @@ class CompanionDashboardPanel extends HTMLElement {
     if (!this._headerObserver && sr) {
       this._headerObserver = new MutationObserver(debounce(() => {
         if (!this.isConnected) return;
-        const missingActions = isAdmin && !sr.getElementById('cd-ha-header-actions');
+        const adminNow = this._isAdmin();
+        const missingActions = adminNow && !sr.getElementById('cd-ha-header-actions');
         const missingBanner = this._editMode && !sr.getElementById('cd-ha-header-edit-banner');
-        const unhiddenNative = isAdmin && Array.from(haHeader.actionItems?.children || []).some(
+        const unhiddenNative = adminNow && Array.from(haHeader.actionItems?.children || []).some(
           (el) => el.dataset?.cdHiddenNative !== '1' && this._isNativeAddOrEditAction(el)
         );
         if (missingActions || missingBanner || unhiddenNative) this._syncHeaderPortal();
@@ -638,15 +639,35 @@ class CompanionDashboardPanel extends HTMLElement {
       this._activeRoomId = null;
       this._activeView = 'warning';
     } else if (v && ['security', 'solar', 'blinds', 'auto', 'printer3d', 'more'].includes(v)) {
-      this._activeView = v;
-      this._activeRoomId = null;
-      this._activeWarningView = false;
+      if (this._data && !this._isViewAllowed(v)) {
+        this._activeView = 'overview';
+        this._activeRoomId = null;
+        this._activeWarningView = false;
+        this._pushHash('');
+      } else {
+        this._activeView = v;
+        this._activeRoomId = null;
+        this._activeWarningView = false;
+      }
     } else {
       this._activeView = 'overview';
       this._activeRoomId = null;
       this._activeWarningView = false;
     }
     if (shouldRender && this._data) this._render();
+  }
+
+  _isViewAllowed(viewId) {
+    if (!viewId || viewId === 'overview') return true;
+    const vCfg = this._data?.config?.views?.[viewId];
+    if (!vCfg) return true;
+    if (vCfg.enabled === false) return false;
+    const allowedUsers = vCfg.users || vCfg.visible_users;
+    const uid = this._data?.user?.id;
+    if (Array.isArray(allowedUsers) && allowedUsers.length && uid) {
+      return allowedUsers.includes(uid);
+    }
+    return true;
   }
 
   _pushHash(nextHash) {
@@ -785,6 +806,10 @@ class CompanionDashboardPanel extends HTMLElement {
       if (typeof target === 'string' && target) navigate(target);
       return;
     }
+    if (this._data && !this._isViewAllowed(internal)) {
+      this._toast('Ansicht nicht freigeschaltet', true);
+      return;
+    }
     if (internal === 'warning') {
       this._openWarningDetail();
       return;
@@ -819,16 +844,24 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   async _load() {
+    if (!this.isConnected || !this._hass) return;
     try {
       const res = await this._hass.callWS({ type: 'smarthome_companion/dashboard/get' });
+      if (!this.isConnected) return;
       const serialized = JSON.stringify(res);
       if (serialized === this._serialized && !this._error) return;
       this._serialized = serialized;
       this._error = null;
       this._data = res;
-      this._settingsBtn.hidden = !res.user?.is_admin;
-      this._wizardBtn.hidden = !res.user?.is_admin;
-      this._editBtn.hidden = !res.user?.is_admin;
+      const isAdmin = !!res.user?.is_admin;
+      this._settingsBtn.hidden = !isAdmin;
+      this._wizardBtn.hidden = !isAdmin;
+      this._editBtn.hidden = !isAdmin;
+      if (!isAdmin && this._editMode) {
+        this._editMode = false;
+        this._editBanner?.remove();
+        this._page?.toggleAttribute('data-edit-mode', false);
+      }
       applyGlobalSidebarPinTop(res?.config?.sidebar_pin_top !== false);
       this._syncToolbar();
       this._render();
@@ -862,8 +895,10 @@ class CompanionDashboardPanel extends HTMLElement {
       hass: this._hass,
       presets: config.color_presets || [],
       openState: this._openState,
+      isAdmin: this._isAdmin(),
       onOpenRoom: (areaId) => this._openRoom(areaId),
       onEditRoom: (roomSpec) => this._openRoomEdit(roomSpec),
+      onAddDevice: () => this._openWizard(null),
       onOpenDevice: (deviceId) => {
         this._openWizard(deviceId);
       },
@@ -874,6 +909,12 @@ class CompanionDashboardPanel extends HTMLElement {
       onOpenSettings: () => this._openSettings(),
       isEditMode: () => !!this._editMode,
     };
+
+    if (this._activeView && this._activeView !== 'overview' && !this._isViewAllowed(this._activeView)) {
+      this._activeView = 'overview';
+      this._activeWarningView = false;
+      this._pushHash('');
+    }
 
     // Subview: weather warning detailed view
     if (this._activeWarningView) {
@@ -1124,8 +1165,13 @@ class CompanionDashboardPanel extends HTMLElement {
     this._render();
   }
 
+  _isAdmin() {
+    return !!this._data?.user?.is_admin;
+  }
+
   // ── edit mode ──
   _toggleEditMode() {
+    if (!this._isAdmin()) return;
     this._editMode = !this._editMode;
     this._editBtn?.toggleAttribute('data-active', this._editMode);
     this._editBtn?.classList.toggle('edit-btn-active', this._editMode);
@@ -1151,6 +1197,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
   // ── room edit modal ──
   async _openRoomEdit(roomSpec) {
+    if (!this._isAdmin()) return;
     if (!this._hass || !roomSpec) return;
     this._saveCurrentScroll();
     if (!this._usersCache) {
@@ -1184,6 +1231,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
   // ── device wizard ──
   _openWizard(deviceId = null, groupId = null) {
+    if (!this._isAdmin()) return;
     this._saveCurrentScroll();
     this._wizard?.destroy?.();
     this._wizard = new DeviceWizard({
@@ -1208,6 +1256,7 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   async _moveTileToRoom({ tile, fromAreaId, toAreaId, sourceOrder, sourceLayout, targetOrder, targetLayout }) {
+    if (!this._isAdmin()) return;
     if (!this._hass || !tile || !toAreaId || fromAreaId === toAreaId) return;
     const hass = this._hass;
     const nextAreaVal = toAreaId === '__no_area__' ? '' : toAreaId;
@@ -1216,8 +1265,8 @@ class CompanionDashboardPanel extends HTMLElement {
 
     try {
       if (spec.group_id) {
-        const gRes = await hass.callWS({ type: 'smarthome_companion/groups/list' });
-        const groupCfg = (gRes?.groups || {})[spec.group_id];
+        const gRes = await hass.callWS({ type: 'smarthome_companion/groups/get' });
+        const groupCfg = (gRes || {})[spec.group_id];
         if (groupCfg) {
           await hass.callWS({
             type: 'smarthome_companion/groups/save',
@@ -1320,6 +1369,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
   // ── settings ──
   async _openSettings() {
+    if (!this._isAdmin()) return;
     this._saveCurrentScroll();
     try {
       const [edit, users] = await Promise.all([
@@ -1557,8 +1607,18 @@ function initGlobalSidebarPinTop() {
     const callWS = ha?.hass?.callWS;
     if (typeof callWS === 'function') {
       try {
-        const res = await callWS.call(ha.hass, { type: 'smarthome_companion/dashboard/get' });
-        applyGlobalSidebarPinTop(res?.config?.sidebar_pin_top !== false);
+        let pinEnabled;
+        try {
+          const prefRes = await callWS.call(ha.hass, { type: 'smarthome_companion/dashboard/sidebar_pref' });
+          if (prefRes && typeof prefRes.sidebar_pin_top === 'boolean') {
+            pinEnabled = prefRes.sidebar_pin_top !== false;
+          }
+        } catch (_) { /* fallback to dashboard/get for mocks/legacy */ }
+        if (pinEnabled === undefined) {
+          const res = await callWS.call(ha.hass, { type: 'smarthome_companion/dashboard/get' });
+          pinEnabled = res?.config?.sidebar_pin_top !== false;
+        }
+        applyGlobalSidebarPinTop(pinEnabled);
         return;
       } catch (_) { /* retry briefly if websocket not ready */ }
     }

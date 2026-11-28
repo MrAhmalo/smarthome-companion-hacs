@@ -1,6 +1,6 @@
 // Auto View: Dynamic BMW CarData Entity/Device Discovery & Configurable Volvo Webview (with HTTPS Mixed-Content Guard).
 import {
-  h, icon, isUnavailable, moreInfo, formatState,
+  h, icon, isUnavailable, moreInfo, formatState, safeHttpUrl,
 } from '../lib/util.js';
 
 const _AUTO_UTILITY_RE = /(overcharge|protection|kindersicherung|child_lock|childlock|led_mode|ledmode)/i;
@@ -80,7 +80,7 @@ export class AutoView {
 
     this._bmwSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('auto'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('auto'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:car-electric'), 'Fahrzeug-Status'),
@@ -93,7 +93,7 @@ export class AutoView {
     this._volvoBody = h('div', { style: { display: 'grid', gap: '10px', minWidth: '0' } });
     this._volvoSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('auto'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('auto'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:car-estate'), 'Fahrzeug-Webansicht'),
@@ -109,7 +109,7 @@ export class AutoView {
     if (layout !== undefined) this.layout = layout;
     if (config !== undefined) this.config = config;
     if (ctx !== undefined) this.ctx = ctx;
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._bmwSec?.toggleAttribute('data-edit-mode', editMode);
     this._volvoSec?.toggleAttribute('data-edit-mode', editMode);
     const plate = this.config?.views?.auto?.plate || '';
@@ -239,7 +239,7 @@ export class AutoView {
 
   _renderVolvo() {
     const rawUrl = this.config?.views?.auto?.webview_url ?? '';
-    const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    const url = safeHttpUrl(rawUrl);
     const isHttps = typeof window !== 'undefined' && window.location?.protocol === 'https:';
     const isMixedContent = Boolean(url && isHttps && /^http:/i.test(url));
     const renderKey = `${url}|${isMixedContent}`;
@@ -272,6 +272,7 @@ export class AutoView {
       title: 'Volvo Ansicht',
       loading: 'lazy',
       referrerpolicy: 'no-referrer',
+      sandbox: 'allow-scripts allow-same-origin allow-forms',
     });
     this._volvoBody.replaceChildren(frame);
   }

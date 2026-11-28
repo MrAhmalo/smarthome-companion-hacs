@@ -8,6 +8,9 @@ from typing import Any
 # pyrefly: ignore [missing-import]
 from homeassistant.components.event import EventEntity
 # pyrefly: ignore [missing-import]
+import homeassistant.const as _ha_const
+EVENT_HOMEASSISTANT_STARTED = getattr(_ha_const, "EVENT_HOMEASSISTANT_STARTED", "homeassistant_started")
+# pyrefly: ignore [missing-import]
 from homeassistant.core import callback
 # pyrefly: ignore [missing-import]
 from homeassistant.helpers.event import async_track_state_change_event
@@ -70,6 +73,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     sync_hybrid_events()
     entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_hybrids_updated", sync_hybrid_events))
+    entry.async_on_unload(hass.bus.async_listen(EVENT_HOMEASSISTANT_STARTED, sync_hybrid_events))
 
     @callback
     def _cleanup():
@@ -116,12 +120,25 @@ class HybridEventEntity(EventEntity):
         if self._added:
             self._bind_listeners()
 
-    def _emit_debounced(self, raw_action: Any, proto: str, extra: dict[str, Any] | None = None) -> None:
-        accepted, canon_action = self._debouncer.should_emit(self._event_key, raw_action, proto, now=time.monotonic())
-        if not accepted:
+    def _emit_debounced(
+        self,
+        raw_action: Any,
+        proto: str,
+        extra: dict[str, Any] | None = None,
+        *,
+        source_id: str | None = None,
+        extra_attrs: dict[str, Any] | None = None,
+    ) -> None:
+        accepted, canon_action = self._debouncer.should_emit(
+            self._event_key,
+            raw_action,
+            proto,
+            now=time.monotonic(),
+            source_id=source_id,
+            extra_attrs=extra_attrs,
+        )
+        if not accepted or not canon_action or canon_action not in self._attr_event_types:
             return
-        if canon_action not in self._attr_event_types:
-            canon_action = "other"
         attrs = dict(extra or {})
         attrs["active_transport"] = PROTOCOL_LABELS.get(proto, proto)
         self._trigger_event(canon_action, attrs)
@@ -167,8 +184,17 @@ class HybridEventEntity(EventEntity):
                 proto = ent_to_proto.get(eid or "")
                 if not proto:
                     return
-                raw_type = (new_st.attributes or {}).get("event_type") or "single_press"
-                self._emit_debounced(raw_type, proto, {"source_entity_id": eid})
+                ev_attrs = dict(new_st.attributes or {})
+                raw_type = ev_attrs.get("event_type")
+                if not raw_type:
+                    return
+                self._emit_debounced(
+                    raw_type,
+                    proto,
+                    {"source_entity_id": eid},
+                    source_id=f"{proto}:entity:{eid}",
+                    extra_attrs=ev_attrs,
+                )
 
             self._unsubs.append(async_track_state_change_event(self.hass, list(ent_to_proto.keys()), _on_entity_event))
 
@@ -179,13 +205,36 @@ class HybridEventEntity(EventEntity):
                 for proto, match_cfg in _matchers:
                     dev_id = match_cfg.get("device_id")
                     ieee = match_cfg.get("device_ieee")
-                    if dev_id and data.get("device_id") == dev_id:
-                        raw_act = data.get("click_type") or data.get("command") or data.get("action") or "single_press"
-                        self._emit_debounced(raw_act, proto, {"bus_event": _ev_name})
+                    if dev_id and data.get("device_id") == dev_id and _ev_name == "shelly.click":
+                        raw_act = data.get("click_type")
+                        if not raw_act:
+                            return
+                        ch_id = data.get("channel")
+                        self._emit_debounced(
+                            raw_act,
+                            proto,
+                            {"bus_event": _ev_name},
+                            source_id=f"{proto}:bus:{_ev_name}:{ch_id if ch_id is not None else ''}",
+                        )
                         return
                     if ieee and str(data.get("device_ieee") or "").lower() == str(ieee).lower():
-                        raw_act = data.get("command") or data.get("args") or "single_press"
-                        self._emit_debounced(raw_act, proto, {"bus_event": _ev_name})
+                        cmd = str(data.get("command") or "").strip()
+                        if not cmd:
+                            return
+                        cluster_id = data.get("cluster_id")
+                        # Ignore OnOff/Level/Scenes switch commands unless cluster is MultistateInput (0x0012 / 18) or press keyword
+                        if cluster_id == 18:
+                            args = data.get("args") or {}
+                            raw_val = args.get("press_type") or args.get("value") or cmd
+                        else:
+                            raw_val = cmd
+                        self._emit_debounced(
+                            raw_val,
+                            proto,
+                            {"bus_event": _ev_name},
+                            source_id=f"{proto}:bus:{_ev_name}",
+                            extra_attrs=data.get("args") if isinstance(data.get("args"), dict) else None,
+                        )
                         return
 
             self._unsubs.append(self.hass.bus.async_listen(ev_name, _on_bus_event))

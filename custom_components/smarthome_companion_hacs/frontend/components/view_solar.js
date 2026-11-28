@@ -86,14 +86,14 @@ export class SolarView {
 
     this._flowSec = h('div', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('solar'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-title' }, icon('mdi:transmission-tower'), 'Energiefluss'),
       h('div', { class: 'solar-svg-wrap' }, flowSvg),
       this._kpiWrap);
     this._chartSec = h('div', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('solar'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:chart-areaspline'), '24h Verlauf (PV & Haus)'),
@@ -101,7 +101,7 @@ export class SolarView {
       this._chartWrap);
     this._forecastSec = h('div', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('solar'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-title' }, icon('mdi:weather-sunny'), 'Produktions-Prognose (Ost / West)'),
       this._forecastWrap);
@@ -248,7 +248,7 @@ export class SolarView {
       if (arg1 !== undefined) this.config = arg1;
       if (arg2 !== undefined) this.ctx = arg2;
     }
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._flowSec?.toggleAttribute('data-edit-mode', editMode);
     this._chartSec?.toggleAttribute('data-edit-mode', editMode);
     this._forecastSec?.toggleAttribute('data-edit-mode', editMode);

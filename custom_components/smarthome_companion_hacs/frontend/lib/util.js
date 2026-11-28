@@ -180,49 +180,70 @@ export function getEntityColor(entityId, st, category, specColor) {
   return DOMAIN_COLORS[domain] || '#2196f3';
 }
 
+export function safeHttpUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const parsed = new URL(trimmed, origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch (_) { /* invalid URL */ }
+  return '';
+}
+
+export function safeCssUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /[\r\n]/.test(trimmed)) return '';
+  if (!/^(\/|https?:\/\/|data:image\/(?:png|jpe?g|gif|webp|svg\+xml)[;,])/i.test(trimmed)) return '';
+  const escaped = trimmed.replace(/[\\"]/g, (m) => (m === '"' ? '%22' : '%5C'));
+  return `url("${escaped}")`;
+}
+
 /**
  * Generates a crisp, detailed 3D wheelie bin (Mülltonne) vector SVG.
- * Ensures consistent, high-fidelity rendering on any screen without broken images.
+ * Uses pure SVG DOM nodes (no innerHTML) with validated fill hex to prevent XSS.
  */
 export function renderTrashBin(color = '#ffc107', size = 44) {
-  const hex = resolveColor(color) || color || '#ffc107';
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const candidate = String(resolveColor(color) || color || '#ffc107').trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(candidate) ? candidate : '#ffc107';
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 56 56');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.style.display = 'block';
   svg.style.flexShrink = '0';
-  svg.innerHTML = `
-    <ellipse cx="28" cy="53" rx="18" ry="2.5" fill="rgba(0,0,0,0.35)"/>
-    <!-- Wheels -->
-    <circle cx="15" cy="48" r="5" fill="#1e293b"/>
-    <circle cx="15" cy="48" r="2.2" fill="#94a3b8"/>
-    <circle cx="41" cy="48" r="5" fill="#1e293b"/>
-    <circle cx="41" cy="48" r="2.2" fill="#94a3b8"/>
-    <!-- Body -->
-    <path d="M15 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L21.5 52 C19.5 52 18 50.8 18 49 Z" fill="${hex}"/>
-    <!-- Body 3D shading -->
-    <path d="M15 16 L28 16 L28 52 L21.5 52 C19.5 52 18 50.8 18 49 Z" fill="rgba(255,255,255,0.14)"/>
-    <path d="M28 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L28 52 Z" fill="rgba(0,0,0,0.18)"/>
-    <!-- Body Ribs -->
-    <rect x="22" y="22" width="2.4" height="23" rx="1.2" fill="rgba(0,0,0,0.2)"/>
-    <rect x="22" y="22" width="1.2" height="23" rx="0.6" fill="rgba(255,255,255,0.15)"/>
-    <rect x="26.8" y="22" width="2.4" height="23" rx="1.2" fill="rgba(0,0,0,0.2)"/>
-    <rect x="26.8" y="22" width="1.2" height="23" rx="0.6" fill="rgba(255,255,255,0.15)"/>
-    <rect x="31.6" y="22" width="2.4" height="23" rx="1.2" fill="rgba(0,0,0,0.2)"/>
-    <rect x="31.6" y="22" width="1.2" height="23" rx="0.6" fill="rgba(255,255,255,0.15)"/>
-    <!-- Lid Handle -->
-    <rect x="21" y="5.5" width="14" height="3" rx="1.5" fill="${hex}"/>
-    <rect x="21" y="5.5" width="14" height="1.5" rx="0.75" fill="rgba(255,255,255,0.2)"/>
-    <!-- Lid Body -->
-    <path d="M12 11 C12 9.5 13.5 8.5 15 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L13.5 16 Z" fill="${hex}"/>
-    <path d="M12 11 C12 9.5 13.5 8.5 15 8.5 L28 8.5 L28 16 L13.5 16 Z" fill="rgba(255,255,255,0.15)"/>
-    <path d="M28 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L28 16 Z" fill="rgba(0,0,0,0.15)"/>
-    <!-- Lid Rim -->
-    <rect x="11" y="14" width="34" height="3" rx="1.5" fill="${hex}"/>
-    <rect x="11" y="14" width="34" height="1.2" rx="0.6" fill="rgba(255,255,255,0.25)"/>
-    <rect x="11" y="15.8" width="34" height="1.2" rx="0.6" fill="rgba(0,0,0,0.2)"/>
-  `;
+  const addNode = (tag, attrs) => {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    svg.appendChild(el);
+  };
+  addNode('ellipse', { cx: 28, cy: 53, rx: 18, ry: 2.5, fill: 'rgba(0,0,0,0.35)' });
+  addNode('circle', { cx: 15, cy: 48, r: 5, fill: '#1e293b' });
+  addNode('circle', { cx: 15, cy: 48, r: 2.2, fill: '#94a3b8' });
+  addNode('circle', { cx: 41, cy: 48, r: 5, fill: '#1e293b' });
+  addNode('circle', { cx: 41, cy: 48, r: 2.2, fill: '#94a3b8' });
+  addNode('path', { d: 'M15 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L21.5 52 C19.5 52 18 50.8 18 49 Z', fill: hex });
+  addNode('path', { d: 'M15 16 L28 16 L28 52 L21.5 52 C19.5 52 18 50.8 18 49 Z', fill: 'rgba(255,255,255,0.14)' });
+  addNode('path', { d: 'M28 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L28 52 Z', fill: 'rgba(0,0,0,0.18)' });
+  addNode('rect', { x: 22, y: 22, width: 2.4, height: 23, rx: 1.2, fill: 'rgba(0,0,0,0.2)' });
+  addNode('rect', { x: 22, y: 22, width: 1.2, height: 23, rx: 0.6, fill: 'rgba(255,255,255,0.15)' });
+  addNode('rect', { x: 26.8, y: 22, width: 2.4, height: 23, rx: 1.2, fill: 'rgba(0,0,0,0.2)' });
+  addNode('rect', { x: 26.8, y: 22, width: 1.2, height: 23, rx: 0.6, fill: 'rgba(255,255,255,0.15)' });
+  addNode('rect', { x: 31.6, y: 22, width: 2.4, height: 23, rx: 1.2, fill: 'rgba(0,0,0,0.2)' });
+  addNode('rect', { x: 31.6, y: 22, width: 1.2, height: 23, rx: 0.6, fill: 'rgba(255,255,255,0.15)' });
+  addNode('rect', { x: 21, y: 5.5, width: 14, height: 3, rx: 1.5, fill: hex });
+  addNode('rect', { x: 21, y: 5.5, width: 14, height: 1.5, rx: 0.75, fill: 'rgba(255,255,255,0.2)' });
+  addNode('path', { d: 'M12 11 C12 9.5 13.5 8.5 15 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L13.5 16 Z', fill: hex });
+  addNode('path', { d: 'M12 11 C12 9.5 13.5 8.5 15 8.5 L28 8.5 L28 16 L13.5 16 Z', fill: 'rgba(255,255,255,0.15)' });
+  addNode('path', { d: 'M28 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L28 16 Z', fill: 'rgba(0,0,0,0.15)' });
+  addNode('rect', { x: 11, y: 14, width: 34, height: 3, rx: 1.5, fill: hex });
+  addNode('rect', { x: 11, y: 14, width: 34, height: 1.2, rx: 0.6, fill: 'rgba(255,255,255,0.25)' });
+  addNode('rect', { x: 11, y: 15.8, width: 34, height: 1.2, rx: 0.6, fill: 'rgba(0,0,0,0.2)' });
   return svg;
 }
 
@@ -400,9 +421,19 @@ export function moreInfo(el, entityId) {
 }
 
 export function navigate(path) {
-  if (!path) return;
-  history.pushState(null, '', path);
-  window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+  if (!path || typeof path !== 'string') return;
+  try {
+    const parsed = new URL(path, window.location.origin);
+    if (parsed.origin !== window.location.origin) {
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        window.open(parsed.href, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
+    const localPath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    history.pushState(null, '', localPath);
+    window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+  } catch (_) { /* ignore invalid paths */ }
 }
 
 /** Toggle an entity the way the HA tile card does. */
@@ -544,7 +575,7 @@ export function preserveScroll(scrollEl, fn) {
  * Returns a cleanup callback to restore `menuEl` and detach listeners.
  */
 export function positionFloatingMenu(anchorEl, menuEl, opts = {}) {
-  if (!anchorEl || !menuEl) return () => {};
+  if (!anchorEl || !menuEl) return () => { };
   const {
     minWidth = 0,
     maxWidth = null,
@@ -724,19 +755,19 @@ export function showConfirmDialog(anchorOrRoot, opts = {}) {
       'aria-modal': 'true',
       'aria-label': title,
     },
-    h('div', { class: 'dialog-head' },
-      icon(danger ? 'mdi:alert-outline' : 'mdi:help-circle-outline'),
-      h('h2', {}, title),
-      h('button', {
-        type: 'button',
-        class: 'icon-btn',
-        'aria-label': 'Schließen',
-        onClick: () => finish(false),
-      }, icon('mdi:close'))),
-    message ? h('div', { class: 'dialog-body confirm-modal-body' },
-      h('p', { class: 'confirm-modal-msg' }, message)) : null,
-    h('div', { class: 'dialog-foot' },
-      h('div', { class: 'dialog-foot-actions' }, cancelBtn, confirmBtn)));
+      h('div', { class: 'dialog-head' },
+        icon(danger ? 'mdi:alert-outline' : 'mdi:help-circle-outline'),
+        h('h2', {}, title),
+        h('button', {
+          type: 'button',
+          class: 'icon-btn',
+          'aria-label': 'Schließen',
+          onClick: () => finish(false),
+        }, icon('mdi:close'))),
+      message ? h('div', { class: 'dialog-body confirm-modal-body' },
+        h('p', { class: 'confirm-modal-msg' }, message)) : null,
+      h('div', { class: 'dialog-foot' },
+        h('div', { class: 'dialog-foot-actions' }, cancelBtn, confirmBtn)));
 
     overlayEl = h('div', {
       class: 'overlay confirm-overlay',
@@ -795,7 +826,7 @@ export function resolveInternalView(itemOrPath) {
  * Uses pointer capture exclusively on `handleSelector` so vertical scrolling stays smooth.
  */
 export function enablePointerReorder(listEl, { itemSelector = '[data-reorder-item]', handleSelector = '.drag-handle', onMove }) {
-  if (!listEl || typeof onMove !== 'function') return () => {};
+  if (!listEl || typeof onMove !== 'function') return () => { };
   let active = null;
 
   const onPointerDown = (e) => {
@@ -814,7 +845,7 @@ export function enablePointerReorder(listEl, { itemSelector = '[data-reorder-ite
     const rects = items.map((el) => el.getBoundingClientRect());
     const scrollEl = listEl.closest?.('.dialog-body') || null;
     item.setAttribute('data-dragging', '');
-    try { handle.setPointerCapture?.(e.pointerId); } catch {}
+    try { handle.setPointerCapture?.(e.pointerId); } catch { }
 
     active = {
       pointerId: e.pointerId,
@@ -874,7 +905,7 @@ export function enablePointerReorder(listEl, { itemSelector = '[data-reorder-ite
   const cleanup = (commit) => {
     if (!active) return;
     if (active.raf) cancelAnimationFrame(active.raf);
-    try { active.handle.releasePointerCapture?.(active.pointerId); } catch {}
+    try { active.handle.releasePointerCapture?.(active.pointerId); } catch { }
     active.item.removeAttribute('data-dragging');
     active.item.style.transform = '';
     active.items.forEach((el) => {
@@ -923,7 +954,7 @@ export function enableGridPointerReorder(gridEl, {
   onCancel,
   onReorder,
 } = {}) {
-  if (!gridEl || typeof onReorder !== 'function') return () => {};
+  if (!gridEl || typeof onReorder !== 'function') return () => { };
   let active = null;
   let suppressClickUntil = 0;
 
@@ -1140,7 +1171,7 @@ export function enableGridPointerReorder(gridEl, {
     active.started = true;
     active.moved = true;
     if (active.holdTimer) { clearTimeout(active.holdTimer); active.holdTimer = 0; }
-    try { active.captureTarget.setPointerCapture?.(active.pointerId); } catch {}
+    try { active.captureTarget.setPointerCapture?.(active.pointerId); } catch { }
     onDragStart?.({ itemEl: active.item, sourceGrid: active.sourceGrid });
     active.ghost = createGhost(active.item);
     active.item.setAttribute('data-dragging', '');
@@ -1362,7 +1393,7 @@ export function enableGridPointerReorder(gridEl, {
     const intent = active.lastIntent;
     const partnerEl = active.lastPartnerEl;
     if (wasStarted) {
-      try { active.captureTarget.releasePointerCapture?.(active.pointerId); } catch {}
+      try { active.captureTarget.releasePointerCapture?.(active.pointerId); } catch { }
       active.item.removeAttribute('data-dragging');
       active.item.classList.remove('tile-drag-slot');
       active.ghost?.remove();

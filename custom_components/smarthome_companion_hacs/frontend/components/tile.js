@@ -1,7 +1,7 @@
 // Tile component: one entity as a HA-tile-like card (lights, switches, covers, climate, media, sensors).
 import {
   h, icon, editBorder, domainOf, entityIcon, isActive, isUnavailable, stateLabel, numeric, moreInfo, toggleEntity,
-  isToggleable, resolveColor, effectiveCategory, getEntityColor, setSliderVal, parseChannelKey,
+  isToggleable, resolveColor, effectiveCategory, getEntityColor, setSliderVal, parseChannelKey, safeCssUrl,
 } from '../lib/util.js';
 
 const COLOR_MODES = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
@@ -396,8 +396,9 @@ export class Tile {
   _updateMedia(st, unavailable) {
     const art = st?.attributes?.entity_picture;
     const playing = !!st && ['playing', 'paused'].includes(st.state);
-    if (art && playing) {
-      this.el.style.backgroundImage = `url("${art}")`;
+    const cssUrl = (art && playing) ? safeCssUrl(art) : '';
+    if (cssUrl) {
+      this.el.style.backgroundImage = cssUrl;
       this.el.dataset.art = '1';
     } else {
       this.el.style.backgroundImage = '';
@@ -654,9 +655,25 @@ export class GroupTile {
         }
         e.stopPropagation();
         e.preventDefault();
-        this.ctx.onOpenGroup?.(this.spec.group_id);
+        if (this.spec.device_id && !this.spec.group_id) {
+          this.ctx.onOpenDevice?.(this.spec.device_id);
+        } else {
+          this.ctx.onOpenGroup?.(this.spec.group_id);
+        }
       }
     }, true);
+  }
+
+  destroy() {
+    if (this._stragglerTimer) {
+      clearTimeout(this._stragglerTimer);
+      this._stragglerTimer = null;
+    }
+    if (this._stragglerClearTimer) {
+      clearTimeout(this._stragglerClearTimer);
+      this._stragglerClearTimer = null;
+    }
+    for (const c of this.children || []) c?.destroy?.();
   }
 
   _toggleOpen() {
@@ -698,6 +715,10 @@ export class GroupTile {
     }
 
     if (this._stragglerTimer) clearTimeout(this._stragglerTimer);
+    if (this._stragglerClearTimer) {
+      clearTimeout(this._stragglerClearTimer);
+      this._stragglerClearTimer = null;
+    }
     this._stragglerTimer = setTimeout(() => {
       this._stragglerTimer = null;
       if (!this.hass) return;
@@ -712,7 +733,8 @@ export class GroupTile {
         if (sLights.length) this.hass.callService('light', service, { entity_id: sLights });
         if (sOthers.length) this.hass.callService('homeassistant', service, { entity_id: sOthers });
       }
-      setTimeout(() => {
+      this._stragglerClearTimer = setTimeout(() => {
+        this._stragglerClearTimer = null;
         if (this.hass && Date.now() >= this._optimisticUntil) {
           this._optimisticOn = null;
           this._optimisticUntil = 0;

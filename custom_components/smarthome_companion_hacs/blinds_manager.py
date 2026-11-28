@@ -3,7 +3,7 @@ from datetime import timedelta, datetime, time
 # pyrefly: ignore [missing-import]
 from homeassistant.helpers.event import async_track_time_interval, async_track_state_change_event
 # pyrefly: ignore [missing-import]
-from homeassistant.core import Context
+from homeassistant.core import Context, callback
 # pyrefly: ignore [missing-import]
 import homeassistant.util.dt as dt_util
 from .const import DOMAIN
@@ -432,12 +432,23 @@ class BlindsManager:
         cal_states = self.hass.states.async_all("calendar")
         calendar_ids = [s.entity_id for s in cal_states]
         if calendar_ids:
+            @callback
+            def _on_calendar_change(event):
+                self.hass.async_create_task(self._update_holidays())
+
             self._calendar_unsub = async_track_state_change_event(
-                self.hass, calendar_ids, lambda event: self.hass.async_create_task(self._update_holidays())
+                self.hass, calendar_ids, _on_calendar_change
             )
-            
+
         # Initial call for holiday evaluation
         self.hass.async_create_task(self._update_holidays())
+
+    def unload(self):
+        for attr in ("_regular_unsub", "_watchdog_unsub", "_state_change_unsub", "_calendar_unsub"):
+            unsub = getattr(self, attr, None)
+            if unsub:
+                unsub()
+                setattr(self, attr, None)
 
     async def _update_holidays(self):
         now = dt_util.now()
@@ -699,8 +710,10 @@ class BlindsManager:
         leaves = self.sun_manager.facade_times.get("today", {}).get(direction, {}).get("leaves")
         
         if enters and plan_date > enters.date():
-            enters = enters + timedelta(days=(plan_date - enters.date()).days)
-            leaves = leaves + timedelta(days=(plan_date - leaves.date()).days)
+            day_shift = (plan_date - enters.date()).days
+            enters = enters + timedelta(days=day_shift)
+            if leaves is not None:
+                leaves = leaves + timedelta(days=(plan_date - leaves.date()).days)
             
         is_shading = False
         target_position = None
@@ -1036,8 +1049,10 @@ class BlindsManager:
             shading_start = None
             shading_end = None
             if is_shading:
-                shading_start = dt_util.parse_datetime(plan.get("start_time"))
-                shading_end = dt_util.parse_datetime(plan.get("end_time"))
+                start_raw = plan.get("start_time")
+                end_raw = plan.get("end_time")
+                shading_start = dt_util.parse_datetime(start_raw) if isinstance(start_raw, str) and start_raw else None
+                shading_end = dt_util.parse_datetime(end_raw) if isinstance(end_raw, str) and end_raw else None
             
             is_shading_time = is_shading and shading_start and shading_end and shading_start <= now < shading_end
             
@@ -1061,7 +1076,7 @@ class BlindsManager:
                         action_type = "shading"
                         mem["shading_log_details"] = {
                             "Temperatur Max Heute": f"{plan.get('today_max')} °C",
-                            "Sonnenintensität": f"{plan.get('max_intensity'):.0f} W/m²"
+                            "Sonnenintensität": f"{float(plan.get('max_intensity') or 0.0):.0f} W/m²"
                         }
                 else:
                     target_position = effective_ventilation_pos
@@ -1072,7 +1087,7 @@ class BlindsManager:
                     action_type = "shading"
                     mem["shading_log_details"] = {
                         "Temperatur Max Heute": f"{plan.get('today_max')} °C",
-                        "Sonnenintensität": f"{plan.get('max_intensity'):.0f} W/m²"
+                        "Sonnenintensität": f"{float(plan.get('max_intensity') or 0.0):.0f} W/m²"
                     }
                 elif open_enabled and not is_night:
                     target_position = 100

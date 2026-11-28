@@ -18,7 +18,9 @@ class IrrigationManager:
         self.config = {}
         self.running_zones = {}
         self.sensor_history = {}
+        self._timer_unsub = None
         self._sensor_unsub = None
+        self._valve_unsub = None
         self._fast_timer_unsub = None
         self._last_checked_date = None
         self._heat_override_active_yesterday = False
@@ -154,6 +156,13 @@ class IrrigationManager:
                 self.hass, list(valve_ids), self._async_valve_changed
             )
 
+    def unload(self):
+        for attr in ("_timer_unsub", "_fast_timer_unsub", "_sensor_unsub", "_valve_unsub"):
+            unsub = getattr(self, attr, None)
+            if unsub:
+                unsub()
+                setattr(self, attr, None)
+
     async def _async_valve_changed(self, event):
         """Handle valve state changes (e.g. turned on outside the app)."""
         entity_id = event.data.get("entity_id")
@@ -241,14 +250,13 @@ class IrrigationManager:
         config_changed = False
         now_str = dt_util.now().isoformat()
         for zone_id, reason in zones_to_stop:
-            if zone_id not in self.running_zones:
+            run_data = self.running_zones.pop(zone_id, None)
+            if not run_data:
                 continue
-            
-            is_manual = self.running_zones[zone_id].get("is_manual", False)
-            valve = self.running_zones[zone_id]["valve_entity"]
+
+            valve = run_data["valve_entity"]
             _LOGGER.info(f"Zone {zone_id} stopped. Reason: {reason}.")
             await self._turn_off_valve(valve)
-            del self.running_zones[zone_id]
             
             zone = next((z for z in self.config.get("zones", []) if z.get("id") == zone_id), None)
             if zone:
@@ -283,9 +291,11 @@ class IrrigationManager:
             # If no specific duration given, default to the max global runtime
             duration_minutes = self.config.get("max_manual_runtime_minutes", 60)
             
-        # Ensure it does not exceed the global max manual runtime
-        max_runtime = self.config.get("max_manual_runtime_minutes", 60)
-        if duration_minutes > max_runtime:
+        # Ensure valid bounded manual runtime
+        max_runtime = max(1, int(self.config.get("max_manual_runtime_minutes", 60)))
+        if duration_minutes <= 0:
+            duration_minutes = 1
+        elif duration_minutes > max_runtime:
             duration_minutes = max_runtime
 
         if not valve_entity:
@@ -613,7 +623,7 @@ class IrrigationManager:
             # Detect externally-toggled manual run
             if valve_entity and zone_id not in self.running_zones and zone_id not in stopped_zone_ids:
                 valve_state = self.hass.states.get(valve_entity)
-                if valve_state and valve_state.state == "on":
+                if valve_state and valve_state.state in ("on", "open"):
                     _LOGGER.info(f"Detected external manual turn-on for '{name}'.")
                     max_runtime = self.config.get("max_manual_runtime_minutes", 60)
                     self.running_zones[zone_id] = {

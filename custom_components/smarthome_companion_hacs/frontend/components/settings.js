@@ -559,6 +559,7 @@ export class Settings {
 
         // Tile reorder + visibility
         const tilesListWrap = h('div', { class: 'reorder-items sub-tiles-list' });
+        let tileDndStop = null;
         const moveTile = (from, to) => {
           if (from < 0 || to < 0 || from >= room.tiles.length || to >= room.tiles.length || from === to) return;
           const [t] = room.tiles.splice(from, 1);
@@ -567,6 +568,8 @@ export class Settings {
         };
 
         const renderTiles = () => {
+          tileDndStop?.();
+          tileDndStop = null;
           tilesListWrap.replaceChildren(...room.tiles.map((t, ti) => {
             const tileKey = `tile:${room.area_id}:${t.key}`;
             const usersOpen = this._openRowKeys.has(tileKey);
@@ -590,7 +593,7 @@ export class Settings {
                   () => { t.hidden = !t.hidden; renderTiles(); })),
               usersOpen ? h('div', { class: 'sub-tile-users' }, this._usersField(t.users, 'Sichtbar für')) : null);
           }));
-          this._trackDnd(enablePointerReorder(tilesListWrap, {
+          tileDndStop = this._trackDnd(enablePointerReorder(tilesListWrap, {
             itemSelector: '.sub-tile-card',
             handleSelector: '.drag-handle',
             onMove: moveTile,
@@ -688,7 +691,10 @@ export class Settings {
     const chip = h('span', { class: 'badge-preview-chip' });
     const refresh = () => {
       const st = b.entity_id ? this.hass?.states?.[b.entity_id] : null;
-      const col = resolveColor(b.color) || 'var(--cd-accent)';
+      const rawCol = resolveColor(b.color) || 'var(--cd-accent)';
+      const col = /^(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9_-]+\)|rgb\([^;{}]+\))$/.test(String(rawCol).trim())
+        ? String(rawCol).trim()
+        : 'var(--cd-accent)';
       const ic = b.icon || st?.attributes?.icon || 'mdi:tag-outline';
       const label = b.name || st?.attributes?.friendly_name || b.entity_id || 'Status-Badge';
       const showName = b.show_name !== false;
@@ -911,9 +917,9 @@ export class Settings {
           this._check(vc, 'enabled', 'Aktiviert')),
         h('div', { class: 'fields' },
           ...(v.id === 'auto' ? [
-            this._text(vc, 'plate', 'Kennzeichen (optional)', { placeholder: 'GV-JM-13' }),
-            this._text(vc, 'entity_prefix', 'Entitäten-Präfix (optional)', { placeholder: 'bmw / cardata' }),
-            this._text(vc, 'webview_url', 'Fahrzeug-Webansicht URL (optional)', { placeholder: 'http://192.168.178.188:6176/' }),
+            this._text(vc, 'plate', 'Kennzeichen (optional)', { placeholder: 'XX-AB-123' }),
+            this._text(vc, 'entity_prefix', 'Entitäten-Präfix (optional)', { placeholder: 'z. B. bmw / cardata' }),
+            this._text(vc, 'webview_url', 'Fahrzeug-Webansicht URL (optional)', { placeholder: 'https://...' }),
           ] : []),
           ...(v.id === 'security' ? [
             this._entity(vc, 'alarm_entity', 'Alarmanlage (optional)', { domain: 'alarm_control_panel' }),

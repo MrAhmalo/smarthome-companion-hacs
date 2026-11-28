@@ -1,7 +1,7 @@
 // Special cards: header badges, smoke alerts, weather warning, trash, persons, announcement, bottom navigation.
 import {
   h, icon, domainOf, entityIcon, isUnavailable, stateLabel, numeric, moreInfo, navigate, resolveColor, renderTrashBin,
-  resolveInternalView, isActive, toggleEntity,
+  resolveInternalView, isActive, toggleEntity, safeCssUrl,
 } from '../lib/util.js';
 
 const allowed = (users, userId) => !users || users.length === 0 || users.includes(userId);
@@ -508,7 +508,8 @@ export class PersonCards {
       const nextKey = `${pic}|${nameTxt}|${lbl}`;
       if (item.key === nextKey) continue;
       item.key = nextKey;
-      const avatar = h('div', { class: 'avatar', style: pic ? { backgroundImage: `url("${pic}")` } : {} }, pic ? null : icon('mdi:account'));
+      const cssPic = safeCssUrl(pic);
+      const avatar = h('div', { class: 'avatar', style: cssPic ? { backgroundImage: cssPic } : {} }, cssPic ? null : icon('mdi:account'));
       el.replaceChildren(avatar, h('div', {},
         h('div', { class: 'p-name' }, nameTxt),
         h('div', { class: 'p-state' }, lbl)));

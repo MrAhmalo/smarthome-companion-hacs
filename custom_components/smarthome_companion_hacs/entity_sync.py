@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 import re
+import tempfile
 
 from .const import DOMAIN
 
@@ -840,11 +842,31 @@ def _category_for_key(key: str) -> str:
 def _collect_yaml_targets(config_dir: Path) -> list[tuple[Path, str]]:
     """Collect Home Assistant YAML config files mapped to their reload category."""
     resolved_root = config_dir.resolve()
-    targets: list[tuple[Path, str]] = [
-        (config_dir / "automations.yaml", "automation"),
-        (config_dir / "scripts.yaml", "script"),
-        (config_dir / "scenes.yaml", "scene"),
-    ]
+    targets: list[tuple[Path, str]] = []
+    seen: set[Path] = set()
+
+    def _add_file(path: Path, category: str) -> None:
+        try:
+            rp = path.resolve()
+            rel_parts = rp.relative_to(resolved_root).parts
+        except ValueError:
+            return
+        if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
+            return
+        if any(part.startswith(".") for part in rel_parts):
+            return
+        if rel_parts and rel_parts[0] == "blueprints":
+            return
+        if rp not in seen:
+            seen.add(rp)
+            targets.append((path, category))
+
+    for root_name, category in (
+        ("automations.yaml", "automation"),
+        ("scripts.yaml", "script"),
+        ("scenes.yaml", "scene"),
+    ):
+        _add_file(config_dir / root_name, category)
 
     dir_specs = [
         (config_dir / "automations", "automation"),
@@ -853,32 +875,14 @@ def _collect_yaml_targets(config_dir: Path) -> list[tuple[Path, str]]:
         (config_dir / "script", "script"),
         (config_dir / "scenes", "scene"),
         (config_dir / "scene", "scene"),
-        (config_dir / "blueprints" / "automation", "automation"),
-        (config_dir / "blueprints" / "script", "script"),
-        (config_dir / "blueprints" / "template", "template"),
         (config_dir / "packages", "all"),
     ]
-    seen: set[Path] = {p.resolve() for p, _ in targets}
-
-    def _add_file(path: Path, category: str) -> None:
-        try:
-            rp = path.resolve()
-            rp.relative_to(resolved_root)
-        except ValueError:
-            return
-        if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
-            return
-        if any(part.startswith(".") for part in rp.relative_to(resolved_root).parts):
-            return
-        if rp not in seen:
-            seen.add(rp)
-            targets.append((path, category))
 
     for folder, category in dir_specs:
         for file_path in _iter_yaml_files(folder):
             _add_file(file_path, category)
 
-    # Parse !include* directives from configuration.yaml (and configuration.yaml itself)
+    # Parse !include* directives from configuration.yaml (without overwriting third-party blueprints)
     main_cfg = config_dir / "configuration.yaml"
     if main_cfg.is_file():
         try:
@@ -896,16 +900,38 @@ def _collect_yaml_targets(config_dir: Path) -> list[tuple[Path, str]]:
             _LOGGER.debug("Could not inspect configuration.yaml includes: %s", err)
         _add_file(main_cfg, "all")
 
-    # Any custom blueprint directories directly under blueprints/
-    blueprints_root = config_dir / "blueprints"
-    for file_path in _iter_yaml_files(blueprints_root):
-        _add_file(file_path, "all")
-
     return targets
 
 
+def _atomic_write_text(file_path: Path, content: str) -> None:
+    """Write text atomically via temp file in same directory + os.replace."""
+    fd, tmp_path_str = tempfile.mkstemp(
+        dir=str(file_path.parent),
+        prefix=f".{file_path.name}.",
+        suffix=".tmp",
+    )
+    tmp_path = Path(tmp_path_str)
+    try:
+        try:
+            st = file_path.stat()
+            os.chmod(tmp_path, st.st_mode & 0o777)
+        except OSError:
+            pass
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, file_path)
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def _sync_yaml_configs_sync(config_dir: Path, id_map: dict[str, str]) -> dict[str, list[str]]:
-    """Synchronize entity IDs in HA automations, blueprint connections, scripts, scenes, blueprints, and packages."""
+    """Synchronize entity IDs in HA automations, scripts, scenes, and packages."""
     pattern = _build_entity_id_pattern(id_map)
     if pattern is None:
         return {}
@@ -919,7 +945,7 @@ def _sync_yaml_configs_sync(config_dir: Path, id_map: dict[str, str]) -> dict[st
             updated_text, changed = replace_entity_ids_in_text(raw_text, id_map, pattern)
             if not changed:
                 continue
-            file_path.write_text(updated_text, encoding="utf-8")
+            _atomic_write_text(file_path, updated_text)
             updated_by_category.setdefault(category, []).append(str(file_path.relative_to(config_dir)))
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Could not sync %s for %s: %s", file_path, id_map, err)
@@ -946,6 +972,7 @@ async def async_sync_renamed_entities(hass, store, id_map: dict[str, str]) -> bo
     lock = domain_data.setdefault("entity_sync_lock", asyncio.Lock())
 
     store_changed = False
+    hybrids_changed = False
     updated_by_category: dict[str, list[str]] = {}
 
     async with lock:
@@ -957,10 +984,14 @@ async def async_sync_renamed_entities(hass, store, id_map: dict[str, str]) -> bo
                 if changed:
                     store.data[section] = updated
                     store_changed = True
+                    if section == "hybrids":
+                        hybrids_changed = True
 
         if store_changed:
             await store.async_save()
             hass.bus.async_fire(f"{DOMAIN}_dashboard_updated")
+            if hybrids_changed:
+                hass.bus.async_fire(f"{DOMAIN}_hybrids_updated")
             _LOGGER.info("Synchronized Companion store references for renamed entities: %s", clean_map)
 
         config_dir = Path(hass.config.path())

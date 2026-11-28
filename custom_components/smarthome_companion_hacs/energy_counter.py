@@ -188,14 +188,16 @@ class PersistentDeltaEnergyEngine:
         if sid == self.active_source:
             return
         self.active_source = sid
-        if sid and current_raw_mwh is not None and current_raw_mwh >= 0:
-            if sid not in self.baselines_mwh or sid in self._needs_reseed:
+        if sid:
+            if current_raw_mwh is not None and current_raw_mwh >= 0:
                 self.baselines_mwh[sid] = int(current_raw_mwh)
                 self.last_valid_ts[sid] = float(now if now is not None else time.monotonic())
                 self._needs_reseed.discard(sid)
                 self._pending_reset.pop(sid, None)
                 self._pending_outlier.pop(sid, None)
                 self.initialized = True
+            else:
+                self._needs_reseed.add(sid)
 
     def process_reading(
         self,
@@ -269,9 +271,9 @@ class PersistentDeltaEnergyEngine:
                 dt_h = max((ts - p_ts) / 3600.0, 1.0 / 3600.0)
                 max_delta = max(500_000, int(self.max_kw * 1_000_000 * dt_h))
                 self._pending_reset.pop(sid, None)
-                self.baselines_mwh[sid] = raw
-                self.last_valid_ts[sid] = ts
                 if delta <= max_delta:
+                    self.baselines_mwh[sid] = raw
+                    self.last_valid_ts[sid] = ts
                     self.cumulative_mwh += delta
                     self.initialized = True
                     return delta
@@ -315,12 +317,18 @@ class PersistentDeltaEnergyEngine:
         return delta
 
     def to_dict(self) -> dict[str, Any]:
+        now_mono = time.monotonic()
+        now_epoch = time.time()
         return {
             "mode": self.mode,
             "initialized": self.initialized,
             "cumulative_mwh": int(self.cumulative_mwh),
             "baselines_mwh": {str(k): int(v) for k, v in self.baselines_mwh.items()},
             "last_valid_ts": {str(k): float(v) for k, v in self.last_valid_ts.items()},
+            "last_valid_epoch": {
+                str(k): now_epoch - max(0.0, now_mono - float(v))
+                for k, v in self.last_valid_ts.items()
+            },
             "active_source": self.active_source,
         }
 
@@ -340,10 +348,17 @@ class PersistentDeltaEnergyEngine:
                 for k, v in raw_baselines.items()
                 if isinstance(v, (int, float)) and v >= 0
             }
+        now_mono = time.monotonic()
+        now_epoch = time.time()
+        raw_epochs = data.get("last_valid_epoch")
         raw_ts = data.get("last_valid_ts")
-        if isinstance(raw_ts, dict):
-            now_mono = time.monotonic()
-            # Re-anchor monotonic timestamps cleanly relative to current loop time
+        if isinstance(raw_epochs, dict):
+            self.last_valid_ts = {
+                str(k): now_mono - max(0.0, now_epoch - float(ep))
+                for k, ep in raw_epochs.items()
+                if isinstance(ep, (int, float))
+            }
+        elif isinstance(raw_ts, dict):
             self.last_valid_ts = {str(k): now_mono for k in raw_ts}
         if isinstance(data.get("active_source"), str):
             self.active_source = data["active_source"]

@@ -73,32 +73,72 @@ class CompanionStore:
                     await self.async_save()
         return self.data
 
+    async def _async_save_unlocked(self, data=None):
+        """Serialize and write store data while `_save_lock` is held."""
+        if data is not None and data is not self.data:
+            self.data = data
+
+        try:
+            # We deepcopy to avoid mutating the dict while it's being serialized
+            # by Home Assistant's executor job, which could raise
+            # "dictionary changed size during iteration".
+            data_to_save = copy.deepcopy(self.data)
+        except Exception as e:
+            _LOGGER.error("Deepcopy failed in CompanionStore, falling back to JSON copy: %s", e)
+            import json
+            # Fallback to json dump/load to strip uncopyable/unserializable objects
+            data_to_save = json.loads(json.dumps(self.data, default=str))
+
+        try:
+            await self._store.async_save(data_to_save)
+            return True
+        except Exception as e:
+            _LOGGER.error("HA Store async_save failed: %s", e)
+            return False
+
     async def async_save(self, data=None):
         """Save the current data to disk.
         
         If data is provided, it will be set as the current data first.
         """
         async with self._save_lock:
-            if data is not None and data is not self.data:
-                self.data = data
+            return await self._async_save_unlocked(data)
 
-            try:
-                # We deepcopy to avoid mutating the dict while it's being serialized
-                # by Home Assistant's executor job, which could raise
-                # "dictionary changed size during iteration".
-                data_to_save = copy.deepcopy(self.data)
-            except Exception as e:
-                _LOGGER.error("Deepcopy failed in CompanionStore, falling back to JSON copy: %s", e)
-                import json
-                # Fallback to json dump/load to strip uncopyable/unserializable objects
-                data_to_save = json.loads(json.dumps(self.data, default=str))
+    async def _async_set_and_save(self, key: str, value) -> bool:
+        async with self._save_lock:
+            self.data[key] = value
+            return await self._async_save_unlocked()
 
-            try:
-                await self._store.async_save(data_to_save)
-                return True
-            except Exception as e:
-                _LOGGER.error("HA Store async_save failed: %s", e)
-                return False
+    async def async_update_dashboard_config(self, mutator_fn):
+        """Atomically read, mutate, and save `self.data["dashboard"]` under `_save_lock`.
+
+        `mutator_fn(current_config)` may return `(new_config, extra_result, should_save)`
+        or `new_config`. Returns `(ok, new_config, extra_result)`.
+        """
+        async with self._save_lock:
+            cur = self.get_dashboard_config()
+            if cur is None:
+                cur = self.data.get("dashboard")
+            res = mutator_fn(cur)
+            extra = None
+            should_save = True
+            if isinstance(res, tuple):
+                if len(res) == 3:
+                    new_cfg, extra, should_save = res
+                elif len(res) == 2:
+                    new_cfg, extra = res
+                else:
+                    new_cfg = res[0]
+            else:
+                new_cfg = res
+            self.data["dashboard"] = new_cfg
+            if not should_save:
+                return True, new_cfg, extra
+            if "save_dashboard_config" in getattr(self, "__dict__", {}):
+                ok = await self.save_dashboard_config(new_cfg)
+            else:
+                ok = await self._async_save_unlocked()
+            return ok, new_cfg, extra
 
     # ── Blinds ──
 
@@ -106,8 +146,7 @@ class CompanionStore:
         return self.data.get("blinds", {})
 
     async def save_blinds(self, blinds_data):
-        self.data["blinds"] = blinds_data
-        return await self.async_save()
+        return await self._async_set_and_save("blinds", blinds_data)
 
     # ── Irrigation ──
 
@@ -115,8 +154,7 @@ class CompanionStore:
         return self.data.get("irrigation", {})
 
     async def save_irrigation(self, data):
-        self.data["irrigation"] = data
-        return await self.async_save()
+        return await self._async_set_and_save("irrigation", data)
 
     # ── Devices ──
 
@@ -124,8 +162,7 @@ class CompanionStore:
         return self.data.get("devices", {})
 
     async def save_devices(self, devices_data):
-        self.data["devices"] = devices_data
-        return await self.async_save()
+        return await self._async_set_and_save("devices", devices_data)
 
     # ── Groups ──
 
@@ -133,8 +170,7 @@ class CompanionStore:
         return self.data.get("groups", {})
 
     async def save_groups(self, groups_data):
-        self.data["groups"] = groups_data
-        return await self.async_save()
+        return await self._async_set_and_save("groups", groups_data)
 
     # ── Hybrids (Multi-Protocol Devices) ──
 
@@ -143,8 +179,7 @@ class CompanionStore:
         return hybrids if isinstance(hybrids, dict) else {}
 
     async def save_hybrids(self, hybrids_data):
-        self.data["hybrids"] = hybrids_data if isinstance(hybrids_data, dict) else {}
-        return await self.async_save()
+        return await self._async_set_and_save("hybrids", hybrids_data if isinstance(hybrids_data, dict) else {})
 
     def get_hybrid_settings(self):
         defaults = {
@@ -164,24 +199,27 @@ class CompanionStore:
         return merged
 
     async def save_hybrid_settings(self, cfg):
-        cur = self.get_hybrid_settings()
-        if isinstance(cfg, dict):
-            cur.update(cfg)
-        pref = cur.get("preferred_protocol")
-        if pref not in ("zigbee", "wlan", "matter"):
-            pref = "zigbee"
-        cur["preferred_protocol"] = pref
-        cur["protocol_priority"] = [pref] + [p for p in ("zigbee", "matter", "wlan") if p != pref]
-        self.data["hybrid_settings"] = cur
-        return await self.async_save()
+        async with self._save_lock:
+            cur = self.get_hybrid_settings()
+            if isinstance(cfg, dict):
+                cur.update(cfg)
+            pref = cur.get("preferred_protocol")
+            if pref not in ("zigbee", "wlan", "matter"):
+                pref = "zigbee"
+            cur["preferred_protocol"] = pref
+            cur["protocol_priority"] = [pref] + [p for p in ("zigbee", "matter", "wlan") if p != pref]
+            self.data["hybrid_settings"] = cur
+            return await self._async_save_unlocked()
 
     def get_dismissed_hybrid_pairs(self):
         raw = self.data.get("dismissed_hybrid_pairs")
         return raw if isinstance(raw, list) else []
 
     async def save_dismissed_hybrid_pairs(self, pairs):
-        self.data["dismissed_hybrid_pairs"] = list(dict.fromkeys(str(p) for p in (pairs or []) if p))
-        return await self.async_save()
+        return await self._async_set_and_save(
+            "dismissed_hybrid_pairs",
+            list(dict.fromkeys(str(p) for p in (pairs or []) if p)),
+        )
 
     def get_hidden_hybrid_ids(self) -> tuple[set[str], set[str]]:
         """Return (underlying_device_ids, underlying_entity_ids) hidden from dashboards/automation scans."""
@@ -227,8 +265,7 @@ class CompanionStore:
         return self.data.get("categories", {})
 
     async def save_categories(self, categories_data):
-        self.data["categories"] = categories_data
-        return await self.async_save()
+        return await self._async_set_and_save("categories", categories_data)
 
     # ── Dismissed Devices ──
 
@@ -236,8 +273,7 @@ class CompanionStore:
         return self.data.get("dismissed_devices", [])
 
     async def save_dismissed_devices(self, dismissed):
-        self.data["dismissed_devices"] = dismissed
-        return await self.async_save()
+        return await self._async_set_and_save("dismissed_devices", dismissed)
 
     # ── Adaptive Light ──
 
@@ -245,8 +281,7 @@ class CompanionStore:
         return self.data.get("adaptive_light", {})
 
     async def save_adaptive_light_config(self, config: dict):
-        self.data["adaptive_light"] = config
-        return await self.async_save()
+        return await self._async_set_and_save("adaptive_light", config)
 
     # ── Dashboard ──
 
@@ -255,8 +290,7 @@ class CompanionStore:
         return self.data.get("dashboard")
 
     async def save_dashboard_config(self, config: dict):
-        self.data["dashboard"] = config
-        return await self.async_save()
+        return await self._async_set_and_save("dashboard", config)
 
     # ── Migrations ──
 
@@ -268,5 +302,6 @@ class CompanionStore:
         return migrations
 
     async def set_migration_done(self, name: str, value=True) -> bool:
-        self.get_migrations()[name] = value
-        return await self.async_save()
+        async with self._save_lock:
+            self.get_migrations()[name] = value
+            return await self._async_save_unlocked()

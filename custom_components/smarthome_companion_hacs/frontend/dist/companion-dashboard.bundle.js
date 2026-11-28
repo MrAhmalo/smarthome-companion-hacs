@@ -2760,50 +2760,69 @@ function getEntityColor(entityId, st, category, specColor) {
   if (domain === 'valve') return DOMAIN_COLORS.valve;
   return DOMAIN_COLORS[domain] || '#2196f3';
 }
+function safeHttpUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const parsed = new URL(trimmed, origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch (_) { /* invalid URL */ }
+  return '';
+}
+function safeCssUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /[\r\n]/.test(trimmed)) return '';
+  if (!/^(\/|https?:\/\/|data:image\/(?:png|jpe?g|gif|webp|svg\+xml)[;,])/i.test(trimmed)) return '';
+  const escaped = trimmed.replace(/[\\"]/g, (m) => (m === '"' ? '%22' : '%5C'));
+  return `url("${escaped}")`;
+}
 
 /**
  * Generates a crisp, detailed 3D wheelie bin (Mülltonne) vector SVG.
- * Ensures consistent, high-fidelity rendering on any screen without broken images.
+ * Uses pure SVG DOM nodes (no innerHTML) with validated fill hex to prevent XSS.
  */
 function renderTrashBin(color = '#ffc107', size = 44) {
-  const hex = resolveColor(color) || color || '#ffc107';
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const candidate = String(resolveColor(color) || color || '#ffc107').trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(candidate) ? candidate : '#ffc107';
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 56 56');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.style.display = 'block';
   svg.style.flexShrink = '0';
-  svg.innerHTML = `
-    <ellipse cx="28" cy="53" rx="18" ry="2.5" fill="rgba(0,0,0,0.35)"/>
-    <!-- Wheels -->
-    <circle cx="15" cy="48" r="5" fill="#1e293b"/>
-    <circle cx="15" cy="48" r="2.2" fill="#94a3b8"/>
-    <circle cx="41" cy="48" r="5" fill="#1e293b"/>
-    <circle cx="41" cy="48" r="2.2" fill="#94a3b8"/>
-    <!-- Body -->
-    <path d="M15 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L21.5 52 C19.5 52 18 50.8 18 49 Z" fill="${hex}"/>
-    <!-- Body 3D shading -->
-    <path d="M15 16 L28 16 L28 52 L21.5 52 C19.5 52 18 50.8 18 49 Z" fill="rgba(255,255,255,0.14)"/>
-    <path d="M28 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L28 52 Z" fill="rgba(0,0,0,0.18)"/>
-    <!-- Body Ribs -->
-    <rect x="22" y="22" width="2.4" height="23" rx="1.2" fill="rgba(0,0,0,0.2)"/>
-    <rect x="22" y="22" width="1.2" height="23" rx="0.6" fill="rgba(255,255,255,0.15)"/>
-    <rect x="26.8" y="22" width="2.4" height="23" rx="1.2" fill="rgba(0,0,0,0.2)"/>
-    <rect x="26.8" y="22" width="1.2" height="23" rx="0.6" fill="rgba(255,255,255,0.15)"/>
-    <rect x="31.6" y="22" width="2.4" height="23" rx="1.2" fill="rgba(0,0,0,0.2)"/>
-    <rect x="31.6" y="22" width="1.2" height="23" rx="0.6" fill="rgba(255,255,255,0.15)"/>
-    <!-- Lid Handle -->
-    <rect x="21" y="5.5" width="14" height="3" rx="1.5" fill="${hex}"/>
-    <rect x="21" y="5.5" width="14" height="1.5" rx="0.75" fill="rgba(255,255,255,0.2)"/>
-    <!-- Lid Body -->
-    <path d="M12 11 C12 9.5 13.5 8.5 15 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L13.5 16 Z" fill="${hex}"/>
-    <path d="M12 11 C12 9.5 13.5 8.5 15 8.5 L28 8.5 L28 16 L13.5 16 Z" fill="rgba(255,255,255,0.15)"/>
-    <path d="M28 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L28 16 Z" fill="rgba(0,0,0,0.15)"/>
-    <!-- Lid Rim -->
-    <rect x="11" y="14" width="34" height="3" rx="1.5" fill="${hex}"/>
-    <rect x="11" y="14" width="34" height="1.2" rx="0.6" fill="rgba(255,255,255,0.25)"/>
-    <rect x="11" y="15.8" width="34" height="1.2" rx="0.6" fill="rgba(0,0,0,0.2)"/>
-  `;
+  const addNode = (tag, attrs) => {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    svg.appendChild(el);
+  };
+  addNode('ellipse', { cx: 28, cy: 53, rx: 18, ry: 2.5, fill: 'rgba(0,0,0,0.35)' });
+  addNode('circle', { cx: 15, cy: 48, r: 5, fill: '#1e293b' });
+  addNode('circle', { cx: 15, cy: 48, r: 2.2, fill: '#94a3b8' });
+  addNode('circle', { cx: 41, cy: 48, r: 5, fill: '#1e293b' });
+  addNode('circle', { cx: 41, cy: 48, r: 2.2, fill: '#94a3b8' });
+  addNode('path', { d: 'M15 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L21.5 52 C19.5 52 18 50.8 18 49 Z', fill: hex });
+  addNode('path', { d: 'M15 16 L28 16 L28 52 L21.5 52 C19.5 52 18 50.8 18 49 Z', fill: 'rgba(255,255,255,0.14)' });
+  addNode('path', { d: 'M28 16 L41 16 L38 49 C38 50.8 36.5 52 34.5 52 L28 52 Z', fill: 'rgba(0,0,0,0.18)' });
+  addNode('rect', { x: 22, y: 22, width: 2.4, height: 23, rx: 1.2, fill: 'rgba(0,0,0,0.2)' });
+  addNode('rect', { x: 22, y: 22, width: 1.2, height: 23, rx: 0.6, fill: 'rgba(255,255,255,0.15)' });
+  addNode('rect', { x: 26.8, y: 22, width: 2.4, height: 23, rx: 1.2, fill: 'rgba(0,0,0,0.2)' });
+  addNode('rect', { x: 26.8, y: 22, width: 1.2, height: 23, rx: 0.6, fill: 'rgba(255,255,255,0.15)' });
+  addNode('rect', { x: 31.6, y: 22, width: 2.4, height: 23, rx: 1.2, fill: 'rgba(0,0,0,0.2)' });
+  addNode('rect', { x: 31.6, y: 22, width: 1.2, height: 23, rx: 0.6, fill: 'rgba(255,255,255,0.15)' });
+  addNode('rect', { x: 21, y: 5.5, width: 14, height: 3, rx: 1.5, fill: hex });
+  addNode('rect', { x: 21, y: 5.5, width: 14, height: 1.5, rx: 0.75, fill: 'rgba(255,255,255,0.2)' });
+  addNode('path', { d: 'M12 11 C12 9.5 13.5 8.5 15 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L13.5 16 Z', fill: hex });
+  addNode('path', { d: 'M12 11 C12 9.5 13.5 8.5 15 8.5 L28 8.5 L28 16 L13.5 16 Z', fill: 'rgba(255,255,255,0.15)' });
+  addNode('path', { d: 'M28 8.5 L41 8.5 C42.5 8.5 44 9.5 44 11 L42.5 16 L28 16 Z', fill: 'rgba(0,0,0,0.15)' });
+  addNode('rect', { x: 11, y: 14, width: 34, height: 3, rx: 1.5, fill: hex });
+  addNode('rect', { x: 11, y: 14, width: 34, height: 1.2, rx: 0.6, fill: 'rgba(255,255,255,0.25)' });
+  addNode('rect', { x: 11, y: 15.8, width: 34, height: 1.2, rx: 0.6, fill: 'rgba(0,0,0,0.2)' });
   return svg;
 }
 const POPULAR_ICONS = [
@@ -2975,9 +2994,19 @@ function moreInfo(el, entityId) {
   el.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId } }));
 }
 function navigate(path) {
-  if (!path) return;
-  history.pushState(null, '', path);
-  window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+  if (!path || typeof path !== 'string') return;
+  try {
+    const parsed = new URL(path, window.location.origin);
+    if (parsed.origin !== window.location.origin) {
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        window.open(parsed.href, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
+    const localPath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    history.pushState(null, '', localPath);
+    window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+  } catch (_) { /* ignore invalid paths */ }
 }
 
 /** Toggle an entity the way the HA tile card does. */
@@ -3115,7 +3144,7 @@ function preserveScroll(scrollEl, fn) {
  * Returns a cleanup callback to restore `menuEl` and detach listeners.
  */
 function positionFloatingMenu(anchorEl, menuEl, opts = {}) {
-  if (!anchorEl || !menuEl) return () => {};
+  if (!anchorEl || !menuEl) return () => { };
   const {
     minWidth = 0,
     maxWidth = null,
@@ -3295,19 +3324,19 @@ function showConfirmDialog(anchorOrRoot, opts = {}) {
       'aria-modal': 'true',
       'aria-label': title,
     },
-    h('div', { class: 'dialog-head' },
-      icon(danger ? 'mdi:alert-outline' : 'mdi:help-circle-outline'),
-      h('h2', {}, title),
-      h('button', {
-        type: 'button',
-        class: 'icon-btn',
-        'aria-label': 'Schließen',
-        onClick: () => finish(false),
-      }, icon('mdi:close'))),
-    message ? h('div', { class: 'dialog-body confirm-modal-body' },
-      h('p', { class: 'confirm-modal-msg' }, message)) : null,
-    h('div', { class: 'dialog-foot' },
-      h('div', { class: 'dialog-foot-actions' }, cancelBtn, confirmBtn)));
+      h('div', { class: 'dialog-head' },
+        icon(danger ? 'mdi:alert-outline' : 'mdi:help-circle-outline'),
+        h('h2', {}, title),
+        h('button', {
+          type: 'button',
+          class: 'icon-btn',
+          'aria-label': 'Schließen',
+          onClick: () => finish(false),
+        }, icon('mdi:close'))),
+      message ? h('div', { class: 'dialog-body confirm-modal-body' },
+        h('p', { class: 'confirm-modal-msg' }, message)) : null,
+      h('div', { class: 'dialog-foot' },
+        h('div', { class: 'dialog-foot-actions' }, cancelBtn, confirmBtn)));
 
     overlayEl = h('div', {
       class: 'overlay confirm-overlay',
@@ -3364,7 +3393,7 @@ function resolveInternalView(itemOrPath) {
  * Uses pointer capture exclusively on `handleSelector` so vertical scrolling stays smooth.
  */
 function enablePointerReorder(listEl, { itemSelector = '[data-reorder-item]', handleSelector = '.drag-handle', onMove }) {
-  if (!listEl || typeof onMove !== 'function') return () => {};
+  if (!listEl || typeof onMove !== 'function') return () => { };
   let active = null;
 
   const onPointerDown = (e) => {
@@ -3383,7 +3412,7 @@ function enablePointerReorder(listEl, { itemSelector = '[data-reorder-item]', ha
     const rects = items.map((el) => el.getBoundingClientRect());
     const scrollEl = listEl.closest?.('.dialog-body') || null;
     item.setAttribute('data-dragging', '');
-    try { handle.setPointerCapture?.(e.pointerId); } catch {}
+    try { handle.setPointerCapture?.(e.pointerId); } catch { }
 
     active = {
       pointerId: e.pointerId,
@@ -3443,7 +3472,7 @@ function enablePointerReorder(listEl, { itemSelector = '[data-reorder-item]', ha
   const cleanup = (commit) => {
     if (!active) return;
     if (active.raf) cancelAnimationFrame(active.raf);
-    try { active.handle.releasePointerCapture?.(active.pointerId); } catch {}
+    try { active.handle.releasePointerCapture?.(active.pointerId); } catch { }
     active.item.removeAttribute('data-dragging');
     active.item.style.transform = '';
     active.items.forEach((el) => {
@@ -3492,7 +3521,7 @@ function enableGridPointerReorder(gridEl, {
   onCancel,
   onReorder,
 } = {}) {
-  if (!gridEl || typeof onReorder !== 'function') return () => {};
+  if (!gridEl || typeof onReorder !== 'function') return () => { };
   let active = null;
   let suppressClickUntil = 0;
 
@@ -3709,7 +3738,7 @@ function enableGridPointerReorder(gridEl, {
     active.started = true;
     active.moved = true;
     if (active.holdTimer) { clearTimeout(active.holdTimer); active.holdTimer = 0; }
-    try { active.captureTarget.setPointerCapture?.(active.pointerId); } catch {}
+    try { active.captureTarget.setPointerCapture?.(active.pointerId); } catch { }
     onDragStart?.({ itemEl: active.item, sourceGrid: active.sourceGrid });
     active.ghost = createGhost(active.item);
     active.item.setAttribute('data-dragging', '');
@@ -3931,7 +3960,7 @@ function enableGridPointerReorder(gridEl, {
     const intent = active.lastIntent;
     const partnerEl = active.lastPartnerEl;
     if (wasStarted) {
-      try { active.captureTarget.releasePointerCapture?.(active.pointerId); } catch {}
+      try { active.captureTarget.releasePointerCapture?.(active.pointerId); } catch { }
       active.item.removeAttribute('data-dragging');
       active.item.classList.remove('tile-drag-slot');
       active.ghost?.remove();
@@ -4080,10 +4109,22 @@ class ColorPicker {
       matchWidth: false,
       alignRight: true,
     });
-    setTimeout(() => document.addEventListener('pointerdown', this._onDocClick), 20);
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
+    this._docTimer = setTimeout(() => {
+      this._docTimer = null;
+      if (!this.isOpen) return;
+      document.addEventListener('pointerdown', this._onDocClick);
+    }, 20);
   }
 
   _close() {
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     if (!this.isOpen) return;
     this.isOpen = false;
     this._portalCleanup?.();
@@ -4095,6 +4136,10 @@ class ColorPicker {
 
   destroy() {
     this._close();
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     this._portalCleanup?.();
     this._portalCleanup = null;
     document.removeEventListener('pointerdown', this._onDocClick);
@@ -4590,7 +4635,13 @@ class IconPicker {
       maxHeight: 340,
       matchWidth: true,
     });
-    setTimeout(() => {
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
+    this._docTimer = setTimeout(() => {
+      this._docTimer = null;
+      if (!this.isOpen) return;
       if (selectInput && window.matchMedia?.('(pointer: fine)').matches) {
         this.textInput.focus();
         if (this.textInput.value) this.textInput.select();
@@ -4600,6 +4651,10 @@ class IconPicker {
   }
 
   _close() {
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     if (!this.isOpen) return;
     this.isOpen = false;
     this._portalCleanup?.();
@@ -4611,6 +4666,10 @@ class IconPicker {
 
   destroy() {
     this._close();
+    if (this._docTimer) {
+      clearTimeout(this._docTimer);
+      this._docTimer = null;
+    }
     this._portalCleanup?.();
     this._portalCleanup = null;
     document.removeEventListener('pointerdown', this._onDocClick);
@@ -5174,8 +5233,9 @@ function isOwnIntegrationDevice(d, entities = []) {
 function getPendingChannelsForDevice(device, entities, configuredCfg) {
   if (!configuredCfg || !device) return [];
   if (device.isVirtualEntity) return [];
+  const allowOwnHybrid = isHybridMasterDevice(device);
   const devEntities = entities.filter((e) => e.device_id === device.id && !e.disabled_by);
-  const controllable = devEntities.filter((e) => isControllableActuator(e));
+  const controllable = devEntities.filter((e) => isControllableActuator(e, { allowOwnHybrid }));
   if (!controllable.length) return [];
 
   const subs = configuredCfg.entities?.sub_entities;
@@ -5823,8 +5883,9 @@ class Tile {
   _updateMedia(st, unavailable) {
     const art = st?.attributes?.entity_picture;
     const playing = !!st && ['playing', 'paused'].includes(st.state);
-    if (art && playing) {
-      this.el.style.backgroundImage = `url("${art}")`;
+    const cssUrl = (art && playing) ? safeCssUrl(art) : '';
+    if (cssUrl) {
+      this.el.style.backgroundImage = cssUrl;
       this.el.dataset.art = '1';
     } else {
       this.el.style.backgroundImage = '';
@@ -6081,9 +6142,25 @@ class GroupTile {
         }
         e.stopPropagation();
         e.preventDefault();
-        this.ctx.onOpenGroup?.(this.spec.group_id);
+        if (this.spec.device_id && !this.spec.group_id) {
+          this.ctx.onOpenDevice?.(this.spec.device_id);
+        } else {
+          this.ctx.onOpenGroup?.(this.spec.group_id);
+        }
       }
     }, true);
+  }
+
+  destroy() {
+    if (this._stragglerTimer) {
+      clearTimeout(this._stragglerTimer);
+      this._stragglerTimer = null;
+    }
+    if (this._stragglerClearTimer) {
+      clearTimeout(this._stragglerClearTimer);
+      this._stragglerClearTimer = null;
+    }
+    for (const c of this.children || []) c?.destroy?.();
   }
 
   _toggleOpen() {
@@ -6125,6 +6202,10 @@ class GroupTile {
     }
 
     if (this._stragglerTimer) clearTimeout(this._stragglerTimer);
+    if (this._stragglerClearTimer) {
+      clearTimeout(this._stragglerClearTimer);
+      this._stragglerClearTimer = null;
+    }
     this._stragglerTimer = setTimeout(() => {
       this._stragglerTimer = null;
       if (!this.hass) return;
@@ -6139,7 +6220,8 @@ class GroupTile {
         if (sLights.length) this.hass.callService('light', service, { entity_id: sLights });
         if (sOthers.length) this.hass.callService('homeassistant', service, { entity_id: sOthers });
       }
-      setTimeout(() => {
+      this._stragglerClearTimer = setTimeout(() => {
+        this._stragglerClearTimer = null;
         if (this.hass && Date.now() >= this._optimisticUntil) {
           this._optimisticOn = null;
           this._optimisticUntil = 0;
@@ -6624,7 +6706,8 @@ class Room {
       }
     };
 
-    enableGridPointerReorder(this.grid, {
+    this._cleanupReorder?.();
+    this._cleanupReorder = enableGridPointerReorder(this.grid, {
       itemSelector: '.tile',
       handleSelector: '.tile-drag-handle',
       isEnabled: () => !!this.ctx?.isEditMode?.(),
@@ -6716,7 +6799,7 @@ class Room {
             area_id: targetRoom.spec.area_id,
             tile_order: order,
             tile_layout: layout,
-          }).catch(() => {});
+          }).catch(() => { });
           return;
         }
 
@@ -6735,6 +6818,12 @@ class Room {
         });
       },
     });
+  }
+
+  destroy() {
+    this._cleanupReorder?.();
+    this._cleanupReorder = null;
+    for (const t of this.tiles || []) t?.destroy?.();
   }
 
   setOpen(open) {
@@ -6851,8 +6940,8 @@ class Room {
             if (entityId) moreInfo(this.el, entityId);
           },
         },
-        h('span', { class: 'room-status-badge' }, icon(ic)),
-        h('span', { class: 'room-status-val' }, val)),
+          h('span', { class: 'room-status-badge' }, icon(ic)),
+          h('span', { class: 'room-status-val' }, val)),
       });
     };
 
@@ -7963,7 +8052,8 @@ class PersonCards {
       const nextKey = `${pic}|${nameTxt}|${lbl}`;
       if (item.key === nextKey) continue;
       item.key = nextKey;
-      const avatar = h('div', { class: 'avatar', style: pic ? { backgroundImage: `url("${pic}")` } : {} }, pic ? null : icon('mdi:account'));
+      const cssPic = safeCssUrl(pic);
+      const avatar = h('div', { class: 'avatar', style: cssPic ? { backgroundImage: cssPic } : {} }, cssPic ? null : icon('mdi:account'));
       el.replaceChildren(avatar, h('div', {},
         h('div', { class: 'p-name' }, nameTxt),
         h('div', { class: 'p-state' }, lbl)));
@@ -8983,6 +9073,7 @@ class Settings {
 
         // Tile reorder + visibility
         const tilesListWrap = h('div', { class: 'reorder-items sub-tiles-list' });
+        let tileDndStop = null;
         const moveTile = (from, to) => {
           if (from < 0 || to < 0 || from >= room.tiles.length || to >= room.tiles.length || from === to) return;
           const [t] = room.tiles.splice(from, 1);
@@ -8991,6 +9082,8 @@ class Settings {
         };
 
         const renderTiles = () => {
+          tileDndStop?.();
+          tileDndStop = null;
           tilesListWrap.replaceChildren(...room.tiles.map((t, ti) => {
             const tileKey = `tile:${room.area_id}:${t.key}`;
             const usersOpen = this._openRowKeys.has(tileKey);
@@ -9014,7 +9107,7 @@ class Settings {
                   () => { t.hidden = !t.hidden; renderTiles(); })),
               usersOpen ? h('div', { class: 'sub-tile-users' }, this._usersField(t.users, 'Sichtbar für')) : null);
           }));
-          this._trackDnd(enablePointerReorder(tilesListWrap, {
+          tileDndStop = this._trackDnd(enablePointerReorder(tilesListWrap, {
             itemSelector: '.sub-tile-card',
             handleSelector: '.drag-handle',
             onMove: moveTile,
@@ -9112,7 +9205,10 @@ class Settings {
     const chip = h('span', { class: 'badge-preview-chip' });
     const refresh = () => {
       const st = b.entity_id ? this.hass?.states?.[b.entity_id] : null;
-      const col = resolveColor(b.color) || 'var(--cd-accent)';
+      const rawCol = resolveColor(b.color) || 'var(--cd-accent)';
+      const col = /^(?:#[0-9a-fA-F]{3,8}|var\(--[a-zA-Z0-9_-]+\)|rgb\([^;{}]+\))$/.test(String(rawCol).trim())
+        ? String(rawCol).trim()
+        : 'var(--cd-accent)';
       const ic = b.icon || st?.attributes?.icon || 'mdi:tag-outline';
       const label = b.name || st?.attributes?.friendly_name || b.entity_id || 'Status-Badge';
       const showName = b.show_name !== false;
@@ -9335,9 +9431,9 @@ class Settings {
           this._check(vc, 'enabled', 'Aktiviert')),
         h('div', { class: 'fields' },
           ...(v.id === 'auto' ? [
-            this._text(vc, 'plate', 'Kennzeichen (optional)', { placeholder: 'GV-JM-13' }),
-            this._text(vc, 'entity_prefix', 'Entitäten-Präfix (optional)', { placeholder: 'bmw / cardata' }),
-            this._text(vc, 'webview_url', 'Fahrzeug-Webansicht URL (optional)', { placeholder: 'http://192.168.178.188:6176/' }),
+            this._text(vc, 'plate', 'Kennzeichen (optional)', { placeholder: 'XX-AB-123' }),
+            this._text(vc, 'entity_prefix', 'Entitäten-Präfix (optional)', { placeholder: 'z. B. bmw / cardata' }),
+            this._text(vc, 'webview_url', 'Fahrzeug-Webansicht URL (optional)', { placeholder: 'https://...' }),
           ] : []),
           ...(v.id === 'security' ? [
             this._entity(vc, 'alarm_entity', 'Alarmanlage (optional)', { domain: 'alarm_control_panel' }),
@@ -10191,11 +10287,15 @@ class DeviceWizard {
   }
 
   destroy() {
+    this._subModalCleanup?.();
+    this._subModalCleanup = null;
     this._cleanupDropdowns();
     this.el?.remove();
   }
 
   _closeWizard() {
+    this._subModalCleanup?.();
+    this._subModalCleanup = null;
     this._cleanupDropdowns();
     this.onClose?.();
   }
@@ -10275,10 +10375,13 @@ class DeviceWizard {
         }
       }
 
-      if (!preserveStep0 && this.initialGroupId && this.groups?.[this.initialGroupId]) {
-        this.dialog.hidden = true;
-        this._openGroupModal(this.groups[this.initialGroupId], true);
-        return;
+      if (!preserveStep0 && this.initialGroupId) {
+        if (this.groups?.[this.initialGroupId]) {
+          this.dialog.hidden = true;
+          this._openGroupModal(this.groups[this.initialGroupId], true);
+          return;
+        }
+        this.dialog.hidden = false;
       }
 
       this._render();
@@ -11335,9 +11438,14 @@ class DeviceWizard {
     };
 
     const closeGroupModal = () => {
+      this._subModalCleanup = null;
       overlay.remove();
       destroyPickers();
       if (isDirect) this._closeWizard();
+    };
+    this._subModalCleanup = () => {
+      overlay.remove();
+      destroyPickers();
     };
     if (isDirect) {
       overlay.style.background = 'transparent';
@@ -11620,6 +11728,14 @@ class DeviceWizard {
     ];
 
     const destroyModal = () => {
+      this._subModalCleanup = null;
+      areaDd.destroy();
+      catDd.destroy();
+      prefDd.destroy();
+      transportDropdowns.forEach((d) => d.destroy());
+      overlay.remove();
+    };
+    this._subModalCleanup = () => {
       areaDd.destroy();
       catDd.destroy();
       prefDd.destroy();
@@ -11781,8 +11897,9 @@ class DeviceWizard {
     return fallbackCat || 'schalter';
   }
 
-  _detectSensorType(entity, devName = '') {
-    if (!entity || isOwnIntegrationEntity(entity) || entity.entity_category === 'diagnostic' || entity.entity_category === 'config') {
+  _detectSensorType(entity, devName = '', options = {}) {
+    const allowOwnHybrid = !!options.allowOwnHybrid;
+    if (!entity || (!allowOwnHybrid && isOwnIntegrationEntity(entity)) || entity.entity_category === 'diagnostic' || entity.entity_category === 'config') {
       return 'ignore';
     }
     const st = this.hass?.states?.[entity.entity_id];
@@ -11965,7 +12082,7 @@ class DeviceWizard {
         && e.entity_category !== 'config'
         && e.entity_category !== 'diagnostic',
     );
-    let controllable = devEntities.filter((e) => isControllableActuator(e));
+    let controllable = devEntities.filter((e) => isControllableActuator(e, { allowOwnHybrid: isHybrid }));
     const reenableIds = new Set();
     if (!controllable.length && !d.isVirtualEntity) {
       const disabledActs = this.entities.filter(
@@ -11993,7 +12110,7 @@ class DeviceWizard {
       const saved = existingSensors[e.entity_id] || (e.unique_id
         ? Object.values(existingSensors).find((s) => s?.unique_id === e.unique_id)
         : null);
-      const detectedType = this._detectSensorType(e, devLabel);
+      const detectedType = this._detectSensorType(e, devLabel, { allowOwnHybrid: isHybrid });
       const type = saved?.type || (saved?.enabled === false ? 'ignore' : detectedType);
       return {
         entity_id: e.entity_id,
@@ -12755,7 +12872,8 @@ class DeviceWizard {
     if (this._activeHybridCfg) {
       const masterCh = (this._activeHybridCfg.channels || [])[0];
       const masterEid = masterCh?.master_entity_id || this.channels[0]?.entity_id;
-      const activeProto = masterEid ? this.hass?.states?.[masterEid]?.attributes?.active_transport : null;
+      const activeProtoRaw = masterEid ? this.hass?.states?.[masterEid]?.attributes?.active_transport : null;
+      const activeProto = String(activeProtoRaw || '').trim().toLowerCase();
       const protoTxt = activeProto === 'zigbee' ? 'Zigbee' : activeProto === 'matter' ? 'Matter' : activeProto === 'wlan' ? 'WLAN' : 'Automatisch';
       const globalPref = this.hybridSettings?.preferred_protocol || 'zigbee';
       const globalLabel = globalPref === 'zigbee' ? 'Zigbee' : globalPref === 'matter' ? 'Matter' : 'WLAN';
@@ -13020,6 +13138,10 @@ class DeviceWizard {
         force_own_row: !!this.forceOwnRow,
         pinned: !!this.pinned,
       };
+      if (this._activeHybridCfg) {
+        nextOptions.hybrid_id = this._activeHybridCfg.id;
+        nextOptions.preferred_protocol = this._hybridPreferredProtocol || null;
+      }
       if (isMultiDevice) {
         nextOptions.display_mode = this.displayMode;
       }
@@ -13053,19 +13175,14 @@ class DeviceWizard {
       if (res?.save_failed) throw new Error('Speichern im Backend fehlgeschlagen');
 
       if (this._activeHybridCfg) {
-        const nextPref = this._hybridPreferredProtocol || null;
-        const curPref = this._activeHybridCfg.preferred_protocol || null;
-        if (nextPref !== curPref || this.customName !== this._activeHybridCfg.name || (this.selectedAreaId || '') !== (this._activeHybridCfg.area_id || '')) {
-          await this.hass.callWS({
-            type: 'smarthome_companion/hybrids/save',
-            hybrid_id: this._activeHybridCfg.id,
-            name: this.customName,
-            area_id: this.selectedAreaId || '',
-            category: this.selectedCategory,
-            icon: this.customIcon || null,
-            preferred_protocol: nextPref,
-          }).catch((e) => console.warn('[wizard] hybrid sync update failed', e));
-        }
+        this._activeHybridCfg = {
+          ...this._activeHybridCfg,
+          name: this.customName,
+          area_id: this.selectedAreaId || '',
+          category: this.selectedCategory,
+          icon: this.customIcon || null,
+          preferred_protocol: this._hybridPreferredProtocol || null,
+        };
       }
 
       // Persist pin state on dashboard config (for dev:<id> or entity:<id>)
@@ -13090,6 +13207,8 @@ class DeviceWizard {
 
       // Optimistic cache update so returning to Step 0 immediately reflects the configured device
       this.configuredDevices[d.id] = {
+        ...(this.configuredDevices[d.id] || {}),
+        ...(this._activeHybridCfg ? { hybrid_id: this._activeHybridCfg.id } : {}),
         device_id: d.id,
         category: this.selectedCategory,
         custom_name: this.customName,
@@ -13544,10 +13663,10 @@ class SecurityView {
   _refreshCameras() {
     if (this._destroyed || document.visibilityState !== 'visible') return;
     this._camTick = Date.now();
-    this.el?.querySelectorAll('img[data-cam-base]').forEach((img) => {
+    this.el?.querySelectorAll('img[data-cam-img]').forEach((img) => {
       const id = img.getAttribute('data-cam-id');
       if (this._visibleCams.size && id && !this._visibleCams.has(id)) return;
-      const base = img.getAttribute('data-cam-base');
+      const base = (id ? this.hass?.states?.[id]?.attributes?.entity_picture : '') || img.getAttribute('data-cam-base') || '';
       if (!base) return;
       const sep = base.includes('?') ? '&' : '?';
       img.src = `${base}${sep}_t=${this._camTick}`;
@@ -13688,7 +13807,6 @@ class SecurityView {
               alt: cam.name,
               'data-cam-img': '',
               'data-cam-id': cam.entity_id,
-              'data-cam-base': pic,
               src: `${pic}${pic.includes('?') ? '&' : '?'}_t=${tick}`,
               loading: 'lazy',
             }) : h('div', { class: 'empty', style: { padding: '24px' } }, icon('mdi:video-off'));
@@ -13906,14 +14024,14 @@ class SolarView {
 
     this._flowSec = h('div', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('solar'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-title' }, icon('mdi:transmission-tower'), 'Energiefluss'),
       h('div', { class: 'solar-svg-wrap' }, flowSvg),
       this._kpiWrap);
     this._chartSec = h('div', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('solar'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:chart-areaspline'), '24h Verlauf (PV & Haus)'),
@@ -13921,7 +14039,7 @@ class SolarView {
       this._chartWrap);
     this._forecastSec = h('div', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('solar'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-title' }, icon('mdi:weather-sunny'), 'Produktions-Prognose (Ost / West)'),
       this._forecastWrap);
@@ -14068,7 +14186,7 @@ class SolarView {
       if (arg1 !== undefined) this.config = arg1;
       if (arg2 !== undefined) this.ctx = arg2;
     }
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._flowSec?.toggleAttribute('data-edit-mode', editMode);
     this._chartSec?.toggleAttribute('data-edit-mode', editMode);
     this._forecastSec?.toggleAttribute('data-edit-mode', editMode);
@@ -14235,14 +14353,15 @@ class BlindsView {
   _buildShell() {
     this._subEl = h('div', { class: 'subview-sub' }, 'Alle Rollläden nach Räumen');
 
-    const openIntegrationBtn = h('button', {
+    const isAdmin = Boolean(this.ctx?.isAdmin);
+    const openIntegrationBtn = isAdmin ? h('button', {
       type: 'button', class: 'btn',
       onClick: () => {
         const target = '/config/integrations/integration/smarthome_companion_hacs';
         window.history.pushState(null, '', target);
         window.dispatchEvent(new CustomEvent('location-changed', { bubbles: true, composed: true }));
       },
-    }, icon('mdi:clock-outline'), 'Planung');
+    }, icon('mdi:clock-outline'), 'Planung') : null;
 
     const allOpenBtn = h('button', {
       type: 'button', class: 'btn',
@@ -14270,7 +14389,7 @@ class BlindsView {
     this._facadeGrid = h('div', { class: 'kpi-grid' });
     this._facadeSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('blinds'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('blinds'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:weather-sunny'), 'Sonnenstand & Fassaden'),
@@ -14354,7 +14473,7 @@ class BlindsView {
     if (ctx !== undefined) this.ctx = ctx;
     const states = hass.states || {};
     const rooms = this.layout?.rooms || [];
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._facadeSec.toggleAttribute('data-edit-mode', editMode);
 
     this._updateSunAndFacades(states);
@@ -14408,7 +14527,7 @@ class BlindsView {
       cards.push(h('div', {
         class: 'kpi-card', style: { '--kpi-color': '#f59e0b' },
         onClick: (e) => {
-          if (this.ctx?.editMode) return;
+          if (this.ctx?.isEditMode?.()) return;
           e.stopPropagation();
           moreInfo(this.el, (stInt || stPeak).entity_id);
         },
@@ -14750,7 +14869,7 @@ class AutoView {
 
     this._bmwSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('auto'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('auto'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:car-electric'), 'Fahrzeug-Status'),
@@ -14763,7 +14882,7 @@ class AutoView {
     this._volvoBody = h('div', { style: { display: 'grid', gap: '10px', minWidth: '0' } });
     this._volvoSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('auto'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('auto'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:car-estate'), 'Fahrzeug-Webansicht'),
@@ -14779,7 +14898,7 @@ class AutoView {
     if (layout !== undefined) this.layout = layout;
     if (config !== undefined) this.config = config;
     if (ctx !== undefined) this.ctx = ctx;
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._bmwSec?.toggleAttribute('data-edit-mode', editMode);
     this._volvoSec?.toggleAttribute('data-edit-mode', editMode);
     const plate = this.config?.views?.auto?.plate || '';
@@ -14909,7 +15028,7 @@ class AutoView {
 
   _renderVolvo() {
     const rawUrl = this.config?.views?.auto?.webview_url ?? '';
-    const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    const url = safeHttpUrl(rawUrl);
     const isHttps = typeof window !== 'undefined' && window.location?.protocol === 'https:';
     const isMixedContent = Boolean(url && isHttps && /^http:/i.test(url));
     const renderKey = `${url}|${isMixedContent}`;
@@ -14942,6 +15061,7 @@ class AutoView {
       title: 'Volvo Ansicht',
       loading: 'lazy',
       referrerpolicy: 'no-referrer',
+      sandbox: 'allow-scripts allow-same-origin allow-forms',
     });
     this._volvoBody.replaceChildren(frame);
   }
@@ -15026,7 +15146,7 @@ class Printer3DView {
 
     this._statusSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('printer3d'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('printer3d'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:cube-scan'), 'Druckstatus'),
@@ -15041,7 +15161,7 @@ class Printer3DView {
     this._controlsWrap = h('div', { style: { display: 'grid', gap: '10px', minWidth: '0' } });
     this._ctrlSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('printer3d'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('printer3d'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:tune-variant'), 'Steuerung')),
@@ -15051,7 +15171,7 @@ class Printer3DView {
     this._detailsWrap = h('div', { class: 'log-list' });
     this._detailsSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('printer3d'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('printer3d'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:information-outline'), 'Drucker-Details')),
@@ -15102,7 +15222,7 @@ class Printer3DView {
       if (arg1 !== undefined) this.config = arg1;
       if (arg2 !== undefined) this.ctx = arg2;
     }
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._statusSec?.toggleAttribute('data-edit-mode', editMode);
     this._ctrlSec?.toggleAttribute('data-edit-mode', editMode);
     this._detailsSec?.toggleAttribute('data-edit-mode', editMode);
@@ -15382,7 +15502,7 @@ class MoreView {
     this._trashList = h('div', { class: 'log-list' });
     this._infoSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('more'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('more'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:calendar-month-outline'), 'Wetter, System & Müllplan')),
@@ -15394,7 +15514,7 @@ class MoreView {
     this._batList = h('div', { class: 'log-list' });
     this._batSec = h('section', {
       class: 'subview-section', hidden: true,
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('more'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('more'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:battery-charging-80'), 'Batterie-Übersicht'),
@@ -15405,7 +15525,7 @@ class MoreView {
     this._helpersWrap = h('div', { class: 'log-list' });
     this._helpersSec = h('section', {
       class: 'subview-section', hidden: true,
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('more'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('more'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:tune-variant'), 'Konfigurierte Helfer')),
@@ -15526,7 +15646,7 @@ class MoreView {
     if (this.ctx?.user !== undefined) this.user = this.ctx.user;
     if (this.ctx?.isAdmin !== undefined) this.isAdmin = Boolean(this.ctx.isAdmin);
 
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._infoSec?.toggleAttribute('data-edit-mode', editMode);
     this._batSec?.toggleAttribute('data-edit-mode', editMode);
     this._helpersSec?.toggleAttribute('data-edit-mode', editMode);
@@ -15571,7 +15691,7 @@ class MoreView {
 
   _renderTempAndTrash(states) {
     const cards = [];
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     const wId = this._weatherEntity(states);
     const wst = wId ? states[wId] : null;
     if (wst) {
@@ -15682,7 +15802,7 @@ class MoreView {
       return h('div', {
         class: 'log-row', style: targetCal ? { cursor: 'pointer' } : {},
         onClick: (e) => {
-          if (this.ctx?.editMode || !targetCal) return;
+          if (this.ctx?.isEditMode?.() || !targetCal) return;
           e.stopPropagation();
           moreInfo(this.el, targetCal);
         },
@@ -15821,7 +15941,7 @@ class MoreView {
   _renderHelpers(states) {
     const customHelpers = this.config?.views?.more?.helpers;
     const items = Array.isArray(customHelpers) ? customHelpers : [];
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     const rows = [];
     for (const item of items) {
       const st = states[item.id];
@@ -16291,9 +16411,10 @@ class CompanionDashboardPanel extends HTMLElement {
     if (!this._headerObserver && sr) {
       this._headerObserver = new MutationObserver(debounce(() => {
         if (!this.isConnected) return;
-        const missingActions = isAdmin && !sr.getElementById('cd-ha-header-actions');
+        const adminNow = this._isAdmin();
+        const missingActions = adminNow && !sr.getElementById('cd-ha-header-actions');
         const missingBanner = this._editMode && !sr.getElementById('cd-ha-header-edit-banner');
-        const unhiddenNative = isAdmin && Array.from(haHeader.actionItems?.children || []).some(
+        const unhiddenNative = adminNow && Array.from(haHeader.actionItems?.children || []).some(
           (el) => el.dataset?.cdHiddenNative !== '1' && this._isNativeAddOrEditAction(el)
         );
         if (missingActions || missingBanner || unhiddenNative) this._syncHeaderPortal();
@@ -16485,15 +16606,35 @@ class CompanionDashboardPanel extends HTMLElement {
       this._activeRoomId = null;
       this._activeView = 'warning';
     } else if (v && ['security', 'solar', 'blinds', 'auto', 'printer3d', 'more'].includes(v)) {
-      this._activeView = v;
-      this._activeRoomId = null;
-      this._activeWarningView = false;
+      if (this._data && !this._isViewAllowed(v)) {
+        this._activeView = 'overview';
+        this._activeRoomId = null;
+        this._activeWarningView = false;
+        this._pushHash('');
+      } else {
+        this._activeView = v;
+        this._activeRoomId = null;
+        this._activeWarningView = false;
+      }
     } else {
       this._activeView = 'overview';
       this._activeRoomId = null;
       this._activeWarningView = false;
     }
     if (shouldRender && this._data) this._render();
+  }
+
+  _isViewAllowed(viewId) {
+    if (!viewId || viewId === 'overview') return true;
+    const vCfg = this._data?.config?.views?.[viewId];
+    if (!vCfg) return true;
+    if (vCfg.enabled === false) return false;
+    const allowedUsers = vCfg.users || vCfg.visible_users;
+    const uid = this._data?.user?.id;
+    if (Array.isArray(allowedUsers) && allowedUsers.length && uid) {
+      return allowedUsers.includes(uid);
+    }
+    return true;
   }
 
   _pushHash(nextHash) {
@@ -16632,6 +16773,10 @@ class CompanionDashboardPanel extends HTMLElement {
       if (typeof target === 'string' && target) navigate(target);
       return;
     }
+    if (this._data && !this._isViewAllowed(internal)) {
+      this._toast('Ansicht nicht freigeschaltet', true);
+      return;
+    }
     if (internal === 'warning') {
       this._openWarningDetail();
       return;
@@ -16666,16 +16811,24 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   async _load() {
+    if (!this.isConnected || !this._hass) return;
     try {
       const res = await this._hass.callWS({ type: 'smarthome_companion/dashboard/get' });
+      if (!this.isConnected) return;
       const serialized = JSON.stringify(res);
       if (serialized === this._serialized && !this._error) return;
       this._serialized = serialized;
       this._error = null;
       this._data = res;
-      this._settingsBtn.hidden = !res.user?.is_admin;
-      this._wizardBtn.hidden = !res.user?.is_admin;
-      this._editBtn.hidden = !res.user?.is_admin;
+      const isAdmin = !!res.user?.is_admin;
+      this._settingsBtn.hidden = !isAdmin;
+      this._wizardBtn.hidden = !isAdmin;
+      this._editBtn.hidden = !isAdmin;
+      if (!isAdmin && this._editMode) {
+        this._editMode = false;
+        this._editBanner?.remove();
+        this._page?.toggleAttribute('data-edit-mode', false);
+      }
       applyGlobalSidebarPinTop(res?.config?.sidebar_pin_top !== false);
       this._syncToolbar();
       this._render();
@@ -16709,8 +16862,10 @@ class CompanionDashboardPanel extends HTMLElement {
       hass: this._hass,
       presets: config.color_presets || [],
       openState: this._openState,
+      isAdmin: this._isAdmin(),
       onOpenRoom: (areaId) => this._openRoom(areaId),
       onEditRoom: (roomSpec) => this._openRoomEdit(roomSpec),
+      onAddDevice: () => this._openWizard(null),
       onOpenDevice: (deviceId) => {
         this._openWizard(deviceId);
       },
@@ -16721,6 +16876,12 @@ class CompanionDashboardPanel extends HTMLElement {
       onOpenSettings: () => this._openSettings(),
       isEditMode: () => !!this._editMode,
     };
+
+    if (this._activeView && this._activeView !== 'overview' && !this._isViewAllowed(this._activeView)) {
+      this._activeView = 'overview';
+      this._activeWarningView = false;
+      this._pushHash('');
+    }
 
     // Subview: weather warning detailed view
     if (this._activeWarningView) {
@@ -16971,8 +17132,13 @@ class CompanionDashboardPanel extends HTMLElement {
     this._render();
   }
 
+  _isAdmin() {
+    return !!this._data?.user?.is_admin;
+  }
+
   // ── edit mode ──
   _toggleEditMode() {
+    if (!this._isAdmin()) return;
     this._editMode = !this._editMode;
     this._editBtn?.toggleAttribute('data-active', this._editMode);
     this._editBtn?.classList.toggle('edit-btn-active', this._editMode);
@@ -16998,6 +17164,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
   // ── room edit modal ──
   async _openRoomEdit(roomSpec) {
+    if (!this._isAdmin()) return;
     if (!this._hass || !roomSpec) return;
     this._saveCurrentScroll();
     if (!this._usersCache) {
@@ -17031,6 +17198,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
   // ── device wizard ──
   _openWizard(deviceId = null, groupId = null) {
+    if (!this._isAdmin()) return;
     this._saveCurrentScroll();
     this._wizard?.destroy?.();
     this._wizard = new DeviceWizard({
@@ -17055,6 +17223,7 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   async _moveTileToRoom({ tile, fromAreaId, toAreaId, sourceOrder, sourceLayout, targetOrder, targetLayout }) {
+    if (!this._isAdmin()) return;
     if (!this._hass || !tile || !toAreaId || fromAreaId === toAreaId) return;
     const hass = this._hass;
     const nextAreaVal = toAreaId === '__no_area__' ? '' : toAreaId;
@@ -17063,8 +17232,8 @@ class CompanionDashboardPanel extends HTMLElement {
 
     try {
       if (spec.group_id) {
-        const gRes = await hass.callWS({ type: 'smarthome_companion/groups/list' });
-        const groupCfg = (gRes?.groups || {})[spec.group_id];
+        const gRes = await hass.callWS({ type: 'smarthome_companion/groups/get' });
+        const groupCfg = (gRes || {})[spec.group_id];
         if (groupCfg) {
           await hass.callWS({
             type: 'smarthome_companion/groups/save',
@@ -17167,6 +17336,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
   // ── settings ──
   async _openSettings() {
+    if (!this._isAdmin()) return;
     this._saveCurrentScroll();
     try {
       const [edit, users] = await Promise.all([
@@ -17403,8 +17573,18 @@ function initGlobalSidebarPinTop() {
     const callWS = ha?.hass?.callWS;
     if (typeof callWS === 'function') {
       try {
-        const res = await callWS.call(ha.hass, { type: 'smarthome_companion/dashboard/get' });
-        applyGlobalSidebarPinTop(res?.config?.sidebar_pin_top !== false);
+        let pinEnabled;
+        try {
+          const prefRes = await callWS.call(ha.hass, { type: 'smarthome_companion/dashboard/sidebar_pref' });
+          if (prefRes && typeof prefRes.sidebar_pin_top === 'boolean') {
+            pinEnabled = prefRes.sidebar_pin_top !== false;
+          }
+        } catch (_) { /* fallback to dashboard/get for mocks/legacy */ }
+        if (pinEnabled === undefined) {
+          const res = await callWS.call(ha.hass, { type: 'smarthome_companion/dashboard/get' });
+          pinEnabled = res?.config?.sidebar_pin_top !== false;
+        }
+        applyGlobalSidebarPinTop(pinEnabled);
         return;
       } catch (_) { /* retry briefly if websocket not ready */ }
     }

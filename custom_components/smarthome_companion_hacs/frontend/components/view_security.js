@@ -355,10 +355,10 @@ export class SecurityView {
   _refreshCameras() {
     if (this._destroyed || document.visibilityState !== 'visible') return;
     this._camTick = Date.now();
-    this.el?.querySelectorAll('img[data-cam-base]').forEach((img) => {
+    this.el?.querySelectorAll('img[data-cam-img]').forEach((img) => {
       const id = img.getAttribute('data-cam-id');
       if (this._visibleCams.size && id && !this._visibleCams.has(id)) return;
-      const base = img.getAttribute('data-cam-base');
+      const base = (id ? this.hass?.states?.[id]?.attributes?.entity_picture : '') || img.getAttribute('data-cam-base') || '';
       if (!base) return;
       const sep = base.includes('?') ? '&' : '?';
       img.src = `${base}${sep}_t=${this._camTick}`;
@@ -499,7 +499,6 @@ export class SecurityView {
               alt: cam.name,
               'data-cam-img': '',
               'data-cam-id': cam.entity_id,
-              'data-cam-base': pic,
               src: `${pic}${pic.includes('?') ? '&' : '?'}_t=${tick}`,
               loading: 'lazy',
             }) : h('div', { class: 'empty', style: { padding: '24px' } }, icon('mdi:video-off'));

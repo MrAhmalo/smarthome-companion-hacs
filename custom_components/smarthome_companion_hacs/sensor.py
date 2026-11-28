@@ -128,6 +128,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entities.append(PresenceSimulationActiveSensor(hass, store, simulation_manager))
             hass.data[DOMAIN]["presence_simulation_sensor_added"] = True
 
+            @callback
+            def _cleanup_sim_sensor():
+                hass.data.get(DOMAIN, {}).pop("presence_simulation_sensor_added", None)
+
+            entry.async_on_unload(_cleanup_sim_sensor)
+
     if module in ("blinds", "legacy"):
         dev_reg = dr.async_get(hass)
         dev_reg.async_get_or_create(
@@ -308,7 +314,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_hybrids_updated", sync_group_sensors))
             _listen_start = getattr(hass.bus, "async_listen_once", None)
             if callable(_listen_start):
-                entry.async_on_unload(_listen_start(EVENT_HOMEASSISTANT_STARTED, lambda _e: sync_group_sensors()))
+                @callback
+                def _on_ha_started_group_sensors(_event):
+                    sync_group_sensors()
+
+                entry.async_on_unload(_listen_start(EVENT_HOMEASSISTANT_STARTED, _on_ha_started_group_sensors))
 
             @callback
             def _cleanup_gs():

@@ -72,6 +72,14 @@ def async_register_websockets(hass):
 
 # ── Helpers ──
 
+def _get_store(hass, connection, msg):
+    """Return CompanionStore from hass.data or send a 'not_ready' WS error."""
+    store = (hass.data.get(DOMAIN) or {}).get("store")
+    if store is None:
+        connection.send_error(msg["id"], "not_ready", "SmartHome Companion store is not initialized.")
+    return store
+
+
 def _ensure_label_exists(hass, label_id: str, name: str | None = None, icon: str | None = None, color: str | None = None) -> str | None:
     """Ensure a label exists in HA's label registry and return its actual label_id."""
     label_reg = lr.async_get(hass)
@@ -135,9 +143,12 @@ def _remove_entity_labels(hass, entity_id: str, labels_to_remove: list[str]):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/devices/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_devices(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     hidden_dev_ids, hidden_ent_ids = (
         store.get_hidden_hybrid_ids() if hasattr(store, "get_hidden_hybrid_ids") else (set(), set())
     )
@@ -162,10 +173,13 @@ async def handle_get_devices(hass, connection, msg):
     vol.Optional("options", default={}): dict,
     vol.Optional("icon"): vol.Any(str, None),
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_configure_device(hass, connection, msg):
     """Configure a device: save to store + sync HA labels."""
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     device_id = msg["device_id"]
     category = msg["category"]
     entities = msg.get("entities", {})
@@ -209,12 +223,44 @@ async def handle_configure_device(hass, connection, msg):
 
     # Save device config (capture previous device config first to catch prior renames)
     devices = store.get_devices()
+    hybrids = dict(store.get_hybrids() or {})
     prev_dev = devices.get(device_id)
     preserved_meta = {}
     if isinstance(prev_dev, dict):
         for m_key in ("hybrid_id", "protocol"):
             if m_key in prev_dev and prev_dev[m_key] is not None:
                 preserved_meta[m_key] = prev_dev[m_key]
+
+    matched_hid = preserved_meta.get("hybrid_id") or (options.get("hybrid_id") if isinstance(options, dict) else None)
+    if not matched_hid or matched_hid not in hybrids:
+        for h_id, h_item in hybrids.items():
+            if isinstance(h_item, dict) and h_item.get("master_device_id") == device_id:
+                matched_hid = h_id
+                break
+    h_cfg = hybrids.get(matched_hid) if (matched_hid and matched_hid in hybrids) else None
+    if h_cfg is not None:
+        preserved_meta["hybrid_id"] = matched_hid
+        if not isinstance(options, dict):
+            options = {}
+        options["hybrid_id"] = matched_hid
+        if not isinstance(entities, dict):
+            entities = {}
+        has_entities = bool(
+            entities.get("primary")
+            or any(isinstance(v, dict) and v.get("enabled", True) for v in (entities.get("sub_entities") or {}).values())
+            or any(isinstance(v, dict) and v.get("enabled", True) for v in (entities.get("room_sensors") or {}).values())
+        )
+        if not has_entities:
+            prev_ents = prev_dev.get("entities") if isinstance(prev_dev, dict) and isinstance(prev_dev.get("entities"), dict) else None
+            if prev_ents and (
+                prev_ents.get("primary")
+                or any(isinstance(v, dict) and v.get("enabled", True) for v in (prev_ents.get("sub_entities") or {}).values())
+            ):
+                entities = dict(prev_ents)
+            else:
+                from .hybrid_manager import rebuild_master_entities_from_hybrid
+                entities = rebuild_master_entities_from_hybrid(h_cfg, existing_entities=entities)
+
     devices[device_id] = {
         **preserved_meta,
         "category": category,
@@ -224,9 +270,25 @@ async def handle_configure_device(hass, connection, msg):
         "options": options,
         "icon": custom_icon,
     }
+    hybrids_dirty = False
+    if h_cfg is not None and matched_hid:
+        h_updated = dict(h_cfg)
+        if custom_name:
+            h_updated["name"] = custom_name
+        if area_id is not None:
+            h_updated["area_id"] = area_id or ""
+        h_updated["category"] = category
+        h_updated["icon"] = custom_icon
+        if isinstance(options, dict) and "preferred_protocol" in options:
+            pp = options.get("preferred_protocol")
+            h_updated["preferred_protocol"] = pp if pp in ("zigbee", "wlan", "matter") else None
+        hybrids[matched_hid] = h_updated
+        store.data["hybrids"] = hybrids
+        hybrids_dirty = True
+
     success = await store.save_devices(devices)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save device configuration.")
         return
 
     # Remove from dismissed
@@ -297,6 +359,25 @@ async def handle_configure_device(hass, connection, msg):
                 dev_reg.async_update_device(device_id, area_id=area_id if area_id else None)
             except Exception as e:
                 _LOGGER.warning("Could not update device area for %s: %s", device_id, e)
+        if h_cfg is not None and area_id is not None:
+            for t_info in (h_cfg.get("transports") or {}).values():
+                t_did = t_info.get("device_id") if isinstance(t_info, dict) else None
+                if t_did and dev_reg.async_get(t_did) is not None:
+                    try:
+                        dev_reg.async_update_device(t_did, area_id=area_id if area_id else None)
+                    except Exception as e:
+                        _LOGGER.warning("Could not update transport device area for %s: %s", t_did, e)
+
+    if h_cfg is not None:
+        target_eids = [ch.get("master_entity_id") for ch in (h_cfg.get("channels") or []) if isinstance(ch, dict) and ch.get("master_entity_id")]
+        if not target_eids and primary:
+            target_eids = [primary]
+        for target_eid in target_eids:
+            if ent_reg.async_get(target_eid) is not None:
+                try:
+                    ent_reg.async_update_entity(target_eid, icon=custom_icon or None)
+                except Exception:  # noqa: BLE001
+                    pass
 
     # Apply per-channel room overrides when specified on multi-channel devices
     if isinstance(sub_entities_for_labels, dict):
@@ -325,6 +406,8 @@ async def handle_configure_device(hass, connection, msg):
     if renamed_map:
         await async_sync_renamed_entities(hass, store, renamed_map)
 
+    if hybrids_dirty:
+        safe_fire_event(hass, f"{DOMAIN}_hybrids_updated")
     safe_fire_event(hass, f"{DOMAIN}_dashboard_updated")
     connection.send_result(msg["id"], {"success": True, "renamed": renamed_map})
 
@@ -332,17 +415,43 @@ async def handle_configure_device(hass, connection, msg):
     vol.Required("type"): "smarthome_companion/devices/remove",
     vol.Required("device_id"): str,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_remove_device_config(hass, connection, msg):
     """Remove a device configuration and clean up its HA labels."""
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     device_id = msg["device_id"]
     devices = store.get_devices()
+
+    old_config = devices.get(device_id)
+    hybrids = store.get_hybrids() or {}
+    matched_hid = (old_config or {}).get("hybrid_id")
+    if not matched_hid or matched_hid not in hybrids:
+        for h_id, h_item in hybrids.items():
+            if isinstance(h_item, dict) and h_item.get("master_device_id") == device_id:
+                matched_hid = h_id
+                break
+
+    if matched_hid and matched_hid in hybrids:
+        hybrid_mgr = hass.data.get(DOMAIN, {}).get("hybrid_manager")
+        if hybrid_mgr is not None:
+            res = await hybrid_mgr.async_unpair_hybrid(matched_hid)
+            surv_did = res.get("surviving_device_id") if isinstance(res, dict) else None
+            if surv_did:
+                cur_devs = store.get_devices()
+                if surv_did in cur_devs:
+                    cur_devs.pop(surv_did, None)
+                    await store.save_devices(cur_devs)
+                    safe_fire_event(hass, f"{DOMAIN}_dashboard_updated")
+            connection.send_result(msg["id"], {"success": True, "unpaired_hybrid_id": matched_hid})
+            return
 
     old_config = devices.pop(device_id, None)
     success = await store.save_devices(devices)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save device configuration.")
         return
 
     # Clean up labels from entities
@@ -373,9 +482,12 @@ async def handle_remove_device_config(hass, connection, msg):
     vol.Required("device_id"): str,
     vol.Optional("dismiss", default=True): bool,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_dismiss_device(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     dismissed = store.get_dismissed_devices()
     device_id = msg["device_id"]
 
@@ -388,7 +500,7 @@ async def handle_dismiss_device(hass, connection, msg):
 
     success = await store.save_dismissed_devices(dismissed)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save dismissed devices.")
         return
     connection.send_result(msg["id"], {"success": True})
 
@@ -400,29 +512,46 @@ async def handle_dismiss_device(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/groups/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_groups(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     connection.send_result(msg["id"], store.get_groups())
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/groups/save",
     vol.Required("group"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_group(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
-    group = msg["group"]
-    group_id = group.get("id")
-    if not group_id:
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    group = dict(msg["group"])
+    raw_id = group.get("id")
+    if raw_id is None or raw_id == "":
         group_id = f"group_{int(datetime.now().timestamp() * 1000)}"
         group["id"] = group_id
+    elif not isinstance(raw_id, str) or not raw_id.strip():
+        connection.send_error(msg["id"], "invalid_format", "group.id must be a non-empty string.")
+        return
+    else:
+        group_id = raw_id.strip()
+        group["id"] = group_id
+
+    raw_children = group.get("children", [])
+    if not isinstance(raw_children, list) or any(not isinstance(c, str) or not c.strip() for c in raw_children):
+        connection.send_error(msg["id"], "invalid_format", "group.children must be a list of non-empty strings.")
+        return
 
     groups = store.get_groups()
     groups[group_id] = group
     success = await store.save_groups(groups)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save group.")
         return
 
     # Sync native Home Assistant group entity if possible
@@ -522,9 +651,12 @@ async def handle_save_group(hass, connection, msg):
     vol.Required("type"): "smarthome_companion/groups/delete",
     vol.Required("group_id"): str,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_delete_group(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     group_id = msg["group_id"]
     groups = store.get_groups()
     if group_id in groups:
@@ -534,7 +666,9 @@ async def handle_delete_group(hass, connection, msg):
             children = g.get("children", [])
             if group_id in children:
                 children.remove(group_id)
-        await store.save_groups(groups)
+        if not await store.save_groups(groups):
+            connection.send_error(msg["id"], "save_failed", "Failed to delete group.")
+            return
 
         # Remove ALL Companion group entities & device from HA registries cleanly
         try:
@@ -576,9 +710,12 @@ async def handle_delete_group(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/categories/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_categories(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     connection.send_result(msg["id"], store.get_categories())
 
 @websocket_api.websocket_command({
@@ -586,14 +723,17 @@ async def handle_get_categories(hass, connection, msg):
     vol.Required("category_id"): str,
     vol.Required("category"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_category(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     custom = store.get_custom_categories()
     custom[msg["category_id"]] = msg["category"]
     success = await store.save_categories(custom)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save category.")
         return
     connection.send_result(msg["id"], {"success": True})
 
@@ -601,14 +741,17 @@ async def handle_save_category(hass, connection, msg):
     vol.Required("type"): "smarthome_companion/categories/delete",
     vol.Required("category_id"): str,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_delete_category(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     custom = store.get_custom_categories()
     custom.pop(msg["category_id"], None)
     success = await store.save_categories(custom)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to delete category.")
         return
     connection.send_result(msg["id"], {"success": True})
 
@@ -620,18 +763,24 @@ async def handle_delete_category(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/blinds/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_blinds_config(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     blinds = store.get_blinds()
     connection.send_result(msg["id"], blinds)
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/settings/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_settings(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     settings = store.data.get("settings", {})
     connection.send_result(msg["id"], settings)
 
@@ -639,55 +788,71 @@ async def handle_get_settings(hass, connection, msg):
     vol.Required("type"): "smarthome_companion/settings/save",
     vol.Required("settings"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_settings(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     store.data["settings"] = msg["settings"]
-    await store.async_save(store.data)
-    
+    if not await store.async_save(store.data):
+        connection.send_error(msg["id"], "save_failed", "Failed to save settings.")
+        return
+
     # Notify manager to reload config and trigger state update
-    blinds_manager = hass.data[DOMAIN]["blinds_manager"]
-    try:
-        await blinds_manager.async_reload()
-    except Exception as e:
-        _LOGGER.error("Error reloading blinds manager after settings save: %s", e, exc_info=True)
-    
+    blinds_manager = (hass.data.get(DOMAIN) or {}).get("blinds_manager")
+    if blinds_manager:
+        try:
+            await blinds_manager.async_reload()
+        except Exception as e:
+            _LOGGER.error("Error reloading blinds manager after settings save: %s", e, exc_info=True)
+
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/blinds/save",
     vol.Required("blinds"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_blinds_config(hass, connection, msg):
     _LOGGER.info(f"Received blinds config save request: {msg['blinds']}")
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     success = await store.save_blinds(msg["blinds"])
     if not success:
         connection.send_error(msg["id"], "save_failed", "Failed to save configuration (serialization or I/O error).")
         return
-    
+
     # Notify manager to reload config
-    blinds_manager = hass.data[DOMAIN]["blinds_manager"]
-    try:
-        await blinds_manager.async_reload()
-    except Exception as e:
-        _LOGGER.error("Error reloading blinds manager: %s", e, exc_info=True)
-    
+    blinds_manager = (hass.data.get(DOMAIN) or {}).get("blinds_manager")
+    if blinds_manager:
+        try:
+            await blinds_manager.async_reload()
+        except Exception as e:
+            _LOGGER.error("Error reloading blinds manager: %s", e, exc_info=True)
+
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/blinds/cleanup",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_cleanup_blinds_config(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
-    await store.save_blinds({})
-    
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    if not await store.save_blinds({}):
+        connection.send_error(msg["id"], "save_failed", "Failed to clean up blinds config.")
+        return
+
     # Notify manager to reload config
-    blinds_manager = hass.data[DOMAIN]["blinds_manager"]
-    await blinds_manager.async_reload()
-    
+    blinds_manager = (hass.data.get(DOMAIN) or {}).get("blinds_manager")
+    if blinds_manager:
+        await blinds_manager.async_reload()
+
     connection.send_result(msg["id"], {"success": True})
 
 
@@ -698,9 +863,12 @@ async def handle_cleanup_blinds_config(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/irrigation/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_irrigation_config(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     irrigation = store.get_irrigation()
     connection.send_result(msg["id"], irrigation)
 
@@ -708,23 +876,34 @@ async def handle_get_irrigation_config(hass, connection, msg):
     vol.Required("type"): "smarthome_companion/irrigation/save",
     vol.Required("irrigation"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_irrigation_config(hass, connection, msg):
-    if "irrigation_manager" in hass.data[DOMAIN]:
-        irrigation_manager = hass.data[DOMAIN]["irrigation_manager"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    new_irrigation = msg["irrigation"]
+    raw_zones = new_irrigation.get("zones", [])
+    if "zones" in new_irrigation and (
+        not isinstance(raw_zones, list) or any(not isinstance(z, dict) for z in raw_zones)
+    ):
+        connection.send_error(msg["id"], "invalid_format", "irrigation.zones must be a list of objects.")
+        return
+
+    domain_data = hass.data.get(DOMAIN) or {}
+    if "irrigation_manager" in domain_data:
+        irrigation_manager = domain_data["irrigation_manager"]
         try:
-            irrigation_manager.validate_config(msg["irrigation"])
+            irrigation_manager.validate_config(new_irrigation)
         except ValueError as e:
             connection.send_error(msg["id"], "invalid_format", str(e))
             return
 
-    store = hass.data[DOMAIN]["store"]
     current_irrigation = store.get_irrigation()
-    current_zones_by_id = {z.get("id"): z for z in current_irrigation.get("zones", []) if z.get("id")}
-    current_zones_by_valve = {z.get("valve_entity_id"): z for z in current_irrigation.get("zones", []) if z.get("valve_entity_id")}
-    
-    new_irrigation = msg["irrigation"]
-    for new_z in new_irrigation.get("zones", []):
+    current_zones_by_id = {z.get("id"): z for z in current_irrigation.get("zones", []) if isinstance(z, dict) and z.get("id")}
+    current_zones_by_valve = {z.get("valve_entity_id"): z for z in current_irrigation.get("zones", []) if isinstance(z, dict) and z.get("valve_entity_id")}
+
+    for new_z in raw_zones if isinstance(raw_zones, list) else []:
         zid = new_z.get("id")
         if zid:
             clean_id = re.sub(r"[^a-zA-Z0-9_]", "", str(zid)).lower()
@@ -750,29 +929,33 @@ async def handle_save_irrigation_config(hass, connection, msg):
     if not success:
         connection.send_error(msg["id"], "save_failed", "Failed to save configuration (serialization or I/O error).")
         return
-    
-    if "irrigation_manager" in hass.data[DOMAIN]:
-        irrigation_manager = hass.data[DOMAIN]["irrigation_manager"]
-        await irrigation_manager.async_reload()
-        
+
+    if "irrigation_manager" in domain_data:
+        await domain_data["irrigation_manager"].async_reload()
+
     safe_fire_event(hass, "smarthome_companion_irrigation_updated")
-    
+
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/irrigation/cleanup",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_cleanup_irrigation_config(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
-    await store.save_irrigation({})
-    
-    if "irrigation_manager" in hass.data[DOMAIN]:
-        irrigation_manager = hass.data[DOMAIN]["irrigation_manager"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    if not await store.save_irrigation({}):
+        connection.send_error(msg["id"], "save_failed", "Failed to clean up irrigation configuration.")
+        return
+
+    irrigation_manager = (hass.data.get(DOMAIN) or {}).get("irrigation_manager")
+    if irrigation_manager:
         await irrigation_manager.async_reload()
-        
+
     safe_fire_event(hass, "smarthome_companion_irrigation_updated")
-    
+
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
@@ -780,12 +963,17 @@ async def handle_cleanup_irrigation_config(hass, connection, msg):
     vol.Required("zone_id"): str,
     vol.Optional("duration"): int,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_irrigation_manual_start(hass, connection, msg):
+    duration = msg.get("duration")
+    if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or duration < 1 or duration > 240):
+        connection.send_error(msg["id"], "invalid_format", "duration must be an integer between 1 and 240.")
+        return
     clean_zone_id = re.sub(r"[^a-zA-Z0-9_]", "", str(msg["zone_id"])).lower()
-    if "irrigation_manager" in hass.data[DOMAIN]:
-        irrigation_manager = hass.data[DOMAIN]["irrigation_manager"]
-        await irrigation_manager.async_manual_start(clean_zone_id, duration_minutes=msg.get("duration"))
+    irrigation_manager = (hass.data.get(DOMAIN) or {}).get("irrigation_manager")
+    if irrigation_manager:
+        await irrigation_manager.async_manual_start(clean_zone_id, duration_minutes=duration)
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
@@ -793,21 +981,23 @@ async def handle_irrigation_manual_start(hass, connection, msg):
     vol.Required("zone_id"): str,
     vol.Required("state"): bool,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_irrigation_manual_toggle(hass, connection, msg):
     clean_zone_id = re.sub(r"[^a-zA-Z0-9_]", "", str(msg["zone_id"])).lower()
-    if "irrigation_manager" in hass.data[DOMAIN]:
-        irrigation_manager = hass.data[DOMAIN]["irrigation_manager"]
+    irrigation_manager = (hass.data.get(DOMAIN) or {}).get("irrigation_manager")
+    if irrigation_manager:
         await irrigation_manager.async_manual_toggle(clean_zone_id, msg["state"])
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/irrigation/force_check",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_irrigation_force_check(hass, connection, msg):
-    if "irrigation_manager" in hass.data[DOMAIN]:
-        irrigation_manager = hass.data[DOMAIN]["irrigation_manager"]
+    irrigation_manager = (hass.data.get(DOMAIN) or {}).get("irrigation_manager")
+    if irrigation_manager:
         await irrigation_manager.async_force_check()
     connection.send_result(msg["id"], {"success": True})
 
@@ -817,10 +1007,13 @@ async def handle_irrigation_force_check(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/adaptive_light/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_adaptive_light_config(hass, connection, msg):
     """Returns the current adaptive light configuration."""
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     config = store.get_adaptive_light_config()
     connection.send_result(msg["id"], {"config": config})
 
@@ -829,20 +1022,23 @@ async def handle_get_adaptive_light_config(hass, connection, msg):
     vol.Required("type"): "smarthome_companion/adaptive_light/save",
     vol.Required("config"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_adaptive_light_config(hass, connection, msg):
     """Saves adaptive light configuration and restarts the manager."""
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     config = msg["config"]
 
     success = await store.save_adaptive_light_config(config)
     if not success:
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save adaptive light config.")
         return
 
     # Restart manager so new config takes effect immediately
-    if "adaptive_light_manager" in hass.data[DOMAIN]:
-        mgr = hass.data[DOMAIN]["adaptive_light_manager"]
+    mgr = (hass.data.get(DOMAIN) or {}).get("adaptive_light_manager")
+    if mgr is not None:
         await mgr.stop()
         if config.get("enabled", False):
             await mgr.start()
@@ -859,35 +1055,46 @@ async def handle_save_adaptive_light_config(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/simulation/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_simulation_config(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     connection.send_result(msg["id"], {"config": store.data.get("simulation", {})})
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/simulation/save",
     vol.Required("config"): dict,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_simulation_config(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     store.data["simulation"] = msg["config"]
-    await store.async_save()
-    
+    if not await store.async_save():
+        connection.send_error(msg["id"], "save_failed", "Failed to save simulation config.")
+        return
+
     # Notify manager to reload config
-    manager = hass.data[DOMAIN].get("simulation_manager")
+    manager = (hass.data.get(DOMAIN) or {}).get("simulation_manager")
     if manager:
         await manager.async_reload_config()
-        
+
     connection.send_result(msg["id"], {"success": True})
 
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/hybrids/get",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_get_hybrids(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     connection.send_result(msg["id"], {
         "hybrids": store.get_hybrids() if hasattr(store, "get_hybrids") else store.data.get("hybrids", {}),
         "hybrid_settings": store.get_hybrid_settings() if hasattr(store, "get_hybrid_settings") else store.data.get("hybrid_settings", {}),
@@ -898,10 +1105,13 @@ async def handle_get_hybrids(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/hybrids/discover",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_discover_hybrids(hass, connection, msg):
     from .hybrid_discovery import async_discover_hybrid_pairs_with_dismissed
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     proposals, dismissed_proposals = await async_discover_hybrid_pairs_with_dismissed(hass, store)
     connection.send_result(msg["id"], {
         "proposals": proposals,
@@ -923,9 +1133,10 @@ async def handle_discover_hybrids(hass, connection, msg):
     vol.Optional("adopted_device_id"): vol.Any(str, None),
     vol.Optional("adopted_protocol"): vol.Any(str, None),
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_hybrid(hass, connection, msg):
-    manager = hass.data[DOMAIN].get("hybrid_manager")
+    manager = (hass.data.get(DOMAIN) or {}).get("hybrid_manager")
     if manager is None:
         connection.send_error(msg["id"], "not_ready", "HybridManager is not initialized")
         return
@@ -946,9 +1157,10 @@ async def handle_save_hybrid(hass, connection, msg):
     vol.Required("hybrid_id"): str,
     vol.Optional("reclaim_protocol"): vol.Any(str, None),
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_unpair_hybrid(hass, connection, msg):
-    manager = hass.data[DOMAIN].get("hybrid_manager")
+    manager = (hass.data.get(DOMAIN) or {}).get("hybrid_manager")
     if manager is None:
         connection.send_error(msg["id"], "not_ready", "HybridManager is not initialized")
         return
@@ -971,10 +1183,13 @@ async def handle_unpair_hybrid(hass, connection, msg):
     vol.Optional("device_a"): str,
     vol.Optional("device_b"): str,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_dismiss_hybrid_pair(hass, connection, msg):
     from .hybrid_discovery import make_pair_key
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     pk = msg.get("pair_key")
     if not pk and msg.get("device_a") and msg.get("device_b"):
         pk = make_pair_key(msg["device_a"], msg["device_b"])
@@ -984,8 +1199,9 @@ async def handle_dismiss_hybrid_pair(hass, connection, msg):
     dismissed = list(store.get_dismissed_hybrid_pairs())
     if pk not in dismissed:
         dismissed.append(pk)
-    store.data["dismissed_hybrid_pairs"] = dismissed
-    await store.async_save()
+    if not await store.save_dismissed_hybrid_pairs(dismissed):
+        connection.send_error(msg["id"], "save_failed", "Failed to save dismissed hybrid pairs.")
+        return
     connection.send_result(msg["id"], {"success": True, "pair_key": pk})
 
 
@@ -994,17 +1210,21 @@ async def handle_dismiss_hybrid_pair(hass, connection, msg):
     vol.Optional("pair_key"): str,
     vol.Optional("restore_all"): bool,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_restore_hybrid_pair(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     dismissed = list(store.get_dismissed_hybrid_pairs())
     if msg.get("restore_all"):
         remaining: list[str] = []
     else:
         pk = msg.get("pair_key")
         remaining = [item for item in dismissed if item != pk]
-    store.data["dismissed_hybrid_pairs"] = remaining
-    await store.async_save()
+    if not await store.save_dismissed_hybrid_pairs(remaining):
+        connection.send_error(msg["id"], "save_failed", "Failed to restore hybrid pair.")
+        return
     connection.send_result(msg["id"], {"success": True, "dismissed_hybrid_pairs": remaining})
 
 
@@ -1014,9 +1234,12 @@ async def handle_restore_hybrid_pair(hass, connection, msg):
     vol.Optional("failover_timeout_s"): vol.Any(int, float),
     vol.Optional("event_debounce_ms"): vol.Any(int, float),
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_hybrid_settings(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
     cur = dict(store.get_hybrid_settings())
     changed = False
     if "preferred_protocol" in msg:
@@ -1029,7 +1252,8 @@ async def handle_hybrid_settings(hass, connection, msg):
         cur["event_debounce_ms"] = max(100, min(1000, int(msg["event_debounce_ms"])))
         changed = True
     if changed:
-        store.data["hybrid_settings"] = cur
-        await store.async_save()
+        if not await store.save_hybrid_settings(cur):
+            connection.send_error(msg["id"], "save_failed", "Failed to save hybrid settings.")
+            return
         safe_fire_event(hass, f"{DOMAIN}_hybrids_updated")
     connection.send_result(msg["id"], {"success": True, "hybrid_settings": cur})

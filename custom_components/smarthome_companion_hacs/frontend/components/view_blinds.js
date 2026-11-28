@@ -51,14 +51,15 @@ export class BlindsView {
   _buildShell() {
     this._subEl = h('div', { class: 'subview-sub' }, 'Alle Rollläden nach Räumen');
 
-    const openIntegrationBtn = h('button', {
+    const isAdmin = Boolean(this.ctx?.isAdmin);
+    const openIntegrationBtn = isAdmin ? h('button', {
       type: 'button', class: 'btn',
       onClick: () => {
         const target = '/config/integrations/integration/smarthome_companion_hacs';
         window.history.pushState(null, '', target);
         window.dispatchEvent(new CustomEvent('location-changed', { bubbles: true, composed: true }));
       },
-    }, icon('mdi:clock-outline'), 'Planung');
+    }, icon('mdi:clock-outline'), 'Planung') : null;
 
     const allOpenBtn = h('button', {
       type: 'button', class: 'btn',
@@ -86,7 +87,7 @@ export class BlindsView {
     this._facadeGrid = h('div', { class: 'kpi-grid' });
     this._facadeSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('blinds'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('blinds'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:weather-sunny'), 'Sonnenstand & Fassaden'),
@@ -170,7 +171,7 @@ export class BlindsView {
     if (ctx !== undefined) this.ctx = ctx;
     const states = hass.states || {};
     const rooms = this.layout?.rooms || [];
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._facadeSec.toggleAttribute('data-edit-mode', editMode);
 
     this._updateSunAndFacades(states);
@@ -224,7 +225,7 @@ export class BlindsView {
       cards.push(h('div', {
         class: 'kpi-card', style: { '--kpi-color': '#f59e0b' },
         onClick: (e) => {
-          if (this.ctx?.editMode) return;
+          if (this.ctx?.isEditMode?.()) return;
           e.stopPropagation();
           moreInfo(this.el, (stInt || stPeak).entity_id);
         },

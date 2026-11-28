@@ -1,5 +1,7 @@
 import logging
 # pyrefly: ignore [missing-import]
+import voluptuous as vol
+# pyrefly: ignore [missing-import]
 from homeassistant import config_entries
 # pyrefly: ignore [missing-import]
 from homeassistant.core import HomeAssistant, callback
@@ -7,6 +9,18 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.config_entries import ConfigEntry
 # pyrefly: ignore [missing-import]
 from homeassistant.helpers.typing import ConfigType
+try:
+    # pyrefly: ignore [missing-import]
+    from homeassistant.helpers import config_validation as cv
+    _SET_SLEEP_IN_SCHEMA = vol.Schema({
+        vol.Required("entity_ids"): cv.entity_ids,
+        vol.Optional("active", default=True): cv.boolean,
+    })
+except ImportError:
+    _SET_SLEEP_IN_SCHEMA = vol.Schema({
+        vol.Required("entity_ids"): vol.Any([str], str),
+        vol.Optional("active", default=True): bool,
+    })
 
 from .const import DOMAIN
 from .device_helpers import (
@@ -77,7 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     return
                 hass.async_create_task(async_sync_renamed_entities(hass, store, {old_eid: new_eid}))
 
-        hass.bus.async_listen("entity_registry_updated", _on_entity_registry_updated)
+        hass.data[DOMAIN]["_unsub_er_listener"] = hass.bus.async_listen("entity_registry_updated", _on_entity_registry_updated)
         await sun_manager.async_setup()
         try:
             await async_register_dashboard_panel(hass)
@@ -106,7 +120,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         async def handle_set_sleep_in(call):
             entity_ids = call.data.get("entity_ids", [])
-            active = call.data.get("active", True)
+            if isinstance(entity_ids, str):
+                entity_ids = [s.strip() for s in entity_ids.split(",") if s.strip()]
+            active = bool(call.data.get("active", True))
             
             # pyrefly: ignore [missing-import]
             import homeassistant.util.dt as dt_util
@@ -131,9 +147,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         
             if updated:
                 await s.async_save(s.data)
-                await hass.data[DOMAIN]["blinds_manager"].async_reload()
-                
-        hass.services.async_register(DOMAIN, "set_sleep_in", handle_set_sleep_in)
+                blinds_mgr = hass.data.get(DOMAIN, {}).get("blinds_manager")
+                if blinds_mgr is not None:
+                    await blinds_mgr.async_reload()
+
+        hass.services.async_register(
+            DOMAIN,
+            "set_sleep_in",
+            handle_set_sleep_in,
+            schema=_SET_SLEEP_IN_SCHEMA,
+        )
 
     store = hass.data[DOMAIN]["store"]
     sun_manager = hass.data[DOMAIN]["sun_manager"]
@@ -156,43 +179,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if "adaptive_light_manager" not in hass.data[DOMAIN]:
         adaptive_light_mgr = AdaptiveLightManager(hass, store)
         hass.data[DOMAIN]["adaptive_light_manager"] = adaptive_light_mgr
+        cfg = store.get_adaptive_light_config()
+        if cfg.get("enabled", False):
+            await adaptive_light_mgr.start()
 
     # ── Simulation Manager ──
     if "simulation_manager" not in hass.data[DOMAIN]:
         simulation_manager = SimulationManager(hass, store)
         hass.data[DOMAIN]["simulation_manager"] = simulation_manager
         await simulation_manager.async_setup()
-
-        # Track state changes to detect light on/off for override reset
-        # pyrefly: ignore [missing-import]
-        from homeassistant.const import STATE_ON, STATE_OFF
-        # pyrefly: ignore [missing-import]
-        from homeassistant.helpers.event import async_track_state_change_event
-
-        @callback
-        def _on_light_state_changed(event):
-            entity_id = event.data.get("entity_id", "")
-            if not entity_id.startswith("light."):
-                return
-            new_state = event.data.get("new_state")
-            old_state = event.data.get("old_state")
-            if new_state is None:
-                return
-            mgr = hass.data.get(DOMAIN, {}).get("adaptive_light_manager")
-            if mgr is None:
-                return
-            if new_state.state == STATE_ON and (old_state is None or old_state.state == STATE_OFF):
-                mgr.handle_light_turned_on(entity_id)
-                mgr.apply_immediately(entity_id)
-            elif new_state.state == STATE_OFF:
-                mgr.handle_light_turned_off(entity_id)
-
-        async_track_state_change_event(hass, [], _on_light_state_changed)
-
-        # Start if enabled
-        cfg = store.get_adaptive_light_config()
-        if cfg.get("enabled", False):
-            await adaptive_light_mgr.start()
 
     platforms = MODULE_PLATFORMS.get(module, MODULE_PLATFORMS["legacy"])
     hass.data[DOMAIN].setdefault("entry_platforms", {})[entry.entry_id] = list(platforms)
@@ -282,9 +277,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok:
         entry_platforms.pop(entry.entry_id, None)
         if not entry_platforms:
-            hm = domain_data.get("hybrid_manager")
-            if hm:
-                hm.unload()
+            unsub_er = domain_data.pop("_unsub_er_listener", None)
+            if callable(unsub_er):
+                unsub_er()
+            for mgr_key in ("sun_manager", "blinds_manager", "irrigation_manager", "simulation_manager", "hybrid_manager"):
+                mgr = domain_data.get(mgr_key)
+                if mgr and hasattr(mgr, "unload"):
+                    mgr.unload()
+            alm = domain_data.get("adaptive_light_manager")
+            if alm and hasattr(alm, "stop"):
+                await alm.stop()
+            if hass.services.has_service(DOMAIN, "set_sleep_in"):
+                hass.services.async_remove(DOMAIN, "set_sleep_in")
             async_remove_dashboard_panel(hass)
             hass.data.pop(DOMAIN, None)
     return unload_ok

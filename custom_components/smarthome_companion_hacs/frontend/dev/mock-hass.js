@@ -256,7 +256,9 @@ export class MockHass {
       const devId = msg.device_id;
       const prevArea = this.configuredDevices[devId]?.area_id || '';
       const nextArea = msg.area_id !== undefined ? (msg.area_id || '') : prevArea;
+      const prevHybridId = this.configuredDevices[devId]?.hybrid_id || msg.options?.hybrid_id || null;
       this.configuredDevices[devId] = {
+        ...(prevHybridId ? { hybrid_id: prevHybridId } : {}),
         device_id: devId,
         category: msg.category,
         custom_name: msg.custom_name,
@@ -265,6 +267,15 @@ export class MockHass {
         options: msg.options || {},
         entities: msg.entities || {},
       };
+      if (prevHybridId && this.hybrids?.[prevHybridId]) {
+        if (msg.custom_name) this.hybrids[prevHybridId].name = msg.custom_name;
+        if (msg.area_id !== undefined) this.hybrids[prevHybridId].area_id = nextArea;
+        if (msg.category) this.hybrids[prevHybridId].category = msg.category;
+        this.hybrids[prevHybridId].icon = msg.icon || null;
+        if (msg.options && 'preferred_protocol' in msg.options) {
+          this.hybrids[prevHybridId].preferred_protocol = msg.options.preferred_protocol || null;
+        }
+      }
       const devReg = this.deviceRegistry.find((d) => d.id === devId);
       if (devReg && msg.area_id !== undefined) devReg.area_id = nextArea || null;
 

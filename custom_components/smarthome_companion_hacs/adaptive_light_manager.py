@@ -93,7 +93,6 @@ class AdaptiveLightManager:
         elif old_state.state == STATE_ON and new_state.state == STATE_OFF:
             self.handle_light_turned_off(entity_id)
 
-    @callback
     async def _async_adjust_lights(self, now=None) -> None:
         """Wird alle 3 Minuten aufgerufen – passt alle aktiven Lichter an."""
         if not self.is_enabled():
@@ -231,39 +230,37 @@ class AdaptiveLightManager:
         current_minutes = now.hour * 60 + now.minute
 
         # Sortieren nach Uhrzeit (in Minuten)
-        sorted_curve = sorted(curve, key=lambda p: _time_str_to_minutes(p["time"]))
+        points = sorted(
+            (_time_str_to_minutes(p["time"]), int(p["brightness"]))
+            for p in curve
+            if isinstance(p, dict) and "time" in p and "brightness" in p
+        )
+        if not points:
+            return 100
 
-        if len(sorted_curve) == 1:
-            return int(sorted_curve[0]["brightness"])
+        if len(points) == 1:
+            return max(1, min(100, points[0][1]))
 
-        # Wraparound: letzten Punkt des Vortags am Anfang einfügen
-        first = sorted_curve[0]
-        last = sorted_curve[-1]
-        extended = [
-            {"time": _minutes_to_time_str(_time_str_to_minutes(last["time"]) - 1440),
-             "brightness": last["brightness"]}
-        ] + sorted_curve + [
-            {"time": _minutes_to_time_str(_time_str_to_minutes(first["time"]) + 1440),
-             "brightness": first["brightness"]}
-        ]
+        # Wraparound direkt auf Integer-Minuten (ohne % 1440-Abschneiden)
+        first_t, first_b = points[0]
+        last_t, last_b = points[-1]
+        extended = [(last_t - 1440, last_b)] + points + [(first_t + 1440, first_b)]
 
         # Interpolation finden
         for i in range(len(extended) - 1):
-            t0 = _time_str_to_minutes(extended[i]["time"])
-            t1 = _time_str_to_minutes(extended[i + 1]["time"])
-            b0 = extended[i]["brightness"]
-            b1 = extended[i + 1]["brightness"]
+            t0, b0 = extended[i]
+            t1, b1 = extended[i + 1]
 
             if t0 <= current_minutes <= t1:
                 if t1 == t0:
-                    return int(b0)
+                    return max(1, min(100, int(b0)))
                 # Smooth cosine interpolation
                 t_ratio = (current_minutes - t0) / (t1 - t0)
                 smooth = (1 - math.cos(t_ratio * math.pi)) / 2
                 brightness = b0 + (b1 - b0) * smooth
                 return max(1, min(100, round(brightness)))
 
-        return int(sorted_curve[0]["brightness"])
+        return max(1, min(100, points[0][1]))
 
 
 def _default_brightness_curve() -> list[dict]:

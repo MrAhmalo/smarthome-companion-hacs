@@ -18,6 +18,7 @@ Coordinates:
 from __future__ import annotations
 
 import asyncio
+import copy
 from datetime import datetime
 import logging
 import re
@@ -79,9 +80,6 @@ CANONICAL_EVENT_TYPES = [
     "triple_press",
     "long_press",
     "long_release",
-    "button_down",
-    "button_up",
-    "other",
 ]
 
 _ACTUATOR_DOMAINS = ("light", "switch", "cover")
@@ -92,23 +90,96 @@ def is_state_available(state) -> bool:
 
 
 def resolve_source_entity_id(hass, src: dict | None) -> str | None:
-    """Resolve current HA entity_id for a source dict (`unique_id` first, then `entity_id`)."""
+    """Resolve current HA entity_id for a source dict (O(1) fast path, unique_id fallback)."""
     if not isinstance(src, dict):
         return None
     eid = src.get("entity_id")
     uid = src.get("unique_id")
-    if uid and hass:
+    if hass:
         try:
             ent_reg = er.async_get(hass)
-            dom_hint = eid.split(".", 1)[0] if isinstance(eid, str) and "." in eid else None
-            for entry in ent_reg.entities.values():
-                if entry.unique_id == uid and (dom_hint is None or entry.domain == dom_hint):
-                    if entry.entity_id != eid:
-                        src["entity_id"] = entry.entity_id
-                    return entry.entity_id
+            if isinstance(eid, str) and eid:
+                cur_entry = ent_reg.async_get(eid)
+                if cur_entry is not None and (not uid or cur_entry.unique_id == uid):
+                    return eid
+            if uid:
+                dom_hint = eid.split(".", 1)[0] if isinstance(eid, str) and "." in eid else None
+                for entry in ent_reg.entities.values():
+                    if entry.unique_id == uid and (dom_hint is None or entry.domain == dom_hint):
+                        if entry.entity_id != eid:
+                            src["entity_id"] = entry.entity_id
+                        return entry.entity_id
         except Exception:  # noqa: BLE001
             pass
     return eid if isinstance(eid, str) and eid else None
+
+
+def rebuild_master_entities_from_hybrid(
+    h_cfg: dict[str, Any],
+    existing_entities: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Reconstruct a complete store.devices[master].entities block from a hybrid config."""
+    prev = dict(existing_entities or {})
+    channels = [c for c in (h_cfg.get("channels") or []) if isinstance(c, dict)]
+    sensors = [s for s in (h_cfg.get("sensors") or []) if isinstance(s, dict)]
+    cat = h_cfg.get("category") or "schalter"
+
+    primary_ch = channels[0] if channels else None
+    primary_sen = sensors[0] if (not primary_ch and sensors) else None
+    primary_eid = prev.get("primary") or (
+        primary_ch.get("master_entity_id") if primary_ch else (primary_sen.get("master_entity_id") if primary_sen else None)
+    )
+    primary_uid = prev.get("primary_unique_id") or (
+        primary_ch.get("master_unique_id") if primary_ch else (primary_sen.get("master_unique_id") if primary_sen else None)
+    )
+
+    power_eid = prev.get("power")
+    energy_eid = prev.get("energy")
+    room_sensors = dict(prev.get("room_sensors") or {})
+    for s_item in sensors:
+        dc = str(s_item.get("device_class") or "").lower()
+        s_eid = s_item.get("master_entity_id")
+        s_uid = s_item.get("master_unique_id")
+        if not s_eid:
+            continue
+        if dc == "power" and not power_eid:
+            power_eid = s_eid
+        elif dc == "energy" and not energy_eid:
+            energy_eid = s_eid
+        if dc in ("temperature", "humidity", "moisture", "motion", "smoke") and s_eid not in room_sensors:
+            room_sensors[s_eid] = {
+                "entity_id": s_eid,
+                "unique_id": s_uid,
+                "original_id": s_eid,
+                "type": dc,
+                "enabled": True,
+            }
+
+    sub_entities = dict(prev.get("sub_entities") or {})
+    if len(channels) > 1 and not sub_entities:
+        for ch in channels:
+            ch_eid = ch.get("master_entity_id")
+            if not ch_eid:
+                continue
+            ch_disp = ch.get("name") or ch.get("channel_key") or ch_eid
+            sub_entities[ch_eid] = {
+                "enabled": True,
+                "category": cat,
+                "custom_name": ch_disp,
+                "name": ch_disp,
+                "unique_id": ch.get("master_unique_id"),
+                "original_id": ch_eid,
+            }
+
+    return {
+        "primary": primary_eid,
+        "primary_unique_id": primary_uid,
+        "power": power_eid,
+        "energy": energy_eid,
+        "presence_simulation": bool(prev.get("presence_simulation", False)),
+        "sub_entities": sub_entities,
+        "room_sensors": room_sensors,
+    }
 
 
 def build_command_predicate(
@@ -291,6 +362,7 @@ class HybridTransportController:
         self.converged_protos: set[str] = set()
         self.active_proto: str | None = None
         self._failover_confirmed_ev: asyncio.Event | None = None
+        self.deprioritized_until: dict[str, float] = {}
 
     def get_protocol_order(self, hybrid_cfg: dict | None = None) -> list[str]:
         cfg = hybrid_cfg or self.store.get_hybrids().get(self.hybrid_id, {})
@@ -316,9 +388,24 @@ class HybridTransportController:
                 out.append((proto, eid))
         return out
 
+    def _prioritize_healthy(self, ordered: list[tuple[str, str]], now: float | None = None) -> list[tuple[str, str]]:
+        ts = float(now if now is not None else time.monotonic())
+        healthy: list[tuple[str, str]] = []
+        deprio: list[tuple[str, str]] = []
+        for item in ordered:
+            p = item[0]
+            until = self.deprioritized_until.get(p, 0.0)
+            if ts < until:
+                deprio.append(item)
+            else:
+                if p in self.deprioritized_until:
+                    self.deprioritized_until.pop(p, None)
+                healthy.append(item)
+        return healthy + deprio
+
     def select_active_protocol(self, sources_by_proto: dict[str, dict], hybrid_cfg: dict | None = None) -> tuple[str | None, str | None]:
-        ordered = self.ordered_sources(sources_by_proto, hybrid_cfg)
         now = time.monotonic()
+        ordered = self._prioritize_healthy(self.ordered_sources(sources_by_proto, hybrid_cfg), now=now)
         # During an active failover/desync guard window, prefer the successfully dispatched protocol if available
         if now < self.guard_until and self.dispatched_proto:
             for proto, eid in ordered:
@@ -337,6 +424,10 @@ class HybridTransportController:
     def should_accept_state_event(self, proto: str, old_state, new_state, now: float | None = None) -> bool:
         """Convergence-aware anti-flicker filter that still allows immediate physical toggles."""
         ts = float(now if now is not None else time.monotonic())
+        if is_state_available(new_state) and old_state is not None and (
+            getattr(old_state, "state", None) != getattr(new_state, "state", None)
+        ):
+            self.deprioritized_until.pop(proto, None)
         pred = self.target_predicate
         matched_target = bool(pred and new_state is not None and pred(new_state))
 
@@ -374,6 +465,9 @@ class HybridTransportController:
         if self.failover_task and not self.failover_task.done():
             self.failover_task.cancel()
         self.failover_task = None
+        self._failover_confirmed_ev = None
+        self.target_predicate = None
+        self.guard_until = 0.0
         if self.guard_timer is not None:
             self.guard_timer.cancel()
             self.guard_timer = None
@@ -392,7 +486,7 @@ class HybridTransportController:
         self.cancel_pending()
         my_seq = self.cmd_seq
 
-        ordered = self.ordered_sources(sources_by_proto, hybrid_cfg)
+        ordered = self._prioritize_healthy(self.ordered_sources(sources_by_proto, hybrid_cfg))
         if not ordered:
             return None
 
@@ -424,7 +518,13 @@ class HybridTransportController:
             self.converged_protos = set()
             self.guard_until = now + desync_guard_s
             eff_dom, eff_svc, payload = sanitize_service_data_for_entity(self.hass, domain, service, service_data, fb_eid)
-            await self.hass.services.async_call(eff_dom, eff_svc, payload, blocking=True)
+            try:
+                await asyncio.wait_for(
+                    self.hass.services.async_call(eff_dom, eff_svc, payload, blocking=True),
+                    timeout=max(10.0, failover_timeout),
+                )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.error("Hybrid direct fallback %s failed for %s: %s", fb_proto, fb_eid, err)
             self._schedule_guard_reconcile(desync_guard_s, on_state_refresh)
             if on_state_refresh:
                 on_state_refresh()
@@ -491,10 +591,15 @@ class HybridTransportController:
                 self.hass, domain, service, service_data, fb_eid
             )
             try:
-                await self.hass.services.async_call(f_dom, f_svc, f_payload, blocking=True)
+                await asyncio.wait_for(
+                    self.hass.services.async_call(f_dom, f_svc, f_payload, blocking=True),
+                    timeout=10.0,
+                )
             except Exception as fb_err:  # noqa: BLE001
                 _LOGGER.error("Hybrid fallback %s failed for %s: %s", fb_p, fb_eid, fb_err)
                 return None
+            # Circuit-breaker: briefly deprioritize silently-failing primary transport so next commands don't stall 1.8s
+            self.deprioritized_until[primary_proto] = time.monotonic() + float(settings.get("circuit_breaker_s", 60.0))
             self._schedule_guard_reconcile(desync_guard_s, on_state_refresh)
             if on_state_refresh:
                 on_state_refresh()
@@ -558,32 +663,105 @@ class HybridTransportController:
             self.guard_timer = self.hass.loop.call_later(delay_s, _reconcile)
 
 
+def build_transport_attributes(
+    hass,
+    h_cfg: dict[str, Any] | None,
+    sources_by_proto: dict[str, dict] | None,
+    active_proto: str | None,
+    store=None,
+) -> dict[str, Any]:
+    """Return consistent Hybrid transport diagnostics attributes without UI clutter."""
+    avail: list[str] = []
+    unavail: list[str] = []
+    for p, src in (sources_by_proto or {}).items():
+        eid = resolve_source_entity_id(hass, src)
+        st = hass.states.get(eid) if (eid and hass) else None
+        lbl = PROTOCOL_LABELS.get(p, p)
+        if is_state_available(st):
+            avail.append(lbl)
+        else:
+            unavail.append(lbl)
+    pref_raw = (h_cfg or {}).get("preferred_protocol") or (store.get_hybrid_settings().get("preferred_protocol") if store else None) or "zigbee"
+    attrs: dict[str, Any] = {
+        "preferred_transport": PROTOCOL_LABELS.get(pref_raw, pref_raw),
+        "available_transports": avail,
+        "unavailable_transports": unavail,
+    }
+    if active_proto:
+        attrs["active_transport"] = PROTOCOL_LABELS.get(active_proto, active_proto)
+    return attrs
+
+
 class HybridEventDebouncer:
-    """Cross-protocol event normalizer and deduplicator (prevents double button presses)."""
+    """Cross-protocol event normalizer and deduplicator (prevents double & noise button presses)."""
 
     def __init__(self, debounce_ms: float = 400.0) -> None:
         self.debounce_s = max(0.05, float(debounce_ms) / 1000.0)
-        # Key: (event_key, canonical_action) -> (timestamp, source_protocol)
+        # Key: (event_key, canonical_action) -> (timestamp, source_id)
         self._last_fired: dict[tuple[str, str], tuple[float, str]] = {}
 
     @staticmethod
-    def normalize_action(raw: Any) -> str:
-        s = str(raw or "").strip().lower()
-        if s in ("single", "single_press", "single_push", "press", "click", "on", "toggle", "short_release"):
+    def normalize_action(raw: Any, extra_attrs: dict[str, Any] | None = None) -> str | None:
+        s = str(raw or "").strip().lower().replace("-", "_").replace(" ", "_")
+        if not s:
+            return None
+        if s in (
+            "attribute_updated",
+            "checkin",
+            "default_response",
+            "bind",
+            "unbind",
+            "configure_reporting",
+            "read_attributes",
+            "report_attributes",
+            "on",
+            "off",
+            "toggle",
+            "button_up",
+            "btn_up",
+            "release",
+            "short_release",
+            "initial_release",
+            "up",
+            "button_down",
+            "btn_down",
+            "down",
+            "other",
+            "unknown",
+        ):
+            return None
+        if s == "multi_press_complete" and isinstance(extra_attrs, dict):
+            cnt = extra_attrs.get("totalNumberOfPressesCounted") or extra_attrs.get("total_number_of_presses_counted") or 1
+            try:
+                cnt_i = int(cnt)
+            except (TypeError, ValueError):
+                cnt_i = 1
+            if cnt_i >= 3:
+                return "triple_press"
+            if cnt_i == 2:
+                return "double_press"
             return "single_press"
-        if s in ("double", "double_press", "double_push", "double_click"):
+        if s in ("single", "single_press", "single_push", "press", "click", "short_press", "initial_press", "1_press", "press_1", "button_1_press", "single_click"):
+            return "single_press"
+        if s in ("double", "double_press", "double_push", "double_click", "multi_press_2", "2_press", "press_2", "button_2_press"):
             return "double_press"
-        if s in ("triple", "triple_press", "triple_push", "triple_click"):
+        if s in ("triple", "triple_press", "triple_push", "triple_click", "multi_press_3", "3_press", "press_3", "button_3_press"):
             return "triple_press"
-        if s in ("long", "long_press", "long_push", "hold", "start_hold"):
+        if s in ("long", "long_press", "long_push", "hold", "start_hold", "long_click"):
             return "long_press"
-        if s in ("long_release", "release", "stop_hold"):
+        if s in ("long_release", "stop_hold", "hold_release"):
             return "long_release"
-        if s in ("btn_down", "button_down", "initial_press", "down"):
-            return "button_down"
-        if s in ("btn_up", "button_up", "up"):
-            return "button_up"
-        return "other"
+        if "double" in s:
+            return "double_press"
+        if "triple" in s:
+            return "triple_press"
+        if "long" in s and "release" in s:
+            return "long_release"
+        if "long" in s or "hold" in s:
+            return "long_press"
+        if "single" in s or "short_press" in s:
+            return "single_press"
+        return None
 
     @staticmethod
     def is_fresh_event_entity_state(old_state, new_state, *, max_age_s: float = 5.0) -> bool:
@@ -611,17 +789,26 @@ class HybridEventDebouncer:
         raw_action: Any,
         source_protocol: str,
         now: float | None = None,
-    ) -> tuple[bool, str]:
-        """Return `(accepted, canonical_action)`, deduping ONLY across different protocols."""
+        *,
+        source_id: str | None = None,
+        extra_attrs: dict[str, Any] | None = None,
+    ) -> tuple[bool, str | None]:
+        """Return `(accepted, canonical_action)`, filtering noise & debouncing duplicate sources."""
         ts = float(now if now is not None else time.monotonic())
-        action = self.normalize_action(raw_action)
+        action = self.normalize_action(raw_action, extra_attrs=extra_attrs)
+        if action is None:
+            return False, None
+        src_key = str(source_id or source_protocol)
         k = (str(event_key), action)
         prev = self._last_fired.get(k)
         if prev is not None:
-            prev_ts, prev_proto = prev
-            if source_protocol != prev_proto and (ts - prev_ts) <= self.debounce_s:
+            prev_ts, prev_src = prev
+            dt_s = ts - prev_ts
+            if src_key != prev_src and dt_s <= self.debounce_s:
                 return False, action
-        self._last_fired[k] = (ts, str(source_protocol))
+            if src_key == prev_src and dt_s <= min(self.debounce_s, 0.25):
+                return False, action
+        self._last_fired[k] = (ts, src_key)
         return True, action
 
 
@@ -738,6 +925,58 @@ class HybridManager:
                 self.clear_hybrid_runtime(hid)
 
         self._unsubs.append(self.hass.bus.async_listen(f"{DOMAIN}_hybrids_updated", _on_hybrids_updated))
+        try:
+            await self.async_repair_broken_hybrids()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Hybrid startup auto-repair warning: %s", err)
+
+    async def async_repair_broken_hybrids(self) -> int:
+        """Auto-repair any Hybrid Master whose store.devices entry was lost or emptied."""
+        hybrids = self.store.get_hybrids() or {}
+        if not hybrids:
+            return 0
+        devices_store = dict(self.store.get_devices() or {})
+        repaired = 0
+        for hid, h_cfg in hybrids.items():
+            if not isinstance(h_cfg, dict):
+                continue
+            master_dev_id = h_cfg.get("master_device_id")
+            if not master_dev_id:
+                continue
+            cur_cfg = devices_store.get(master_dev_id)
+            cur_ents = cur_cfg.get("entities") if isinstance(cur_cfg, dict) and isinstance(cur_cfg.get("entities"), dict) else {}
+            has_primary = bool(cur_ents.get("primary"))
+            has_subs = any(isinstance(v, dict) and v.get("enabled", True) for v in (cur_ents.get("sub_entities") or {}).values())
+            has_sensors = any(isinstance(v, dict) and v.get("enabled", True) for v in (cur_ents.get("room_sensors") or {}).values())
+            expected_has_ch = bool(h_cfg.get("channels"))
+            expected_has_sen = bool(h_cfg.get("sensors"))
+            needs_repair = (
+                cur_cfg is None
+                or (expected_has_ch and not has_primary and not has_subs)
+                or (expected_has_sen and not has_primary and not has_sensors)
+            )
+            if not needs_repair:
+                continue
+            rebuilt_ents = rebuild_master_entities_from_hybrid(h_cfg, existing_entities=cur_ents)
+            base_opts = dict(cur_cfg.get("options") or {}) if isinstance(cur_cfg, dict) else {}
+            base_opts["hybrid_id"] = hid
+            devices_store[master_dev_id] = {
+                **(cur_cfg if isinstance(cur_cfg, dict) else {}),
+                "hybrid_id": hid,
+                "category": (cur_cfg or {}).get("category") or h_cfg.get("category") or "schalter",
+                "configured_at": (cur_cfg or {}).get("configured_at") or datetime.now().isoformat(),
+                "custom_name": (cur_cfg or {}).get("custom_name") or h_cfg.get("name"),
+                "icon": (cur_cfg or {}).get("icon") if isinstance(cur_cfg, dict) and "icon" in cur_cfg else h_cfg.get("icon"),
+                "options": base_opts,
+                "entities": rebuilt_ents,
+            }
+            repaired += 1
+        if repaired > 0:
+            self.store.data["devices"] = devices_store
+            await self.store.async_save()
+            safe_fire_event(self.hass, f"{DOMAIN}_dashboard_updated")
+            _LOGGER.info("Auto-repaired %d Hybrid Master device config(s)", repaired)
+        return repaired
 
     def unload(self) -> None:
         for unsub in self._unsubs:
@@ -821,7 +1060,10 @@ class HybridManager:
                     adopted_proto = p
                     break
 
+        existing_master_cfg = devices_store.get(existing_cfg.get("master_device_id") or "") or {} if is_edit else {}
         adopted_prev_cfg = devices_store.get(adopted_dev_id, {}) if adopted_dev_id else {}
+        if not adopted_prev_cfg and isinstance(existing_master_cfg, dict):
+            adopted_prev_cfg = existing_master_cfg
 
         # Gather entities per transport BEFORE mutating registry
         ents_by_proto: dict[str, list] = {}
@@ -873,10 +1115,24 @@ class HybridManager:
 
         # Determine adopted base object_ids per channel/sensor so existing automations keep working!
         adopted_channel_base_eids: list[str] = []
-        if adopted_sub_eids:
+        if is_edit and isinstance(existing_cfg.get("channels"), list) and existing_cfg["channels"]:
+            adopted_channel_base_eids = [
+                c["master_entity_id"] for c in existing_cfg["channels"]
+                if isinstance(c, dict) and c.get("master_entity_id")
+            ]
+        elif adopted_sub_eids:
             adopted_channel_base_eids = list(adopted_sub_eids)
         elif adopted_primary_eid:
             adopted_channel_base_eids = [adopted_primary_eid]
+
+        if is_edit and isinstance(existing_cfg.get("sensors"), list):
+            for s_item in existing_cfg["sensors"]:
+                if not isinstance(s_item, dict):
+                    continue
+                if s_item.get("device_class") == "power" and not adopted_power_eid:
+                    adopted_power_eid = s_item.get("master_entity_id")
+                elif s_item.get("device_class") == "energy" and not adopted_energy_eid:
+                    adopted_energy_eid = s_item.get("master_entity_id")
 
         # Track initial state snapshots BEFORE renaming underlying entities
         initial_channel_states: dict[int, Any] = {}
@@ -932,11 +1188,14 @@ class HybridManager:
             pre_sensors[proto] = s_map
             pre_events[proto] = evs
 
+        prev_store_snap = {
+            k: copy.deepcopy(self.store.data.get(k))
+            for k in ("hybrids", "devices", "groups", "dashboard")
+        }
         try:
             # ── Step A: Vacate base IDs & rename all underlying devices + sub-entities cleanly ──
             for proto, did in raw_transports.items():
-                if area_id:
-                    dev_reg.async_update_device(did, area_id=area_id)
+                dev_reg.async_update_device(did, area_id=area_id or None)
                 acts = pre_actuators.get(proto, [])
                 sub_cfg = {}
                 for e in acts:
@@ -981,8 +1240,8 @@ class HybridManager:
                 manufacturer="SmartHome Companion",
                 model=f"Hybrid · {' + '.join(PROTOCOL_LABELS.get(p, p) for p in raw_transports)}",
             )
-            if area_id and master_dev.area_id != area_id:
-                dev_reg.async_update_device(master_dev.id, area_id=area_id)
+            if master_dev.area_id != (area_id or None):
+                dev_reg.async_update_device(master_dev.id, area_id=area_id or None)
             if not is_edit:
                 created_master_dev_id = master_dev.id
 
@@ -1160,14 +1419,15 @@ class HybridManager:
             event_sources: list[dict[str, Any]] = []
             for proto, did in raw_transports.items():
                 d_ent = dev_entries[proto]
-                for ev_e in pre_events.get(proto, []):
+                wlan_events = pre_events.get(proto, [])
+                for ev_e in wlan_events:
                     event_sources.append({
                         "protocol": proto,
                         "kind": "entity",
                         "entity_id": _latest_eid(ev_e),
                         "unique_id": ev_e.unique_id or "",
                     })
-                if proto == "wlan" and any(isinstance(i, (tuple, list)) and i[0] == "shelly" for i in d_ent.identifiers):
+                if proto == "wlan" and not wlan_events and any(isinstance(i, (tuple, list)) and i[0] == "shelly" for i in d_ent.identifiers):
                     event_sources.append({
                         "protocol": "wlan",
                         "kind": "bus_event",
@@ -1265,13 +1525,21 @@ class HybridManager:
                         "unique_id": c["master_unique_id"],
                         "original_id": c["master_entity_id"],
                     }
+            existing_room_sensors = (adopted_prev_cfg.get("entities") or {}).get("room_sensors") if isinstance(adopted_prev_cfg, dict) else {}
+            if isinstance(existing_room_sensors, dict):
+                for rs_eid, rs_meta in existing_room_sensors.items():
+                    if rs_eid in room_sensors_store and isinstance(rs_meta, dict):
+                        if "enabled" in rs_meta:
+                            room_sensors_store[rs_eid]["enabled"] = rs_meta["enabled"]
+                        if "placement" in rs_meta:
+                            room_sensors_store[rs_eid]["placement"] = rs_meta["placement"]
             master_opts = dict(adopted_prev_cfg.get("options") or {})
             master_opts["hybrid_id"] = hid
 
             devices_store[master_dev.id] = {
                 "hybrid_id": hid,
                 "category": category,
-                "configured_at": datetime.now().isoformat(),
+                "configured_at": (adopted_prev_cfg.get("configured_at") if is_edit else None) or datetime.now().isoformat(),
                 "custom_name": name,
                 "icon": custom_icon,
                 "options": master_opts,
@@ -1337,6 +1605,8 @@ class HybridManager:
 
         except Exception:
             # ── Full Rollback on any failure prior to store commit ──
+            for k, orig_val in prev_store_snap.items():
+                self.store.data[k] = orig_val
             for m_eid in created_master_eids:
                 try:
                     ent_reg.async_remove(m_eid)
@@ -1433,15 +1703,20 @@ class HybridManager:
         if surviving_proto and surviving_dev_id:
             for base_eid, src in reclaim_map:
                 cur_eid = resolve_source_entity_id(self.hass, src)
+                final_eid = None
                 if cur_eid and cur_eid != base_eid and ent_reg.async_get(base_eid) is None:
                     try:
                         _suppress_internal_rename_event(self.hass, cur_eid, base_eid)
                         ent_reg.async_update_entity(cur_eid, new_entity_id=base_eid)
-                        if not restored_primary_eid and "." in base_eid and base_eid.split(".")[0] in _ACTUATOR_DOMAINS:
-                            restored_primary_eid = base_eid
-                            restored_primary_uid = src.get("unique_id")
+                        final_eid = base_eid
                     except Exception as err:  # noqa: BLE001
                         _LOGGER.warning("Could not restore base entity_id %s -> %s: %s", cur_eid, base_eid, err)
+                        final_eid = cur_eid
+                elif cur_eid:
+                    final_eid = cur_eid
+                if final_eid and not restored_primary_eid and "." in final_eid and final_eid.split(".")[0] in _ACTUATOR_DOMAINS:
+                    restored_primary_eid = final_eid
+                    restored_primary_uid = src.get("unique_id") or (getattr(ent_reg.async_get(final_eid), "unique_id", None) if ent_reg.async_get(final_eid) else None)
 
             surv_cfg = {
                 "custom_name": h_cfg.get("name"),
@@ -1456,27 +1731,55 @@ class HybridManager:
         devices_store = dict(self.store.get_devices())
         old_master_cfg = devices_store.pop(master_dev_id, {}) if master_dev_id else {}
         if surviving_dev_id and restored_primary_eid:
+            hybrid_uid_prefix = f"smarthome_companion_hybrid_{hybrid_id}_"
+            old_ents = old_master_cfg.get("entities") or {}
+            clean_subs = {
+                k: v for k, v in (old_ents.get("sub_entities") or {}).items()
+                if isinstance(v, dict) and not str(v.get("unique_id", "")).startswith(hybrid_uid_prefix)
+            }
+            clean_room_sensors = {
+                k: v for k, v in (old_ents.get("room_sensors") or {}).items()
+                if isinstance(v, dict) and not str(v.get("unique_id", "")).startswith(hybrid_uid_prefix)
+            }
+            restored_ents: dict[str, Any] = {
+                "primary": restored_primary_eid,
+                "primary_unique_id": restored_primary_uid,
+            }
+            if old_ents.get("presence_simulation"):
+                restored_ents["presence_simulation"] = True
+            if clean_subs:
+                restored_ents["sub_entities"] = clean_subs
+            if clean_room_sensors:
+                restored_ents["room_sensors"] = clean_room_sensors
             devices_store[surviving_dev_id] = {
                 "category": h_cfg.get("category") or "schalter",
                 "configured_at": datetime.now().isoformat(),
                 "custom_name": h_cfg.get("name"),
                 "icon": h_cfg.get("icon"),
                 "options": {k: v for k, v in (old_master_cfg.get("options") or {}).items() if k != "hybrid_id"},
-                "entities": {
-                    **(old_master_cfg.get("entities") or {}),
-                    "primary": restored_primary_eid,
-                    "primary_unique_id": restored_primary_uid,
-                },
+                "entities": restored_ents,
             }
 
         groups_store = dict(self.store.get_groups())
         if surviving_dev_id and master_dev_id:
             for g_cfg in groups_store.values():
                 if isinstance(g_cfg, dict) and isinstance(g_cfg.get("children"), list):
-                    g_cfg["children"] = [
-                        surviving_dev_id if c == master_dev_id else c
-                        for c in g_cfg["children"]
-                    ]
+                    remapped_children = []
+                    for c in g_cfg["children"]:
+                        if c == master_dev_id:
+                            remapped_children.append(surviving_dev_id)
+                        elif isinstance(c, str) and c.startswith(f"d:{master_dev_id}:"):
+                            new_c = f"d:{surviving_dev_id}:{restored_primary_eid or c.split(':', 2)[2]}"
+                            remapped_children.append(new_c)
+                        else:
+                            remapped_children.append(c)
+                    g_cfg["children"] = remapped_children
+
+        dash_cfg = self.store.data.get("dashboard")
+        if isinstance(dash_cfg, dict) and surviving_dev_id and master_dev_id:
+            dash_upd, dash_changed = replace_entity_ids_in_value(dash_cfg, {f"dev:{master_dev_id}": f"dev:{surviving_dev_id}"})
+            if dash_changed:
+                self.store.data["dashboard"] = dash_upd
 
         dev_ids_in_pair = [info.get("device_id") for info in transports.values() if isinstance(info, dict) and info.get("device_id")]
         dismissed = list(self.store.get_dismissed_hybrid_pairs())

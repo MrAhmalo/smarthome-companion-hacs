@@ -11,11 +11,13 @@ device up again can never leave a dead tile behind:
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import logging
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 # pyrefly: ignore [missing-import]
 import voluptuous as vol
@@ -35,7 +37,11 @@ from homeassistant.helpers import (
 )
 
 from .const import DOMAIN, VERSION
-from .entity_sync import async_sync_renamed_entities, slugify_ha
+from .entity_sync import (
+    _suppress_internal_rename_event,
+    async_sync_renamed_entities,
+    slugify_ha,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -136,61 +142,17 @@ def _is_utility_entity(hass, entry, entity_id: str, custom_name: str = "") -> bo
 # ═══════════════════════════════════════════════
 
 async def _async_default_config(hass) -> dict:
-    """Build the initial dashboard config; user names are mapped to user ids."""
-    users: dict[str, str] = {}
-    try:
-        for user in await hass.auth.async_get_users():
-            if user.name and user.is_active and not user.system_generated:
-                users[user.name.lower()] = user.id
-    except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("Could not read users for dashboard seed: %s", err)
-
-    def ids(*names: str) -> list[str]:
-        return [users[n.lower()] for n in names if n.lower() in users]
-
+    """Build the neutral initial dashboard config without personal/local PII."""
     return {
-        "greeting_entity": "sensor.greeting_sensor",
+        "greeting_entity": "",
         "ui_scale": "medium",
         "sidebar_pin_top": True,
         "light_counter": {"enabled": True, "show_zero": True},
-        "badges": [
-            {"entity_id": "binary_sensor.fritz_box_7590_ax_verbindung", "name": "Offline",
-             "icon": "mdi:cloud-off", "color": "red", "show_name": True, "show_state": False,
-             "tap": "more-info", "visible_when": "state_in", "visible_value": "unavailable, off"},
-            {"entity_id": "sensor.einkaufsliste_zahl", "icon": "mdi:cart", "color": "green",
-             "show_state": True, "tap": "navigate", "path": "/todo?entity_id=todo.cookidoo_zusatzliche_kaufe",
-             "visible_when": "above", "visible_value": "0"},
-            {"entity_id": "weather.forecast_home", "name": "Wetter", "color": "light-blue",
-             "show_name": True, "show_state": True, "tap": "navigate", "path": "/lovelace/solar"},
-            {"entity_id": "sensor.aussentemperatur_fallback", "show_state": True,
-             "tap": "navigate", "path": "/lovelace/mehr"},
-            {"entity_id": "input_boolean.warmwasser_push", "show_name": True, "show_state": True,
-             "tap": "service", "service": "input_boolean.turn_on"},
-            {"entity_id": "sensor.inverter_input_power", "name": "Ertrag", "icon": "mdi:solar-power-variant",
-             "color": "yellow", "show_name": True, "show_state": True, "tap": "navigate",
-             "path": "/lovelace/solar", "visible_when": "above", "visible_value": "0"},
-            {"entity_id": "sensor.power_house_load", "name": "Stromverbrauch",
-             "icon": "mdi:home-lightning-bolt-outline", "color": "red", "show_name": True,
-             "show_state": True, "tap": "navigate", "path": "/lovelace/solar",
-             "visible_when": "below", "visible_value": "1"},
-        ],
-        "warning": {
-            "entity_id": "sensor.stadt_grevenbroich_aktuelle_warnstufe",
-            "headline_attribute": "warning_1_headline",
-            "path": "/dashboard-warnungen/dash-warnungen",
-        },
-        "announce": {
-            "entity_id": "script.ankundigung",
-            "name": "Ankündigung",
-            "icon": "mdi:bullhorn",
-            "chips": [
-                {"entity_id": "sensor.hp_officejet_3830_series_black_ink", "icon": "mdi:water-black"},
-                {"entity_id": "sensor.hp_officejet_3830_series_tri_color_ink", "icon": "mdi:palette"},
-            ],
-            "chips_visible_entity": "sensor.hp_officejet_3830_series",
-        },
+        "badges": [],
+        "warning": {},
+        "announce": {},
         "trash": {
-            "calendar_entities": ["calendar.muellplan"],
+            "calendar_entities": [],
             "next_days": 2,
             "patterns": [
                 {"pattern": "Bioabfall", "icon": "mdi:flower", "color": "lime", "picture": "/local/custom-icons/trash-bins/brown.png"},
@@ -199,10 +161,7 @@ async def _async_default_config(hass) -> dict:
                 {"pattern": "Restabfall", "icon": "mdi:trash-can-outline", "color": "grey", "picture": "/local/custom-icons/trash-bins/black.png"},
             ],
         },
-        "persons": [
-            {"entity_id": "device_tracker.rumpelbude", "users": ["6d1c5e264a044ddbb1deddec8e10f4a8"]},
-            {"entity_id": "device_tracker.pcvonmatilda", "users": ["a07810862d04475f9d56c97293603c3d"]},
-        ],
+        "persons": [],
         "nav": [
             {"name": "Sicherheit", "icon": "mdi:shield-home", "view": "security", "path": "companion:security"},
             {"name": "Solar", "icon": "mdi:solar-power-variant", "view": "solar", "path": "companion:solar"},
@@ -215,14 +174,8 @@ async def _async_default_config(hass) -> dict:
             "evening": "Guten Abend",
         },
         "color_presets": [[234, 136, 140], [136, 198, 237], [140, 231, 185], [255, 119, 0]],
-        "room_order": ["wohnzimmer", "schlafzimmer", "julian_s_zimmer", "matilda_s_zimmer", "garten", "haus"],
-        "rooms": {
-            "wohnzimmer": {"expanded": "collapsed", "expanded_users": ids("Brigitte", "Julian", "Sven", "Gast")},
-            "schlafzimmer": {"expanded": "collapsed", "expanded_users": ids("Brigitte", "Sven")},
-            "julian_s_zimmer": {"expanded": "collapsed", "expanded_users": ids("Julian")},
-            "matilda_s_zimmer": {"expanded": "collapsed", "expanded_users": ids("Matilda")},
-            "garten": {"expanded": "expanded", "expanded_users": ids("Matilda")},
-        },
+        "room_order": [],
+        "rooms": {},
         "tile_order": {},
         "tile_layout": {},
         "pinned_tiles": [],
@@ -242,10 +195,35 @@ _LEGACY_SEEDED_EXTRA_ENTITIES = {
 
 _LIST_KEYS = ("badges", "nav", "persons", "color_presets", "room_order", "pinned_tiles", "hidden_tiles", "extra_tiles")
 _DICT_KEYS = ("light_counter", "greetings", "warning", "announce", "trash", "rooms", "tile_order", "tile_layout", "tile_users", "views")
+_SAFE_COLOR_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9_-]{0,31}|#[0-9a-fA-F]{3,8})$")
+_SAFE_HTTP_URL_RE = re.compile(r"^https?://[^\s<>\"']+$", re.IGNORECASE)
 
 
-def _sanitize_config(raw: dict) -> dict:
-    """Keep only known keys with the expected container types."""
+def _sanitize_color_token(val, fallback: str = "amber") -> str:
+    if isinstance(val, str):
+        s = val.strip()
+        if _SAFE_COLOR_RE.match(s):
+            return s
+    return fallback
+
+
+def _sanitize_http_url(val) -> str:
+    if not isinstance(val, str):
+        return ""
+    s = val.strip()
+    if not s:
+        return ""
+    if _SAFE_HTTP_URL_RE.match(s):
+        parsed = urlparse(s)
+        if parsed.scheme.lower() in ("http", "https") and parsed.netloc:
+            return s
+    return ""
+
+
+def _sanitize_config(raw: dict | None) -> dict:
+    """Keep only known keys with the expected container types and safe field values."""
+    if not isinstance(raw, dict):
+        raw = {}
     clean: dict = {}
     if isinstance(raw.get("greeting_entity"), str):
         clean["greeting_entity"] = raw["greeting_entity"].strip()
@@ -259,6 +237,25 @@ def _sanitize_config(raw: dict) -> dict:
     for key in _DICT_KEYS:
         value = raw.get(key)
         clean[key] = value if isinstance(value, dict) else {}
+
+    # Sanitize trash pattern colors against XSS/attribute injection
+    trash = clean.get("trash")
+    if isinstance(trash, dict) and isinstance(trash.get("patterns"), list):
+        sanitized_patterns = []
+        for p in trash["patterns"]:
+            if isinstance(p, dict):
+                pc = dict(p)
+                pc["color"] = _sanitize_color_token(pc.get("color"), fallback="amber")
+                sanitized_patterns.append(pc)
+        trash["patterns"] = sanitized_patterns
+
+    # Sanitize auto webview URL strictly to http:// or https://
+    views = clean.get("views")
+    if isinstance(views, dict) and isinstance(views.get("auto"), dict):
+        if "webview_url" in views["auto"]:
+            views["auto"] = dict(views["auto"])
+            views["auto"]["webview_url"] = _sanitize_http_url(views["auto"].get("webview_url"))
+
     return clean
 
 
@@ -381,8 +378,39 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
         a_icon = _clean_icon(rcfg.get("icon")) or (area.icon if area and area.icon else "mdi:home-outline")
         return va, a_name, a_icon
 
-    def _record_configured_entity(entity_id: str, device_id: str | None, category: str | None, name: str, area_id: str | None):
+    def _is_view_allowed(vid: str) -> bool:
+        views = config.get("views")
+        if not isinstance(views, dict):
+            return True
+        vcfg = views.get(vid)
+        if not isinstance(vcfg, dict):
+            return True
+        if vcfg.get("enabled") is False:
+            return False
+        v_users = vcfg.get("users") or vcfg.get("visible_users") or []
+        return _allowed(v_users, user_id)
+
+    def _room_visible(aid: str | None) -> bool:
+        va = valid_area(aid) or NO_AREA_ID
+        rcfg = rooms_cfg.get(va, {}) if isinstance(rooms_cfg.get(va, {}), dict) else {}
+        return _allowed(rcfg.get("visible_users", []), user_id)
+
+    def _tile_visible(tile_key: str | None, aid: str | None) -> bool:
+        if edit:
+            return True
+        if not _room_visible(aid):
+            return False
+        if tile_key:
+            if tile_key in hidden_tiles:
+                return False
+            if not _allowed(tile_users.get(tile_key, []), user_id):
+                return False
+        return True
+
+    def _record_configured_entity(entity_id: str, device_id: str | None, category: str | None, name: str, area_id: str | None, tile_key: str | None = None):
         if not entity_id:
+            return
+        if not edit and not _tile_visible(tile_key, area_id):
             return
         configured_entity_ids.add(entity_id)
         if device_id:
@@ -551,11 +579,15 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                 bundled_area = valid_area(device.area_id if device else None) or child_pairs[0][0]
                 bundled_cat = category or (child_pairs[0][1].get("category")) or "schalter"
                 cat_info = categories.get(bundled_cat, {})
+                bundled_key = f"bundled:{device_id}"
                 for _, ch_tile in child_pairs:
                     seen_entities.add(ch_tile["entity_id"])
-                    _record_configured_entity(ch_tile.get("entity_id"), device_id, ch_tile.get("category") or category, ch_tile.get("name"), bundled_area)
+                    _record_configured_entity(
+                        ch_tile.get("entity_id"), device_id, ch_tile.get("category") or category,
+                        ch_tile.get("name"), bundled_area, tile_key=bundled_key,
+                    )
                 bundled_tile = {
-                    "key": f"bundled:{device_id}",
+                    "key": bundled_key,
                     "device_id": device_id,
                     "is_group": True,
                     "name": device_name or child_pairs[0][1].get("name") or "Gerät",
@@ -573,7 +605,10 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
             else:
                 for area_id, tile in child_pairs:
                     add_tile(area_id, tile)
-                    _record_configured_entity(tile.get("entity_id"), device_id, tile.get("category") or category, tile.get("name"), area_id)
+                    _record_configured_entity(
+                        tile.get("entity_id"), device_id, tile.get("category") or category,
+                        tile.get("name"), area_id, tile_key=tile.get("key"),
+                    )
                     emitted_primary_tile = True
         elif ents.get("primary"):
             primary = ents.get("primary")
@@ -601,14 +636,21 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                     entity_id = fallback_entry.entity_id
             if entity_id:
                 p_area = valid_area((entry.area_id if entry else None) or dev_area)
-                _record_configured_entity(entity_id, device_id, category, device_name or (entry.name or entry.original_name if entry else entity_id), p_area)
-                if category == "rauchmelder" and sensor_placement == "room":
-                    s_bucket = configured_sensors.setdefault(p_area or NO_AREA_ID, {}).setdefault("smoke", [])
-                    if entity_id not in s_bucket:
-                        s_bucket.append(entity_id)
+                uid = ents.get("primary_unique_id") or entity_id
+                primary_tile_key = f"{device_id}:{uid}"
                 skip_tile = category in ("bodenmessgeraet", "rauchmelder", "raummessgeraet", "bewegungsmelder") and sensor_placement == "room"
+                _record_configured_entity(
+                    entity_id, device_id, category,
+                    device_name or (entry.name or entry.original_name if entry else entity_id),
+                    p_area,
+                    tile_key=None if skip_tile else primary_tile_key,
+                )
+                if category == "rauchmelder" and sensor_placement == "room":
+                    if edit or _room_visible(p_area):
+                        s_bucket = configured_sensors.setdefault(p_area or NO_AREA_ID, {}).setdefault("smoke", [])
+                        if entity_id not in s_bucket:
+                            s_bucket.append(entity_id)
                 if not skip_tile:
-                    uid = ents.get("primary_unique_id") or entity_id
                     dev_force = bool(options.get("force_own_row", False))
                     sub_sensors = []
                     if category in ("bodenmessgeraet", "raummessgeraet"):
@@ -625,7 +667,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                                 if s_eid:
                                     sub_sensors.append({"entity_id": s_eid, "type": s_cfg.get("type") or "other"})
                     area_id, tile = make_tile(
-                        f"{device_id}:{uid}", entry, entity_id, device_name or (entry.name or entry.original_name if entry else ""),
+                        primary_tile_key, entry, entity_id, device_name or (entry.name or entry.original_name if entry else ""),
                         category, cfg.get("icon"), device,
                         resolve_aux(ents.get("power")), resolve_aux(ents.get("energy")),
                         force_own_row=dev_force,
@@ -703,12 +745,14 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                         tile["device_id"] = device_id
                         add_tile(area_id, tile)
                         if s_type == "smoke":
-                            _record_configured_entity(s_eid, device_id, "rauchmelder", s_name, area_id)
+                            _record_configured_entity(s_eid, device_id, "rauchmelder", s_name, area_id, tile_key=tile.get("key"))
 
             for s_eid, s_type, s_entry, _ in bar_sensors:
                 if s_type not in ("temperature", "humidity", "motion", "moisture", "smoke"):
                     continue
                 s_area = valid_area((s_entry.area_id if s_entry else None) or dev_area) or NO_AREA_ID
+                if not edit and not _room_visible(s_area):
+                    continue
                 bucket = configured_sensors.setdefault(s_area, {}).setdefault(s_type, [])
                 if s_eid not in bucket:
                     bucket.append(s_eid)
@@ -736,10 +780,13 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
         )
         eff_area = valid_area(extra.get("area_id")) or area_id
         add_tile(eff_area, tile)
-        _record_configured_entity(entity_id, entry.device_id if entry else None, None, extra.get("name") or entity_id, eff_area)
+        _record_configured_entity(
+            entity_id, entry.device_id if entry else None, None,
+            extra.get("name") or entity_id, eff_area, tile_key=tile.get("key"),
+        )
 
     sec_cfg = (config.get("views") or {}).get("security") or {}
-    if isinstance(sec_cfg, dict):
+    if isinstance(sec_cfg, dict) and (edit or _is_view_allowed("security")):
         alarm_eid = sec_cfg.get("alarm_entity")
         if isinstance(alarm_eid, str) and alarm_eid:
             a_entry = ent_reg.async_get(alarm_eid)
@@ -1039,7 +1086,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
             else:
                 effective_sensors[s_type] = list(eids)
 
-        rooms.append({
+        room_entry = {
             "area_id": area_id,
             "name": area.name if area else "Nicht zugeordnet",
             "icon": _clean_icon(rcfg.get("icon")) or (area.icon if area and area.icon else "mdi:home-outline"),
@@ -1047,22 +1094,32 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
             "has_custom_order": bool(custom_order),
             "expanded": expanded,
             "always_open": mode == "always",
-            "visible_users": visible_users,
-            "expanded_users": expanded_users,
-            "user_expanded": user_expanded,
             "mode": mode,
             "sensors": effective_sensors,
             "all_sensors": all_room_sensors,
             "sensor_prefs": sensor_prefs,
-        })
+        }
+        if edit:
+            room_entry["visible_users"] = visible_users
+            room_entry["expanded_users"] = expanded_users
+            room_entry["user_expanded"] = user_expanded
+        elif user_id and user_id in user_expanded:
+            room_entry["user_expanded"] = {user_id: user_expanded[user_id]}
+        rooms.append(room_entry)
+
+    visible_areas = [
+        {"area_id": a.id, "name": a.name, "icon": a.icon or ""}
+        for a in sorted(areas.values(), key=lambda x: x.name.lower())
+        if edit or _room_visible(a.id)
+    ]
 
     return {
         "rooms": rooms,
-        "areas": [{"area_id": a.id, "name": a.name, "icon": a.icon or ""} for a in sorted(areas.values(), key=lambda x: x.name.lower())],
+        "areas": visible_areas,
         "configured": {
-            "device_ids": sorted(configured_device_ids),
+            "device_ids": sorted(configured_device_ids) if edit else [],
             "entity_ids": sorted(configured_entity_ids),
-            "entity_to_device": entity_to_device,
+            "entity_to_device": entity_to_device if edit else {},
             "smoke": configured_smoke_entries,
             "cameras": configured_camera_entries,
             "lights": configured_light_entries,
@@ -1076,8 +1133,103 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
 # WEBSOCKET API
 # ═══════════════════════════════════════════════
 
+def _get_dash_store(hass, connection, msg):
+    store = (hass.data.get(DOMAIN) or {}).get("store")
+    if store is None:
+        connection.send_error(msg["id"], "not_ready", "SmartHome Companion store is not initialized.")
+    return store
+
+
+async def _update_dash_config(store, mutator_fn):
+    """Run mutator atomically via store.async_update_dashboard_config when available."""
+    if hasattr(store, "async_update_dashboard_config"):
+        return await store.async_update_dashboard_config(mutator_fn)
+    cur = store.get_dashboard_config()
+    res = mutator_fn(cur)
+    extra = None
+    should_save = True
+    if isinstance(res, tuple):
+        if len(res) == 3:
+            new_cfg, extra, should_save = res
+        elif len(res) == 2:
+            new_cfg, extra = res
+        else:
+            new_cfg = res[0]
+    else:
+        new_cfg = res
+    if not should_save:
+        return True, new_cfg, extra
+    ok = await store.save_dashboard_config(new_cfg)
+    return ok, new_cfg, extra
+
+
+def _filter_config_for_user(config: dict, user_id: str | None) -> dict:
+    """Return a user-scoped projection of dashboard config for non-admin users."""
+    filtered = copy.deepcopy(config)
+    filtered["hidden_tiles"] = []
+    filtered["tile_users"] = {}
+
+    # Filter persons without exposing foreign user IDs
+    raw_persons = filtered.get("persons") or []
+    filtered["persons"] = [
+        {k: v for k, v in p.items() if k != "users"}
+        for p in raw_persons
+        if isinstance(p, dict) and _allowed(p.get("users", []), user_id)
+    ]
+
+    # Filter rooms strictly to visible rooms and strip foreign user IDs
+    raw_rooms = filtered.get("rooms") or {}
+    clean_rooms: dict = {}
+    if isinstance(raw_rooms, dict):
+        for aid, rcfg in raw_rooms.items():
+            if not isinstance(rcfg, dict):
+                continue
+            if not _allowed(rcfg.get("visible_users", []), user_id):
+                continue
+            r_copy = {k: v for k, v in rcfg.items() if k not in ("visible_users", "expanded_users", "user_expanded")}
+            ue = rcfg.get("user_expanded")
+            if isinstance(ue, dict) and user_id and user_id in ue:
+                r_copy["user_expanded"] = {user_id: ue[user_id]}
+            clean_rooms[aid] = r_copy
+    filtered["rooms"] = clean_rooms
+
+    # Enforce view enabled / users restrictions and strip restricted config/secrets
+    raw_views = filtered.get("views") or {}
+    allowed_views: dict[str, bool] = {}
+    clean_views: dict = {}
+    if isinstance(raw_views, dict):
+        for vid, vcfg in raw_views.items():
+            if not isinstance(vcfg, dict):
+                allowed_views[vid] = True
+                continue
+            is_ok = vcfg.get("enabled") is not False and _allowed(vcfg.get("users") or vcfg.get("visible_users") or [], user_id)
+            allowed_views[vid] = is_ok
+            if is_ok:
+                clean_views[vid] = {k: v for k, v in vcfg.items() if k not in ("users", "visible_users")}
+            else:
+                clean_views[vid] = {"enabled": False}
+    filtered["views"] = clean_views
+
+    # Filter navigation buttons matching view/user visibility
+    raw_nav = filtered.get("nav") or []
+    clean_nav = []
+    for n in raw_nav:
+        if not isinstance(n, dict):
+            continue
+        if not _allowed(n.get("users") or n.get("visible_users") or [], user_id):
+            continue
+        vid = n.get("view")
+        if vid and allowed_views.get(vid) is False:
+            continue
+        clean_nav.append({k: v for k, v in n.items() if k not in ("users", "visible_users")})
+    filtered["nav"] = clean_nav
+
+    return filtered
+
+
 def async_register_dashboard_websockets(hass):
     websocket_api.async_register_command(hass, handle_dashboard_get)
+    websocket_api.async_register_command(hass, handle_dashboard_sidebar_pref)
     websocket_api.async_register_command(hass, handle_dashboard_save)
     websocket_api.async_register_command(hass, handle_dashboard_room_update)
     websocket_api.async_register_command(hass, handle_dashboard_room_delete)
@@ -1088,17 +1240,33 @@ def async_register_dashboard_websockets(hass):
 
 
 @websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/dashboard/sidebar_pref",
+})
+@callback
+def handle_dashboard_sidebar_pref(hass, connection, msg):
+    """Lightweight global endpoint to read sidebar_pin_top without building the full layout."""
+    store = (hass.data.get(DOMAIN) or {}).get("store")
+    cfg = (store.get_dashboard_config() if store else None) or {}
+    connection.send_result(msg["id"], {
+        "sidebar_pin_top": cfg.get("sidebar_pin_top", True) is not False,
+    })
+
+
+@websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/dashboard/get",
     vol.Optional("edit", default=False): bool,
 })
 @websocket_api.async_response
 async def handle_dashboard_get(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
     config = await async_get_or_create_config(hass, store)
     user = connection.user
     edit = bool(msg.get("edit")) and user.is_admin
+    out_config = config if user.is_admin else _filter_config_for_user(config, user.id)
     connection.send_result(msg["id"], {
-        "config": config,
+        "config": out_config,
         "layout": build_layout(hass, store, config, user.id, edit=edit),
         "user": {"id": user.id, "name": user.name, "is_admin": user.is_admin},
     })
@@ -1111,7 +1279,9 @@ async def handle_dashboard_get(hass, connection, msg):
 @websocket_api.require_admin
 @websocket_api.async_response
 async def handle_dashboard_save(hass, connection, msg):
-    store = hass.data[DOMAIN]["store"]
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
     config = _sanitize_config(msg["config"])
 
     # Pin extra tiles to their immutable unique_id (self-healing on rename).
@@ -1123,7 +1293,7 @@ async def handle_dashboard_save(hass, connection, msg):
                 extra["unique_id"] = entry.unique_id
 
     if not await store.save_dashboard_config(config):
-        connection.send_result(msg["id"], {"save_failed": True})
+        connection.send_error(msg["id"], "save_failed", "Failed to save dashboard configuration.")
         return
     hass.bus.async_fire(UPDATE_EVENT)
     connection.send_result(msg["id"], {"success": True, "config": config})
@@ -1144,7 +1314,9 @@ async def handle_dashboard_save(hass, connection, msg):
 @websocket_api.async_response
 async def handle_dashboard_room_update(hass, connection, msg):
     """Update a room's settings/name/icon/sensor_prefs and cascade room slug changes to entities."""
-    store = hass.data[DOMAIN]["store"]
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
     area_id = msg["area_id"]
     area_reg = ar.async_get(hass)
     dev_reg = dr.async_get(hass)
@@ -1166,31 +1338,44 @@ async def handle_dashboard_room_update(hass, connection, msg):
             if "icon" in msg:
                 area_kwargs["icon"] = msg["icon"] or None
             if area_kwargs:
-                area_reg.async_update(area_id, **area_kwargs)
+                try:
+                    area_reg.async_update(area_id, **area_kwargs)
+                except ValueError as err:
+                    connection.send_error(msg["id"], "invalid_format", str(err))
+                    return
 
-    config = _sanitize_config(await async_get_or_create_config(hass, store))
-    room_cfg = config["rooms"].setdefault(area_id, {})
-    if "icon" in msg:
-        room_cfg["icon"] = msg["icon"]
-    if "sensor_prefs" in msg:
-        room_cfg["sensor_prefs"] = msg["sensor_prefs"]
-    if "expanded" in msg:
-        room_cfg["expanded"] = msg["expanded"]
-    if "visible_users" in msg:
-        room_cfg["visible_users"] = [str(u) for u in msg["visible_users"] if u]
-    if "user_expanded" in msg:
-        clean_ue = {
-            str(uid): val
-            for uid, val in msg["user_expanded"].items()
-            if uid and val in ("expanded", "collapsed")
-        }
-        room_cfg["user_expanded"] = clean_ue
-        room_cfg["expanded_users"] = [uid for uid, val in clean_ue.items() if val == "expanded"]
-    elif "expanded_users" in msg:
-        room_cfg["expanded_users"] = [str(u) for u in msg["expanded_users"] if u]
+    default_seed = (
+        await _async_default_config(hass)
+        if not isinstance(store.data.get("dashboard"), dict) or store.get_dashboard_config() is None
+        else None
+    )
 
-    if not await store.save_dashboard_config(config):
-        connection.send_result(msg["id"], {"save_failed": True})
+    def _mutate_room(cur_cfg):
+        cfg = _sanitize_config(cur_cfg if isinstance(cur_cfg, dict) else default_seed)
+        room_cfg = cfg["rooms"].setdefault(area_id, {})
+        if "icon" in msg:
+            room_cfg["icon"] = msg["icon"]
+        if "sensor_prefs" in msg:
+            room_cfg["sensor_prefs"] = msg["sensor_prefs"]
+        if "expanded" in msg:
+            room_cfg["expanded"] = msg["expanded"]
+        if "visible_users" in msg:
+            room_cfg["visible_users"] = [str(u) for u in msg["visible_users"] if u]
+        if "user_expanded" in msg:
+            clean_ue = {
+                str(uid): val
+                for uid, val in msg["user_expanded"].items()
+                if uid and val in ("expanded", "collapsed")
+            }
+            room_cfg["user_expanded"] = clean_ue
+            room_cfg["expanded_users"] = [uid for uid, val in clean_ue.items() if val == "expanded"]
+        elif "expanded_users" in msg:
+            room_cfg["expanded_users"] = [str(u) for u in msg["expanded_users"] if u]
+        return cfg
+
+    ok, _new_cfg, _ = await _update_dash_config(store, _mutate_room)
+    if not ok:
+        connection.send_error(msg["id"], "save_failed", "Failed to save room configuration.")
         return
 
     if old_slug and new_slug and old_slug != new_slug:
@@ -1206,6 +1391,7 @@ async def handle_dashboard_room_update(hass, connection, msg):
             target_eid = f"{e.domain}.{new_slug}_{suffix}"
             if target_eid != e.entity_id and not ent_reg.async_get(target_eid):
                 try:
+                    _suppress_internal_rename_event(hass, e.entity_id, target_eid)
                     ent_reg.async_update_entity(e.entity_id, new_entity_id=target_eid)
                     renamed_map[e.entity_id] = target_eid
                     _LOGGER.info("Cascaded room rename to entity ID: %s -> %s", e.entity_id, target_eid)
@@ -1233,7 +1419,9 @@ async def handle_dashboard_room_update(hass, connection, msg):
 @websocket_api.async_response
 async def handle_dashboard_room_delete(hass, connection, msg):
     """Delete an HA area cleanly and unassign all devices, entities, groups, and dashboard refs."""
-    store = hass.data[DOMAIN]["store"]
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
     area_id = msg["area_id"]
     if area_id == NO_AREA_ID:
         connection.send_result(msg["id"], {"success": True})
@@ -1263,16 +1451,25 @@ async def handle_dashboard_room_delete(hass, connection, msg):
     if groups_changed:
         await store.save_groups(groups)
 
-    config = _sanitize_config(await async_get_or_create_config(hass, store))
-    for extra in config["extra_tiles"]:
-        if isinstance(extra, dict) and extra.get("area_id") == area_id:
-            extra["area_id"] = ""
-    config["rooms"].pop(area_id, None)
-    config["room_order"] = [rid for rid in config["room_order"] if rid != area_id]
-    config["tile_order"].pop(area_id, None)
+    default_seed = (
+        await _async_default_config(hass)
+        if not isinstance(store.data.get("dashboard"), dict) or store.get_dashboard_config() is None
+        else None
+    )
 
-    if not await store.save_dashboard_config(config):
-        connection.send_result(msg["id"], {"save_failed": True})
+    def _mutate_delete_room(cur_cfg):
+        cfg = _sanitize_config(cur_cfg if isinstance(cur_cfg, dict) else default_seed)
+        for extra in cfg["extra_tiles"]:
+            if isinstance(extra, dict) and extra.get("area_id") == area_id:
+                extra["area_id"] = ""
+        cfg["rooms"].pop(area_id, None)
+        cfg["room_order"] = [rid for rid in cfg["room_order"] if rid != area_id]
+        cfg["tile_order"].pop(area_id, None)
+        return cfg
+
+    ok, _new_cfg, _ = await _update_dash_config(store, _mutate_delete_room)
+    if not ok:
+        connection.send_error(msg["id"], "save_failed", "Failed to save dashboard config after room deletion.")
         return
 
     hass.bus.async_fire(UPDATE_EVENT)
@@ -1286,24 +1483,67 @@ async def handle_dashboard_room_delete(hass, connection, msg):
 })
 @websocket_api.async_response
 async def handle_dashboard_set_room_expanded(hass, connection, msg):
-    """Allow any user to set their own personal room default (default/collapsed/expanded)."""
-    store = hass.data[DOMAIN]["store"]
-    user_id = connection.user.id
+    """Allow any authorized user to set their own personal room default (default/collapsed/expanded)."""
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
+    user = connection.user
+    user_id = user.id
     area_id = msg["area_id"]
+    if area_id != NO_AREA_ID:
+        area_reg = ar.async_get(hass)
+        if area_reg.async_get_area(area_id) is None:
+            connection.send_error(msg["id"], "not_found", f"Unknown area_id: {area_id}")
+            return
+
     mode = msg["mode"]
-    config = _sanitize_config(await async_get_or_create_config(hass, store))
-    room_cfg = config["rooms"].setdefault(area_id, {})
-    ue = room_cfg.setdefault("user_expanded", {})
-    if not isinstance(ue, dict):
-        ue = {}
+    default_seed = (
+        await _async_default_config(hass)
+        if not isinstance(store.data.get("dashboard"), dict) or store.get_dashboard_config() is None
+        else None
+    )
+
+    def _mutate_expanded(cur_cfg):
+        cfg = _sanitize_config(cur_cfg if isinstance(cur_cfg, dict) else default_seed)
+        existing_room = cfg["rooms"].get(area_id)
+        if isinstance(existing_room, dict) and not user.is_admin:
+            if not _allowed(existing_room.get("visible_users", []), user_id):
+                return cur_cfg, "unauthorized", False
+
+        room_cfg = cfg["rooms"].setdefault(area_id, {})
+        ue = room_cfg.get("user_expanded")
+        if not isinstance(ue, dict):
+            ue = {}
+        else:
+            ue = dict(ue)
+        # Preserve legacy expanded_users entries for other users before recomputing
+        for legacy_uid in (room_cfg.get("expanded_users") or []):
+            if isinstance(legacy_uid, str) and legacy_uid:
+                ue.setdefault(legacy_uid, "expanded")
+
+        prev_val = ue.get(user_id)
+        if mode == "default":
+            if user_id not in ue:
+                return cfg, "noop", False
+            ue.pop(user_id, None)
+        else:
+            if prev_val == mode:
+                return cfg, "noop", False
+            ue[user_id] = mode
+
         room_cfg["user_expanded"] = ue
-    if mode == "default":
-        ue.pop(user_id, None)
-    else:
-        ue[user_id] = mode
-    room_cfg["expanded_users"] = [uid for uid, val in ue.items() if val == "expanded"]
-    if not await store.save_dashboard_config(config):
-        connection.send_result(msg["id"], {"save_failed": True})
+        room_cfg["expanded_users"] = [uid for uid, val in ue.items() if val == "expanded"]
+        return cfg, "changed", True
+
+    ok, _new_cfg, status = await _update_dash_config(store, _mutate_expanded)
+    if status == "unauthorized":
+        connection.send_error(msg["id"], "unauthorized", "Access denied for this room.")
+        return
+    if status == "noop":
+        connection.send_result(msg["id"], {"success": True})
+        return
+    if not ok:
+        connection.send_error(msg["id"], "save_failed", "Failed to save room expanded state.")
         return
     hass.bus.async_fire(UPDATE_EVENT)
     connection.send_result(msg["id"], {"success": True})
@@ -1321,59 +1561,69 @@ async def handle_dashboard_set_room_expanded(hass, connection, msg):
 @websocket_api.async_response
 async def handle_dashboard_tile_order(hass, connection, msg):
     """Persist per-room drag-and-drop tile order, tile layout modes, and/or tile pin state."""
-    store = hass.data[DOMAIN]["store"]
-    config = _sanitize_config(await async_get_or_create_config(hass, store))
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
     area_id = msg["area_id"]
+    default_seed = (
+        await _async_default_config(hass)
+        if not isinstance(store.data.get("dashboard"), dict) or store.get_dashboard_config() is None
+        else None
+    )
 
-    if "tile_order" in msg:
-        order = [str(k) for k in (msg.get("tile_order") or []) if isinstance(k, str) and k]
-        if order:
-            config["tile_order"][area_id] = order
-        else:
-            config["tile_order"].pop(area_id, None)
+    def _mutate_tile_order(cur_cfg):
+        cfg = _sanitize_config(cur_cfg if isinstance(cur_cfg, dict) else default_seed)
+        if "tile_order" in msg:
+            order = [str(k) for k in (msg.get("tile_order") or []) if isinstance(k, str) and k]
+            if order:
+                cfg["tile_order"][area_id] = order
+            else:
+                cfg["tile_order"].pop(area_id, None)
 
-    if "tile_layout" in msg:
-        raw_layout = msg.get("tile_layout") or {}
-        clean_layout = {
-            str(k): v
-            for k, v in raw_layout.items()
-            if isinstance(k, str) and k and v in ("compact", "wide")
-        }
-        all_layouts = config.setdefault("tile_layout", {})
-        if clean_layout:
-            all_layouts[area_id] = clean_layout
-        else:
-            all_layouts.pop(area_id, None)
+        if "tile_layout" in msg:
+            raw_layout = msg.get("tile_layout") or {}
+            clean_layout = {
+                str(k): v
+                for k, v in raw_layout.items()
+                if isinstance(k, str) and k and v in ("compact", "wide")
+            }
+            all_layouts = cfg.setdefault("tile_layout", {})
+            if clean_layout:
+                all_layouts[area_id] = clean_layout
+            else:
+                all_layouts.pop(area_id, None)
 
-    if "pin_key" in msg and "pinned" in msg:
-        pin_key = str(msg["pin_key"]).strip()
-        pinned_list = [str(k) for k in config.get("pinned_tiles", []) if isinstance(k, str) and k]
-        if msg["pinned"]:
-            if pin_key and pin_key not in pinned_list:
-                pinned_list.append(pin_key)
-            # Remove newly-pinned item from custom tile_order so build_layout promotes it to top of its category
-            if pin_key and area_id in config.get("tile_order", {}):
-                dev_id = pin_key[4:] if pin_key.startswith("dev:") else ""
-                grp_id = pin_key[2:] if pin_key.startswith("g:") else (pin_key[6:] if pin_key.startswith("group:") else "")
-                def _matches_pin(k: str) -> bool:
-                    if k == pin_key:
-                        return True
-                    if dev_id and (k.startswith(f"{dev_id}:") or k.startswith(f"d:{dev_id}:") or k == f"bundled:{dev_id}"):
-                        return True
-                    if grp_id and (k == f"g:{grp_id}" or k == f"group:{grp_id}"):
-                        return True
-                    return False
-                filtered_order = [k for k in config["tile_order"][area_id] if not _matches_pin(k)]
-                if filtered_order:
-                    config["tile_order"][area_id] = filtered_order
-                else:
-                    config["tile_order"].pop(area_id, None)
-        else:
-            pinned_list = [k for k in pinned_list if k != pin_key]
-        config["pinned_tiles"] = pinned_list
+        if "pin_key" in msg and "pinned" in msg:
+            pin_key = str(msg["pin_key"]).strip()
+            pinned_list = [str(k) for k in cfg.get("pinned_tiles", []) if isinstance(k, str) and k]
+            if msg["pinned"]:
+                if pin_key and pin_key not in pinned_list:
+                    pinned_list.append(pin_key)
+                # Remove newly-pinned item from custom tile_order so build_layout promotes it to top of its category
+                if pin_key and area_id in cfg.get("tile_order", {}):
+                    dev_id = pin_key[4:] if pin_key.startswith("dev:") else ""
+                    grp_id = pin_key[2:] if pin_key.startswith("g:") else (pin_key[6:] if pin_key.startswith("group:") else "")
+                    def _matches_pin(k: str) -> bool:
+                        if k == pin_key:
+                            return True
+                        if dev_id and (k.startswith(f"{dev_id}:") or k.startswith(f"d:{dev_id}:") or k == f"bundled:{dev_id}"):
+                            return True
+                        if grp_id and (k == f"g:{grp_id}" or k == f"group:{grp_id}"):
+                            return True
+                        return False
+                    filtered_order = [k for k in cfg["tile_order"][area_id] if not _matches_pin(k)]
+                    if filtered_order:
+                        cfg["tile_order"][area_id] = filtered_order
+                    else:
+                        cfg["tile_order"].pop(area_id, None)
+            else:
+                pinned_list = [k for k in pinned_list if k != pin_key]
+            cfg["pinned_tiles"] = pinned_list
+        return cfg
 
-    if not await store.save_dashboard_config(config):
-        connection.send_result(msg["id"], {"save_failed": True})
+    ok, _new_cfg, _ = await _update_dash_config(store, _mutate_tile_order)
+    if not ok:
+        connection.send_error(msg["id"], "save_failed", "Failed to save tile order.")
         return
     hass.bus.async_fire(UPDATE_EVENT)
     connection.send_result(msg["id"], {"success": True})
@@ -1535,6 +1785,17 @@ async def _async_ensure_lovelace_dashboard(hass, module_url: str) -> bool:
         return False
 
 
+def _resolve_frontend_asset_url(frontend_dir: Path) -> str:
+    """Resolve active bundle/entrypoint URL with content hash on an executor thread."""
+    bundle_file = frontend_dir / "dist" / "companion-dashboard.bundle.js"
+    if bundle_file.exists():
+        ver = _frontend_asset_version(bundle_file)
+        return f"{STATIC_URL}/dist/companion-dashboard.bundle.js?v={ver}"
+    entry_file = frontend_dir / "companion-dashboard.js"
+    ver = _frontend_asset_version(entry_file)
+    return f"{STATIC_URL}/companion-dashboard.js?v={ver}"
+
+
 async def async_register_dashboard_panel(hass):
     """Serve the frontend bundle and register Companion Dashboard in HA Dashboards & sidebar."""
     frontend_dir = Path(__file__).parent / "frontend"
@@ -1545,33 +1806,41 @@ async def async_register_dashboard_panel(hass):
     except RuntimeError:
         pass  # already registered (config entry reload)
 
-    dev_server = os.environ.get("COMPANION_DEV_SERVER")
-    if not dev_server and DOMAIN in hass.data and "store" in hass.data[DOMAIN]:
-        try:
-            cfg = await async_get_or_create_config(hass, hass.data[DOMAIN]["store"])
-            dev_server = cfg.get("dev_server_url")
-        except Exception:  # noqa: BLE001
-            dev_server = None
+    raw_dev_server = os.environ.get("COMPANION_DEV_SERVER")
+    dev_server = None
+    if raw_dev_server:
+        parsed_dev = urlparse(raw_dev_server.strip())
+        if parsed_dev.scheme in ("http", "https") and parsed_dev.hostname in ("localhost", "127.0.0.1", "::1"):
+            dev_server = raw_dev_server.strip().rstrip("/")
+        else:
+            _LOGGER.warning("Ignoring non-local COMPANION_DEV_SERVER value: %s", raw_dev_server)
 
     if dev_server:
-        dev_server = dev_server.rstrip("/")
         module_url = f"{dev_server}/companion-dashboard.js"
         _LOGGER.warning("Companion Dashboard running in LIVE DEV MODE from: %s", module_url)
     else:
-        bundle_file = Path(__file__).parent / "frontend" / "dist" / "companion-dashboard.bundle.js"
-        if bundle_file.exists():
-            ver = await hass.async_add_executor_job(_frontend_asset_version, bundle_file)
-            module_url = f"{STATIC_URL}/dist/companion-dashboard.bundle.js?v={ver}"
-        else:
-            entry_file = Path(__file__).parent / "frontend" / "companion-dashboard.js"
-            ver = await hass.async_add_executor_job(_frontend_asset_version, entry_file)
-            module_url = f"{STATIC_URL}/companion-dashboard.js?v={ver}"
+        module_url = await hass.async_add_executor_job(_resolve_frontend_asset_url, frontend_dir)
+
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    prev_extra_url = domain_data.get("_extra_js_url")
+    remove_extra_fn = getattr(frontend, "remove_extra_js_url", None)
+    if prev_extra_url and prev_extra_url != module_url and callable(remove_extra_fn):
+        try:
+            remove_extra_fn(hass, prev_extra_url)
+        except Exception:  # noqa: BLE001
+            pass
+
+    # Always inject module_url globally so sidebar pin-top bootstrap runs for every user on first HA load
+    try:
+        frontend.add_extra_js_url(hass, module_url)
+        domain_data["_extra_js_url"] = module_url
+    except Exception:  # noqa: BLE001
+        pass
 
     if await _async_ensure_lovelace_dashboard(hass, module_url):
         return
 
     # Defer Lovelace dashboard registration until HA finishes starting up if lovelace hasn't loaded yet
-    domain_data = hass.data.setdefault(DOMAIN, {})
     domain_data["_module_url"] = module_url
     if not domain_data.get("_lovelace_boot_listener"):
         domain_data["_lovelace_boot_listener"] = True
@@ -1602,6 +1871,14 @@ async def async_register_dashboard_panel(hass):
 
 
 def async_remove_dashboard_panel(hass):
+    domain_data = hass.data.get(DOMAIN, {})
+    prev_extra_url = domain_data.pop("_extra_js_url", None)
+    remove_extra_fn = getattr(frontend, "remove_extra_js_url", None)
+    if prev_extra_url and callable(remove_extra_fn):
+        try:
+            remove_extra_fn(hass, prev_extra_url)
+        except Exception:  # noqa: BLE001
+            pass
     try:
         frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     except Exception:  # noqa: BLE001

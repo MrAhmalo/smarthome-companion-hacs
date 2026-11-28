@@ -79,7 +79,7 @@ export class Printer3DView {
 
     this._statusSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('printer3d'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('printer3d'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:cube-scan'), 'Druckstatus'),
@@ -94,7 +94,7 @@ export class Printer3DView {
     this._controlsWrap = h('div', { style: { display: 'grid', gap: '10px', minWidth: '0' } });
     this._ctrlSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('printer3d'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('printer3d'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:tune-variant'), 'Steuerung')),
@@ -104,7 +104,7 @@ export class Printer3DView {
     this._detailsWrap = h('div', { class: 'log-list' });
     this._detailsSec = h('section', {
       class: 'subview-section',
-      onClick: () => { if (this.ctx?.editMode) this.ctx?.onOpenSettings?.('printer3d'); },
+      onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('printer3d'); },
     },
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:information-outline'), 'Drucker-Details')),
@@ -155,7 +155,7 @@ export class Printer3DView {
       if (arg1 !== undefined) this.config = arg1;
       if (arg2 !== undefined) this.ctx = arg2;
     }
-    const editMode = Boolean(this.ctx?.editMode);
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._statusSec?.toggleAttribute('data-edit-mode', editMode);
     this._ctrlSec?.toggleAttribute('data-edit-mode', editMode);
     this._detailsSec?.toggleAttribute('data-edit-mode', editMode);
