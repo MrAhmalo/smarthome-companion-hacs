@@ -562,10 +562,11 @@ export class Room {
     } else {
       const anyOn = states.some((s) => isActive(s));
       const targetService = anyOn ? 'turn_off' : 'turn_on';
+      const flattenRoomSpecs = (items) => (items || []).flatMap((t) => [t, ...flattenRoomSpecs(t?.children)]);
+      const allRoomTileSpecs = flattenRoomSpecs(this.spec.tiles);
       const targetIds = targetService === 'turn_off'
         ? group.ids.filter((id) => {
-          const tileSpec = (this.spec.tiles || []).find((t) => t.entity_id === id)
-            || (this.spec.tiles || []).flatMap((t) => t.children || []).find((c) => c.entity_id === id);
+          const tileSpec = allRoomTileSpecs.find((t) => t.entity_id === id);
           return !evaluatePowerLockClient(this.hass, tileSpec).blocked;
         })
         : group.ids;

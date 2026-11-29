@@ -2011,6 +2011,11 @@ export class DeviceWizard {
 
   // ═══════════════ STEP 1: Einheitliches 4-Sektionen-Einrichtungsmenü ═══════════════
   _renderStep1() {
+    const openDetailsKeys = new Set(
+      [...this.body.querySelectorAll('details.adv-options[open]')]
+        .map((d) => d.querySelector('summary')?.textContent?.trim())
+        .filter(Boolean),
+    );
     this._cleanupDropdowns();
     const isMulti = this.channels.length > 1;
     const sensorSection = this._buildSensorSection({ hidePlacement: true });
@@ -2421,7 +2426,12 @@ export class DeviceWizard {
         placeholder: 'z. B. 50',
         onInput: (e) => {
           const v = Number(e.target.value);
-          if (Number.isFinite(v) && v > 0) this.powerLockWatts = v;
+          if (Number.isFinite(v) && v >= 1) {
+            e.target.setCustomValidity?.('');
+            this.powerLockWatts = v;
+          } else {
+            e.target.setCustomValidity?.('Bitte Wert ≥ 1 Watt eingeben');
+          }
         },
       });
       const wattsRow = this.powerLockEnabled
@@ -2430,7 +2440,7 @@ export class DeviceWizard {
           wattsInput)
         : null;
       section4Items.push(lockCard, wattsRow);
-    } else if (isMulti && isPowerLockDeviceCat) {
+    } else if (isMulti) {
       const lockableChs = this.channels.filter(
         (ch) => ch.enabled && ch.power && ['steckdose', 'schalter'].includes(ch.category || this.selectedCategory),
       );
@@ -2604,6 +2614,12 @@ export class DeviceWizard {
           section4),
       ].filter(Boolean),
     );
+    if (openDetailsKeys.size > 0) {
+      for (const dEl of this.body.querySelectorAll('details.adv-options')) {
+        const sTxt = dEl.querySelector('summary')?.textContent?.trim();
+        if (sTxt && openDetailsKeys.has(sTxt)) dEl.open = true;
+      }
+    }
   }
 
   _buildSensorSection(opts = {}) {
@@ -2623,7 +2639,7 @@ export class DeviceWizard {
           ...(active ? { 'data-selected': '' } : {}),
           onClick: () => {
             this.sensorPlacement = val;
-            preserveScroll(this.body, () => this._renderStep2());
+            preserveScroll(this.body, () => this._renderStep1());
           },
         },
         icon(ic),
@@ -3215,67 +3231,20 @@ export class DeviceWizard {
     const isMulti = isMultiDevice || activeChannels.length > 1;
 
     try {
-      // 1. Rename in Home Assistant if checked
-      if (this.renameInHA && d) {
-        if (!d.isVirtualEntity) {
+      // 1. Re-enable disabled_by=user entities before backend configure/sync
+      for (const ch of activeChannels) {
+        const entEntry = this.entities.find((e) => e.entity_id === ch.entity_id);
+        if (ch._wasDisabledByUser || entEntry?.disabled_by === 'user') {
           try {
             await this.hass.callWS({
-              type: 'config/device_registry/update',
-              device_id: d.id,
-              name_by_user: this.customName || undefined,
-              area_id: this.selectedAreaId || null,
-            });
-          } catch (err) {
-            console.warn('[wizard] device rename failed', err);
-          }
-        } else if (d.entity_id) {
-          try {
-            await this.hass.callWS({
-              type: 'config/entity_registry/update',
-              entity_id: d.entity_id,
-              name: this.customName || undefined,
-              area_id: this.selectedAreaId || null,
-            });
-          } catch (err) {
-            console.warn('[wizard] virtual entity update failed', err);
-          }
-        }
-
-        // Entity renames (only set name for multi-channel entities; keep single-channel Friendly Name intact)
-        for (const ch of activeChannels) {
-          try {
-            const entEntry = this.entities.find((e) => e.entity_id === ch.entity_id);
-            const payload = {
               type: 'config/entity_registry/update',
               entity_id: ch.entity_id,
-              area_id: (this.displayMode !== 'bundled' && ch.area_id) ? ch.area_id : (this.selectedAreaId || null),
-            };
-            if (ch._wasDisabledByUser || entEntry?.disabled_by === 'user') {
-              payload.disabled_by = null;
-              if (entEntry) entEntry.disabled_by = null;
-            }
-            if (isMultiDevice && ch.name) {
-              payload.name = ch.name;
-            }
-            await this.hass.callWS(payload);
+              disabled_by: null,
+              ...(this.renameInHA ? { area_id: (this.displayMode !== 'bundled' && ch.area_id) ? ch.area_id : (this.selectedAreaId || null) } : {}),
+            });
+            if (entEntry) entEntry.disabled_by = null;
           } catch (err) {
-            console.warn('[wizard] entity rename failed', err);
-          }
-        }
-      } else {
-        for (const ch of activeChannels) {
-          const entEntry = this.entities.find((e) => e.entity_id === ch.entity_id);
-          if (ch._wasDisabledByUser || entEntry?.disabled_by === 'user') {
-            try {
-              await this.hass.callWS({
-                type: 'config/entity_registry/update',
-                entity_id: ch.entity_id,
-                disabled_by: null,
-              });
-              if (entEntry) entEntry.disabled_by = null;
-            } catch (err) {
-              console.warn('[wizard] entity re-enable failed', err);
-            }
+            console.warn('[wizard] entity re-enable failed', err);
           }
         }
       }
@@ -3396,6 +3365,7 @@ export class DeviceWizard {
         custom_name: this.customName,
         area_id: this.selectedAreaId || '',
         icon: this.customIcon || undefined,
+        rename_in_ha: !!this.renameInHA,
         options: nextOptions,
         entities: entitiesConfig,
       });
@@ -3531,6 +3501,7 @@ export class DeviceWizard {
     } catch (err) {
       this._saving = false;
       this._renderFoot();
+      showToast(this.el, `Fehler beim Speichern: ${err?.message || err}`, { error: true });
       this.onSaved(err);
     }
   }

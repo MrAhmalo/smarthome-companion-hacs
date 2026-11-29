@@ -34,9 +34,20 @@ MODULE_PLATFORMS: dict[str, list[str]] = {
 def get_device_by_identifier_compat(dev_reg, identifier: tuple[str, str]):
     """Look up a device by identifier using the modern HA API cleanly."""
     if hasattr(dev_reg, "async_get_device_by_identifier"):
-        return dev_reg.async_get_device_by_identifier(identifier)
+        try:
+            return dev_reg.async_get_device_by_identifier(identifier)
+        except TypeError:
+            pass
     if hasattr(dev_reg, "async_get_device"):
-        return dev_reg.async_get_device(identifiers={identifier})
+        try:
+            return dev_reg.async_get_device(identifiers={identifier})
+        except TypeError:
+            pass
+    devices = getattr(dev_reg, "devices", None)
+    if isinstance(devices, dict):
+        for dev in devices.values():
+            if identifier in (getattr(dev, "identifiers", None) or ()):
+                return dev
     return None
 
 
@@ -467,10 +478,10 @@ async def async_organize_and_cleanup_devices(hass, store) -> dict[str, int]:
                         update_kwargs["model"] = desired_model
 
         if target_entry_id not in dev.config_entries:
-            update_kwargs["add_config_entry_id"] = target_entry_id
+            dev_reg.async_update_device(dev.id, add_config_entry_id=target_entry_id)
+            migrated_devices += 1
         for old_eid in list(dev.config_entries):
             if old_eid != target_entry_id and old_eid in entries_by_module.values():
-                # Update step by step because async_update_device accepts one add/remove per call in some HA versions
                 dev_reg.async_update_device(dev.id, remove_config_entry_id=old_eid)
                 migrated_devices += 1
 

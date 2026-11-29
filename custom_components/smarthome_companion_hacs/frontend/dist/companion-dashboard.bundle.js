@@ -6032,7 +6032,7 @@ class Tile {
     if (!st) return 'Nicht gefunden';
     const attrs = st.attributes || {};
     let text = stateLabel(hass, st, this.spec.category);
-    if (this.domain === 'cover' && typeof attrs.current_position === 'number' && st.state !== 'closed' && st.state !== 'open') {
+    if (this.domain === 'cover' && typeof attrs.current_position === 'number' && attrs.current_position > 0 && attrs.current_position < 100) {
       text += ` · ${attrs.current_position} %`;
     } else if (this.domain === 'light' && active && typeof attrs.brightness === 'number') {
       text += ` · ${Math.round((attrs.brightness / 255) * 100)} %`;
@@ -6131,7 +6131,7 @@ class GroupTile {
     this.isSubGroup = !!ctx?.isSubGroup;
     this.entityIds = spec.entity_ids || [];
     this.category = spec.category || 'leuchte';
-    this.domain = this.category === 'leuchte' ? 'light' : 'switch';
+    this.domain = this.category === 'leuchte' ? 'light' : (this.category === 'jalousie' ? 'cover' : 'switch');
     this.hass = null;
     this._open = false;
     this._dragging = false;
@@ -6170,7 +6170,7 @@ class GroupTile {
     if (this.spec.entity_id) return this.spec.entity_id;
     if (this.hass && this.spec.group_id) {
       const safeGid = String(this.spec.group_id).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
-      for (const dom of ['light', 'switch', 'group']) {
+      for (const dom of ['light', 'switch', 'cover', 'group']) {
         if (this.hass.states[`${dom}.${safeGid}`]) return `${dom}.${safeGid}`;
       }
     }
@@ -6365,15 +6365,30 @@ class GroupTile {
   _toggleMaster() {
     if (!this.hass || !this.entityIds.length) return;
     const states = this.entityIds.map((id) => this.hass.states[id]).filter(Boolean);
+    if (this.domain === 'cover') {
+      const anyOpen = states.some((s) => s.state !== 'closed' && !isUnavailable(s));
+      const coverSvc = anyOpen ? 'close_cover' : 'open_cover';
+      const coverIds = this.entityIds.filter((eid) => domainOf(eid) === 'cover');
+      const otherIds = this.entityIds.filter((eid) => domainOf(eid) !== 'cover');
+      if (this.spec.entity_id && !otherIds.length && this.spec.entity_id.startsWith('cover.')) {
+        this.hass.callService('cover', coverSvc, { entity_id: this.spec.entity_id });
+      } else {
+        if (coverIds.length) this.hass.callService('cover', coverSvc, { entity_id: coverIds });
+        if (otherIds.length) this.hass.callService('homeassistant', anyOpen ? 'turn_off' : 'turn_on', { entity_id: otherIds });
+      }
+      return;
+    }
     const hasActiveLock = this._optimisticOn !== null && Date.now() < this._optimisticUntil;
     const anyOn = hasActiveLock ? this._optimisticOn : states.some((s) => s.state === 'on');
     const desiredOn = !anyOn;
     const service = desiredOn ? 'turn_on' : 'turn_off';
+    const flattenSpecs = (items) => (items || []).flatMap((item) => [item, ...flattenSpecs(item?.children || item?.spec?.children)]);
+    const allChildSpecs = flattenSpecs([...(this.children || []), ...(this.spec.children || [])]);
     const targetIds = desiredOn
       ? this.entityIds
       : this.entityIds.filter((eid) => {
-        const child = (this.children || []).find((c) => c.entityId === eid);
-        return !evaluatePowerLockClient(this.hass, child?.spec || { entity_id: eid }).blocked;
+        const matchSpec = allChildSpecs.find((c) => (c?.entityId || c?.entity_id) === eid);
+        return !evaluatePowerLockClient(this.hass, matchSpec?.spec || matchSpec || { entity_id: eid }).blocked;
       });
     if (!targetIds.length) return;
     const until = Date.now() + 4000;
@@ -6451,26 +6466,31 @@ class GroupTile {
       }
     }
 
-    const activeStates = states.filter((s) => s.state === 'on');
+    const isCover = this.domain === 'cover';
+    const activeStates = isCover
+      ? states.filter((s) => s.state !== 'closed' && !isUnavailable(s))
+      : states.filter((s) => s.state === 'on');
     const anyOn = this._optimisticOn !== null ? this._optimisticOn : activeStates.length > 0;
 
     this.el.dataset.active = String(anyOn);
     this.iconBtn.classList.toggle('active', anyOn);
 
     if (anyOn) {
-      const activeColor = this.spec.color || '#ffc107';
+      const activeColor = this.spec.color || (isCover ? '#9c27b0' : '#ffc107');
       this.el.style.setProperty('--tile-color', activeColor);
-      this.iconEl.setAttribute('icon', this.spec.icon || (this.category === 'leuchte' ? 'mdi:lightbulb-group' : 'mdi:power-plug'));
+      this.iconEl.setAttribute('icon', this.spec.icon || (isCover ? 'mdi:window-shutter-open' : (this.category === 'leuchte' ? 'mdi:lightbulb-group' : 'mdi:power-plug')));
     } else {
       this.el.style.removeProperty('--tile-color');
-      const offIcon = this.spec.icon || (this.category === 'leuchte' ? 'mdi:lightbulb-group-outline' : 'mdi:power-plug-off');
+      const offIcon = this.spec.icon || (isCover ? 'mdi:window-shutter' : (this.category === 'leuchte' ? 'mdi:lightbulb-group-outline' : 'mdi:power-plug-off'));
       this.iconEl.setAttribute('icon', offIcon);
     }
 
     if (!states.length) {
       this.stateEl.textContent = 'Keine Entitäten';
     } else if (!anyOn) {
-      this.stateEl.textContent = 'Aus';
+      this.stateEl.textContent = isCover ? 'Geschlossen' : 'Aus';
+    } else if (isCover) {
+      this.stateEl.textContent = 'Offen';
     } else {
       const avgBr = this._avgBrightness(activeStates);
       this.stateEl.textContent = avgBr ? `Ein · ${avgBr} %` : 'Ein';
@@ -7058,10 +7078,11 @@ class Room {
     } else {
       const anyOn = states.some((s) => isActive(s));
       const targetService = anyOn ? 'turn_off' : 'turn_on';
+      const flattenRoomSpecs = (items) => (items || []).flatMap((t) => [t, ...flattenRoomSpecs(t?.children)]);
+      const allRoomTileSpecs = flattenRoomSpecs(this.spec.tiles);
       const targetIds = targetService === 'turn_off'
         ? group.ids.filter((id) => {
-          const tileSpec = (this.spec.tiles || []).find((t) => t.entity_id === id)
-            || (this.spec.tiles || []).flatMap((t) => t.children || []).find((c) => c.entity_id === id);
+          const tileSpec = allRoomTileSpecs.find((t) => t.entity_id === id);
           return !evaluatePowerLockClient(this.hass, tileSpec).blocked;
         })
         : group.ids;
@@ -12561,6 +12582,11 @@ class DeviceWizard {
 
   // ═══════════════ STEP 1: Einheitliches 4-Sektionen-Einrichtungsmenü ═══════════════
   _renderStep1() {
+    const openDetailsKeys = new Set(
+      [...this.body.querySelectorAll('details.adv-options[open]')]
+        .map((d) => d.querySelector('summary')?.textContent?.trim())
+        .filter(Boolean),
+    );
     this._cleanupDropdowns();
     const isMulti = this.channels.length > 1;
     const sensorSection = this._buildSensorSection({ hidePlacement: true });
@@ -12971,7 +12997,12 @@ class DeviceWizard {
         placeholder: 'z. B. 50',
         onInput: (e) => {
           const v = Number(e.target.value);
-          if (Number.isFinite(v) && v > 0) this.powerLockWatts = v;
+          if (Number.isFinite(v) && v >= 1) {
+            e.target.setCustomValidity?.('');
+            this.powerLockWatts = v;
+          } else {
+            e.target.setCustomValidity?.('Bitte Wert ≥ 1 Watt eingeben');
+          }
         },
       });
       const wattsRow = this.powerLockEnabled
@@ -12980,7 +13011,7 @@ class DeviceWizard {
           wattsInput)
         : null;
       section4Items.push(lockCard, wattsRow);
-    } else if (isMulti && isPowerLockDeviceCat) {
+    } else if (isMulti) {
       const lockableChs = this.channels.filter(
         (ch) => ch.enabled && ch.power && ['steckdose', 'schalter'].includes(ch.category || this.selectedCategory),
       );
@@ -13154,6 +13185,12 @@ class DeviceWizard {
           section4),
       ].filter(Boolean),
     );
+    if (openDetailsKeys.size > 0) {
+      for (const dEl of this.body.querySelectorAll('details.adv-options')) {
+        const sTxt = dEl.querySelector('summary')?.textContent?.trim();
+        if (sTxt && openDetailsKeys.has(sTxt)) dEl.open = true;
+      }
+    }
   }
 
   _buildSensorSection(opts = {}) {
@@ -13173,7 +13210,7 @@ class DeviceWizard {
           ...(active ? { 'data-selected': '' } : {}),
           onClick: () => {
             this.sensorPlacement = val;
-            preserveScroll(this.body, () => this._renderStep2());
+            preserveScroll(this.body, () => this._renderStep1());
           },
         },
         icon(ic),
@@ -13765,67 +13802,20 @@ class DeviceWizard {
     const isMulti = isMultiDevice || activeChannels.length > 1;
 
     try {
-      // 1. Rename in Home Assistant if checked
-      if (this.renameInHA && d) {
-        if (!d.isVirtualEntity) {
+      // 1. Re-enable disabled_by=user entities before backend configure/sync
+      for (const ch of activeChannels) {
+        const entEntry = this.entities.find((e) => e.entity_id === ch.entity_id);
+        if (ch._wasDisabledByUser || entEntry?.disabled_by === 'user') {
           try {
             await this.hass.callWS({
-              type: 'config/device_registry/update',
-              device_id: d.id,
-              name_by_user: this.customName || undefined,
-              area_id: this.selectedAreaId || null,
-            });
-          } catch (err) {
-            console.warn('[wizard] device rename failed', err);
-          }
-        } else if (d.entity_id) {
-          try {
-            await this.hass.callWS({
-              type: 'config/entity_registry/update',
-              entity_id: d.entity_id,
-              name: this.customName || undefined,
-              area_id: this.selectedAreaId || null,
-            });
-          } catch (err) {
-            console.warn('[wizard] virtual entity update failed', err);
-          }
-        }
-
-        // Entity renames (only set name for multi-channel entities; keep single-channel Friendly Name intact)
-        for (const ch of activeChannels) {
-          try {
-            const entEntry = this.entities.find((e) => e.entity_id === ch.entity_id);
-            const payload = {
               type: 'config/entity_registry/update',
               entity_id: ch.entity_id,
-              area_id: (this.displayMode !== 'bundled' && ch.area_id) ? ch.area_id : (this.selectedAreaId || null),
-            };
-            if (ch._wasDisabledByUser || entEntry?.disabled_by === 'user') {
-              payload.disabled_by = null;
-              if (entEntry) entEntry.disabled_by = null;
-            }
-            if (isMultiDevice && ch.name) {
-              payload.name = ch.name;
-            }
-            await this.hass.callWS(payload);
+              disabled_by: null,
+              ...(this.renameInHA ? { area_id: (this.displayMode !== 'bundled' && ch.area_id) ? ch.area_id : (this.selectedAreaId || null) } : {}),
+            });
+            if (entEntry) entEntry.disabled_by = null;
           } catch (err) {
-            console.warn('[wizard] entity rename failed', err);
-          }
-        }
-      } else {
-        for (const ch of activeChannels) {
-          const entEntry = this.entities.find((e) => e.entity_id === ch.entity_id);
-          if (ch._wasDisabledByUser || entEntry?.disabled_by === 'user') {
-            try {
-              await this.hass.callWS({
-                type: 'config/entity_registry/update',
-                entity_id: ch.entity_id,
-                disabled_by: null,
-              });
-              if (entEntry) entEntry.disabled_by = null;
-            } catch (err) {
-              console.warn('[wizard] entity re-enable failed', err);
-            }
+            console.warn('[wizard] entity re-enable failed', err);
           }
         }
       }
@@ -13946,6 +13936,7 @@ class DeviceWizard {
         custom_name: this.customName,
         area_id: this.selectedAreaId || '',
         icon: this.customIcon || undefined,
+        rename_in_ha: !!this.renameInHA,
         options: nextOptions,
         entities: entitiesConfig,
       });
@@ -14081,6 +14072,7 @@ class DeviceWizard {
     } catch (err) {
       this._saving = false;
       this._renderFoot();
+      showToast(this.el, `Fehler beim Speichern: ${err?.message || err}`, { error: true });
       this.onSaved(err);
     }
   }

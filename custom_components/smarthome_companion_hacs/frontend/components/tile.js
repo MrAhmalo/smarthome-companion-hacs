@@ -373,7 +373,7 @@ export class Tile {
     if (!st) return 'Nicht gefunden';
     const attrs = st.attributes || {};
     let text = stateLabel(hass, st, this.spec.category);
-    if (this.domain === 'cover' && typeof attrs.current_position === 'number' && st.state !== 'closed' && st.state !== 'open') {
+    if (this.domain === 'cover' && typeof attrs.current_position === 'number' && attrs.current_position > 0 && attrs.current_position < 100) {
       text += ` · ${attrs.current_position} %`;
     } else if (this.domain === 'light' && active && typeof attrs.brightness === 'number') {
       text += ` · ${Math.round((attrs.brightness / 255) * 100)} %`;
@@ -472,7 +472,7 @@ export class GroupTile {
     this.isSubGroup = !!ctx?.isSubGroup;
     this.entityIds = spec.entity_ids || [];
     this.category = spec.category || 'leuchte';
-    this.domain = this.category === 'leuchte' ? 'light' : 'switch';
+    this.domain = this.category === 'leuchte' ? 'light' : (this.category === 'jalousie' ? 'cover' : 'switch');
     this.hass = null;
     this._open = false;
     this._dragging = false;
@@ -511,7 +511,7 @@ export class GroupTile {
     if (this.spec.entity_id) return this.spec.entity_id;
     if (this.hass && this.spec.group_id) {
       const safeGid = String(this.spec.group_id).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
-      for (const dom of ['light', 'switch', 'group']) {
+      for (const dom of ['light', 'switch', 'cover', 'group']) {
         if (this.hass.states[`${dom}.${safeGid}`]) return `${dom}.${safeGid}`;
       }
     }
@@ -706,15 +706,30 @@ export class GroupTile {
   _toggleMaster() {
     if (!this.hass || !this.entityIds.length) return;
     const states = this.entityIds.map((id) => this.hass.states[id]).filter(Boolean);
+    if (this.domain === 'cover') {
+      const anyOpen = states.some((s) => s.state !== 'closed' && !isUnavailable(s));
+      const coverSvc = anyOpen ? 'close_cover' : 'open_cover';
+      const coverIds = this.entityIds.filter((eid) => domainOf(eid) === 'cover');
+      const otherIds = this.entityIds.filter((eid) => domainOf(eid) !== 'cover');
+      if (this.spec.entity_id && !otherIds.length && this.spec.entity_id.startsWith('cover.')) {
+        this.hass.callService('cover', coverSvc, { entity_id: this.spec.entity_id });
+      } else {
+        if (coverIds.length) this.hass.callService('cover', coverSvc, { entity_id: coverIds });
+        if (otherIds.length) this.hass.callService('homeassistant', anyOpen ? 'turn_off' : 'turn_on', { entity_id: otherIds });
+      }
+      return;
+    }
     const hasActiveLock = this._optimisticOn !== null && Date.now() < this._optimisticUntil;
     const anyOn = hasActiveLock ? this._optimisticOn : states.some((s) => s.state === 'on');
     const desiredOn = !anyOn;
     const service = desiredOn ? 'turn_on' : 'turn_off';
+    const flattenSpecs = (items) => (items || []).flatMap((item) => [item, ...flattenSpecs(item?.children || item?.spec?.children)]);
+    const allChildSpecs = flattenSpecs([...(this.children || []), ...(this.spec.children || [])]);
     const targetIds = desiredOn
       ? this.entityIds
       : this.entityIds.filter((eid) => {
-        const child = (this.children || []).find((c) => c.entityId === eid);
-        return !evaluatePowerLockClient(this.hass, child?.spec || { entity_id: eid }).blocked;
+        const matchSpec = allChildSpecs.find((c) => (c?.entityId || c?.entity_id) === eid);
+        return !evaluatePowerLockClient(this.hass, matchSpec?.spec || matchSpec || { entity_id: eid }).blocked;
       });
     if (!targetIds.length) return;
     const until = Date.now() + 4000;
@@ -792,26 +807,31 @@ export class GroupTile {
       }
     }
 
-    const activeStates = states.filter((s) => s.state === 'on');
+    const isCover = this.domain === 'cover';
+    const activeStates = isCover
+      ? states.filter((s) => s.state !== 'closed' && !isUnavailable(s))
+      : states.filter((s) => s.state === 'on');
     const anyOn = this._optimisticOn !== null ? this._optimisticOn : activeStates.length > 0;
 
     this.el.dataset.active = String(anyOn);
     this.iconBtn.classList.toggle('active', anyOn);
 
     if (anyOn) {
-      const activeColor = this.spec.color || '#ffc107';
+      const activeColor = this.spec.color || (isCover ? '#9c27b0' : '#ffc107');
       this.el.style.setProperty('--tile-color', activeColor);
-      this.iconEl.setAttribute('icon', this.spec.icon || (this.category === 'leuchte' ? 'mdi:lightbulb-group' : 'mdi:power-plug'));
+      this.iconEl.setAttribute('icon', this.spec.icon || (isCover ? 'mdi:window-shutter-open' : (this.category === 'leuchte' ? 'mdi:lightbulb-group' : 'mdi:power-plug')));
     } else {
       this.el.style.removeProperty('--tile-color');
-      const offIcon = this.spec.icon || (this.category === 'leuchte' ? 'mdi:lightbulb-group-outline' : 'mdi:power-plug-off');
+      const offIcon = this.spec.icon || (isCover ? 'mdi:window-shutter' : (this.category === 'leuchte' ? 'mdi:lightbulb-group-outline' : 'mdi:power-plug-off'));
       this.iconEl.setAttribute('icon', offIcon);
     }
 
     if (!states.length) {
       this.stateEl.textContent = 'Keine Entitäten';
     } else if (!anyOn) {
-      this.stateEl.textContent = 'Aus';
+      this.stateEl.textContent = isCover ? 'Geschlossen' : 'Aus';
+    } else if (isCover) {
+      this.stateEl.textContent = 'Offen';
     } else {
       const avgBr = this._avgBrightness(activeStates);
       this.stateEl.textContent = avgBr ? `Ein · ${avgBr} %` : 'Ein';

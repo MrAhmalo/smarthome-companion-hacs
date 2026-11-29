@@ -292,6 +292,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             unsub_er = domain_data.pop("_unsub_er_listener", None)
             if callable(unsub_er):
                 unsub_er()
+            unsub_pl = domain_data.pop("_power_lock_guard_unsub", None)
+            if callable(unsub_pl):
+                unsub_pl()
             for mgr_key in ("sun_manager", "blinds_manager", "irrigation_manager", "simulation_manager", "hybrid_manager"):
                 mgr = domain_data.get(mgr_key)
                 if mgr and hasattr(mgr, "unload"):
@@ -301,6 +304,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 await alm.stop()
             if hass.services.has_service(DOMAIN, "set_sleep_in"):
                 hass.services.async_remove(DOMAIN, "set_sleep_in")
+            if hass.services.has_service(DOMAIN, "safe_turn_off"):
+                hass.services.async_remove(DOMAIN, "safe_turn_off")
             async_remove_dashboard_panel(hass)
             hass.data.pop(DOMAIN, None)
     return unload_ok

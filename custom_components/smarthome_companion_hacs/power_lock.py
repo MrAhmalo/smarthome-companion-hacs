@@ -111,6 +111,21 @@ def resolve_power_lock_config(store, entity_id: str) -> dict[str, Any] | None:
                 "power_entity_id": str(power_eid),
                 "name": dev_name,
             }
+
+    # Also protect underlying transport entities of a power-locked Hybrid Master
+    hybrids = store.get_hybrids() or {}
+    for h_cfg in hybrids.values():
+        if not isinstance(h_cfg, dict):
+            continue
+        for ch in h_cfg.get("channels") or []:
+            if not isinstance(ch, dict):
+                continue
+            master_eid = ch.get("master_entity_id")
+            if not master_eid:
+                continue
+            for src in (ch.get("sources") or {}).values():
+                if isinstance(src, dict) and src.get("entity_id") == entity_id:
+                    return resolve_power_lock_config(store, master_eid)
     return None
 
 
@@ -202,15 +217,36 @@ async def async_safe_turn_off(hass, store, entity_id: str, *, force: bool = Fals
     return {"success": True, "blocked": False, "forced": bool(force)}
 
 
-def _extract_entity_ids(service_data: dict[str, Any] | None) -> list[str]:
+def _extract_entity_ids(hass, service_data: dict[str, Any] | None) -> list[str]:
     if not isinstance(service_data, dict):
         return []
+    out: list[str] = []
     raw = service_data.get("entity_id")
-    if isinstance(raw, str):
-        return [raw] if raw else []
-    if isinstance(raw, (list, tuple, set)):
-        return [str(x) for x in raw if x]
-    return []
+    if isinstance(raw, str) and raw:
+        out.append(raw)
+    elif isinstance(raw, (list, tuple, set)):
+        out.extend(str(x) for x in raw if x)
+    area_raw = service_data.get("area_id")
+    dev_raw = service_data.get("device_id")
+    if hass and (area_raw or dev_raw):
+        try:
+            # pyrefly: ignore [missing-import]
+            from homeassistant.helpers import device_registry as dr, entity_registry as er
+            ent_reg = er.async_get(hass)
+            dev_reg = dr.async_get(hass)
+            area_ids = {area_raw} if isinstance(area_raw, str) else set(area_raw or [])
+            dev_ids = {dev_raw} if isinstance(dev_raw, str) else set(dev_raw or [])
+            if area_ids:
+                for d in dev_reg.devices.values():
+                    if getattr(d, "area_id", None) in area_ids:
+                        dev_ids.add(d.id)
+            for e in ent_reg.entities.values():
+                if (e.area_id and e.area_id in area_ids) or (e.device_id and e.device_id in dev_ids):
+                    if e.entity_id not in out:
+                        out.append(e.entity_id)
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def register_power_lock_guard(hass, store) -> None:
@@ -251,7 +287,7 @@ def register_power_lock_guard(hass, store) -> None:
         svc = str(data.get("service") or "").lower()
         if dom not in _GUARD_DOMAINS or svc not in _GUARD_SERVICES:
             return
-        eids = _extract_entity_ids(data.get("service_data"))
+        eids = _extract_entity_ids(hass, data.get("service_data"))
         for eid in eids:
             check = evaluate_power_lock(hass, store, eid)
             if check.get("blocked"):

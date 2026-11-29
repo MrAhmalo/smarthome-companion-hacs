@@ -376,6 +376,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
             sync_hybrid_sensors()
             entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_hybrids_updated", sync_hybrid_sensors))
+            entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, sync_hybrid_sensors))
 
             @callback
             def _cleanup_hs():
@@ -407,7 +408,6 @@ class HybridEnergySensor(CompanionDeltaEnergySensor):
         self._hybrid_id = hybrid_id
         self._spec = dict(spec)
         self._sensor_key = self._spec.get("sensor_key", "energy")
-        self._ctrl = hybrid_mgr.get_controller(hybrid_id, "main")
         self._unsub = None
         self._active_proto: str | None = None
         self._update_meta()
@@ -438,7 +438,7 @@ class HybridEnergySensor(CompanionDeltaEnergySensor):
         # Select highest-priority available transport for energy
         chosen_proto: str | None = None
         readings: dict[str, int | None] = {}
-        for proto in self._ctrl.get_protocol_order(h_cfg):
+        for proto in self._hybrid_mgr.get_protocol_order(h_cfg):
             src = sources.get(proto)
             eid = resolve_source_entity_id(self.hass, src)
             if not eid:
@@ -500,7 +500,7 @@ class HybridEnergySensor(CompanionDeltaEnergySensor):
             sources = self._spec.get("sources") or {}
             # Determine active transport cleanly on every event
             chosen_proto = None
-            for p_cand in self._ctrl.get_protocol_order(h_cfg):
+            for p_cand in self._hybrid_mgr.get_protocol_order(h_cfg):
                 c_eid = resolve_source_entity_id(self.hass, sources.get(p_cand))
                 c_st = self.hass.states.get(c_eid) if c_eid else None
                 if c_st is not None and c_st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN, None, ""):
@@ -558,7 +558,6 @@ class HybridFallbackSensor(SensorEntity):
         self._hybrid_id = hybrid_id
         self._spec = dict(spec)
         self._sensor_key = self._spec.get("sensor_key", "")
-        self._ctrl = hybrid_mgr.get_controller(hybrid_id, "main")
         self._unsub = None
         self._added = False
         self._active_proto: str | None = None
@@ -601,7 +600,7 @@ class HybridFallbackSensor(SensorEntity):
         sources = self._spec.get("sources") or {}
         dc = str(self._spec.get("device_class") or "").strip().lower()
         spec_meta = GROUP_SENSOR_SPECS.get(dc)
-        for proto in self._ctrl.get_protocol_order(h_cfg):
+        for proto in self._hybrid_mgr.get_protocol_order(h_cfg):
             eid = resolve_source_entity_id(self.hass, sources.get(proto))
             if not eid:
                 continue

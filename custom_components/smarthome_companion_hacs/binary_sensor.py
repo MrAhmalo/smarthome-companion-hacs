@@ -149,6 +149,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
             sync_hybrid_binary_sensors()
             entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_hybrids_updated", sync_hybrid_binary_sensors))
+            entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, sync_hybrid_binary_sensors))
 
             @callback
             def _cleanup_hb():
@@ -266,7 +267,6 @@ class HybridBinarySensor(BinarySensorEntity):
         self._hybrid_id = hybrid_id
         self._spec = dict(spec)
         self._sensor_key = self._spec.get("sensor_key", "")
-        self._ctrl = hybrid_mgr.get_controller(hybrid_id, "main")
         self._unsub = None
         self._added = False
         self._active_proto: str | None = None
@@ -299,7 +299,7 @@ class HybridBinarySensor(BinarySensorEntity):
     def _recompute(self) -> None:
         h_cfg = (self._store.get_hybrids() or {}).get(self._hybrid_id, {})
         sources = self._spec.get("sources") or {}
-        for proto in self._ctrl.get_protocol_order(h_cfg):
+        for proto in self._hybrid_mgr.get_protocol_order(h_cfg):
             src = sources.get(proto)
             eid = resolve_source_entity_id(self.hass, src)
             if not eid:

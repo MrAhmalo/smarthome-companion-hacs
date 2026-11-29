@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any
 
@@ -217,7 +218,7 @@ class HybridEventEntity(EventEntity):
                             source_id=f"{proto}:bus:{_ev_name}:{ch_id if ch_id is not None else ''}",
                         )
                         return
-                    if ieee and str(data.get("device_ieee") or "").lower() == str(ieee).lower():
+                    if ieee and re.sub(r"[^0-9a-f]", "", str(data.get("device_ieee") or "").lower()) == re.sub(r"[^0-9a-f]", "", str(ieee).lower()):
                         cmd = str(data.get("command") or "").strip()
                         if not cmd:
                             return

@@ -123,7 +123,10 @@ def _sync_entity_labels(hass, entity_id: str, labels_to_add: list[str]):
     current = set(entry.labels or frozenset())
     updated = current | set(labels_to_add)
     if updated != current:
-        ent_reg.async_update_entity(entity_id, labels=updated)
+        try:
+            ent_reg.async_update_entity(entity_id, labels=updated)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not sync labels onto %s: %s", entity_id, err)
 
 def _remove_entity_labels(hass, entity_id: str, labels_to_remove: list[str]):
     """Remove specific labels from an entity."""
@@ -134,7 +137,10 @@ def _remove_entity_labels(hass, entity_id: str, labels_to_remove: list[str]):
     current = set(entry.labels or frozenset())
     updated = current - set(labels_to_remove)
     if updated != current:
-        ent_reg.async_update_entity(entity_id, labels=updated)
+        try:
+            ent_reg.async_update_entity(entity_id, labels=updated)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Could not remove labels from %s: %s", entity_id, err)
 
 
 # ═══════════════════════════════════════════════
@@ -173,6 +179,7 @@ async def handle_get_devices(hass, connection, msg):
     vol.Optional("area_id"): vol.Any(str, None),
     vol.Optional("options", default={}): dict,
     vol.Optional("icon"): vol.Any(str, None),
+    vol.Optional("rename_in_ha", default=True): bool,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -181,6 +188,14 @@ async def handle_configure_device(hass, connection, msg):
     store = _get_store(hass, connection, msg)
     if store is None:
         return
+    try:
+        await _handle_configure_device_impl(hass, connection, msg, store)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("Failed configuring device %s: %s", msg.get("device_id"), err)
+        connection.send_error(msg["id"], "configure_failed", str(err))
+
+
+async def _handle_configure_device_impl(hass, connection, msg, store):
     device_id = msg["device_id"]
     category = msg["category"]
     entities = msg.get("entities", {})
@@ -393,19 +408,22 @@ async def handle_configure_device(hass, connection, msg):
                 except Exception as e:
                     _LOGGER.warning("Could not update area for channel %s: %s", sub_eid, e)
 
-    sync_device_friendly_names(hass, device_id, devices[device_id], area_id=area_id)
+    rename_in_ha = bool(msg.get("rename_in_ha", True))
+    renamed_map = {}
+    if rename_in_ha:
+        sync_device_friendly_names(hass, device_id, devices[device_id], area_id=area_id)
 
-    # Sync primary, channel, room-sensor, and ALL remaining sub-entity IDs of this device
-    renamed_map = sync_device_entity_ids(
-        hass,
-        device_id,
-        devices[device_id],
-        area_id=area_id,
-        prev_dev=prev_dev,
-    )
+        # Sync primary, channel, room-sensor, and ALL remaining sub-entity IDs of this device
+        renamed_map = sync_device_entity_ids(
+            hass,
+            device_id,
+            devices[device_id],
+            area_id=area_id,
+            prev_dev=prev_dev,
+        )
 
-    if renamed_map:
-        await async_sync_renamed_entities(hass, store, renamed_map)
+        if renamed_map:
+            await async_sync_renamed_entities(hass, store, renamed_map)
 
     if hybrids_dirty:
         safe_fire_event(hass, f"{DOMAIN}_hybrids_updated")

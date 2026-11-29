@@ -560,7 +560,7 @@ class HybridSwitch(SwitchEntity):
                 idx_key = str(max(0, int(self._channel_key[3:]) - 1))
             except ValueError:
                 idx_key = "0"
-        snap = snapshots.get(idx_key) or snapshots.get("0")
+        snap = snapshots.get(idx_key) if idx_key != "0" else (snapshots.get("0") or snapshots.get(idx_key))
         if isinstance(snap, dict):
             self._cached_state = snap.get("state")
 

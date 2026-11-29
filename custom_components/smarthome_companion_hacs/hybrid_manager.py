@@ -106,8 +106,6 @@ def resolve_source_entity_id(hass, src: dict | None) -> str | None:
                 dom_hint = eid.split(".", 1)[0] if isinstance(eid, str) and "." in eid else None
                 for entry in ent_reg.entities.values():
                     if entry.unique_id == uid and (dom_hint is None or entry.domain == dom_hint):
-                        if entry.entity_id != eid:
-                            src["entity_id"] = entry.entity_id
                         return entry.entity_id
         except Exception:  # noqa: BLE001
             pass
@@ -241,6 +239,20 @@ def build_command_predicate(
                 return st.state in ("opening", "closing")
 
             return _cover_pos_ok
+        if svc == "set_cover_tilt_position":
+            target_tilt = service_data.get("tilt_position")
+
+            def _cover_tilt_ok(st) -> bool:
+                if not is_state_available(st):
+                    return False
+                if target_tilt is None:
+                    return True
+                cur = st.attributes.get("current_tilt_position")
+                if isinstance(cur, (int, float)) and abs(float(cur) - float(target_tilt)) <= 3:
+                    return True
+                return False
+
+            return _cover_tilt_ok
 
     return lambda st: is_state_available(st)
 
@@ -328,7 +340,7 @@ def sanitize_service_data_for_entity(
             clean.pop("hs_color", None)
             clean.pop("color_temp_kelvin", None)
 
-        # Convert rgb_color -> hs_color if target only supports hs
+        # Convert rgb_color -> hs_color or xy_color if target does not support rgb/rgbw/rgbww
         if "rgb_color" in clean and modes and not (modes & {"rgb", "rgbw", "rgbww"}):
             if "hs" in modes:
                 try:
@@ -336,6 +348,14 @@ def sanitize_service_data_for_entity(
                     import homeassistant.util.color as color_util
                     r, g, b = clean.pop("rgb_color")
                     clean["hs_color"] = color_util.color_RGB_to_hs(r, g, b)
+                except Exception:  # noqa: BLE001
+                    clean.pop("rgb_color", None)
+            elif "xy" in modes:
+                try:
+                    # pyrefly: ignore [missing-import]
+                    import homeassistant.util.color as color_util
+                    r, g, b = clean.pop("rgb_color")
+                    clean["xy_color"] = color_util.color_RGB_to_xy(r, g, b)
                 except Exception:  # noqa: BLE001
                     clean.pop("rgb_color", None)
             else:
@@ -655,8 +675,12 @@ class HybridTransportController:
             self.guard_timer.cancel()
             self.guard_timer = None
         if on_state_refresh and hasattr(self.hass, "loop"):
+            my_seq = self.cmd_seq
+
             def _reconcile():
                 self.guard_timer = None
+                if my_seq != self.cmd_seq:
+                    return
                 self.guard_until = 0.0
                 on_state_refresh()
 
@@ -768,7 +792,7 @@ class HybridEventDebouncer:
         """Guard against phantom button presses when HA boots or reloads an integration."""
         if new_state is None or old_state is None:
             return False
-        if old_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, None, ""):
+        if old_state.state in (STATE_UNAVAILABLE, None, ""):
             return False
         if new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, None, ""):
             return False
@@ -895,6 +919,21 @@ class HybridManager:
         self.controllers: dict[tuple[str, str], HybridTransportController] = {}
         self.debouncers: dict[str, HybridEventDebouncer] = {}
         self._unsubs: list[Callable[[], None]] = []
+
+    def get_protocol_order(self, hybrid_cfg: dict | None = None) -> list[str]:
+        cfg = hybrid_cfg or {}
+        settings = self.store.get_hybrid_settings()
+        pref = cfg.get("preferred_protocol") or settings.get("preferred_protocol") or "zigbee"
+        if pref not in ("zigbee", "wlan", "matter"):
+            pref = "zigbee"
+        order = [pref]
+        for p in settings.get("protocol_priority") or ("zigbee", "matter", "wlan"):
+            if p not in order:
+                order.append(p)
+        for p in ("zigbee", "matter", "wlan"):
+            if p not in order:
+                order.append(p)
+        return order
 
     def get_controller(self, hybrid_id: str, channel_key: str) -> HybridTransportController:
         key = (str(hybrid_id), str(channel_key))
@@ -1045,6 +1084,18 @@ class HybridManager:
 
         if len(raw_transports) < 2:
             raise ValueError("Hybrid requires at least 2 distinct protocol devices")
+
+        for other_hid, other_cfg in hybrids.items():
+            if other_hid == hid or not isinstance(other_cfg, dict):
+                continue
+            other_dids = {
+                t.get("device_id")
+                for t in (other_cfg.get("transports") or {}).values()
+                if isinstance(t, dict) and t.get("device_id")
+            }
+            overlap = set(raw_transports.values()) & other_dids
+            if overlap:
+                raise ValueError(f"Device(s) {sorted(overlap)} already linked in hybrid {other_hid}")
 
         adopted_dev_id = payload.get("adopted_device_id") or existing_cfg.get("adopted_device_id")
         if not adopted_dev_id:
@@ -1461,28 +1512,6 @@ class HybridManager:
                     "sources": event_sources,
                 })
 
-            # Move Companion category/power/energy labels onto Master entities
-            from .ws_api import _ensure_label_exists, _sync_entity_labels, _remove_entity_labels
-            cats = self.store.get_categories()
-            cat_info = cats.get(category, {})
-            cat_lbl = _ensure_label_exists(self.hass, category, name=cat_info.get("display_name", category), icon=cat_info.get("icon"), color=cat_info.get("color"))
-            if channels_spec and cat_lbl:
-                for ch_item in channels_spec:
-                    _sync_entity_labels(self.hass, ch_item["master_entity_id"], [cat_lbl])
-            if master_power_eid:
-                p_lbl = _ensure_label_exists(self.hass, f"{category}_power", name=f"{cat_info.get('display_name', category)} Power")
-                if p_lbl:
-                    _sync_entity_labels(self.hass, master_power_eid, [p_lbl])
-            if master_energy_eid:
-                e_lbl = _ensure_label_exists(self.hass, f"{category}_energy", name=f"{cat_info.get('display_name', category)} Energy")
-                if e_lbl:
-                    _sync_entity_labels(self.hass, master_energy_eid, [e_lbl])
-            for proto in raw_transports:
-                for ch in channels_spec:
-                    u_eid = (ch.get("sources") or {}).get(proto, {}).get("entity_id")
-                    if u_eid:
-                        _remove_entity_labels(self.hass, u_eid, [category, f"{category}_power", f"{category}_energy"])
-
             # ── Step C: Atomic Store Commit & Layout Key Migration ──
             hybrid_record = {
                 "id": hid,
@@ -1514,17 +1543,24 @@ class HybridManager:
             # Configure Master device in store.devices (so Dashboard builds the single clean Master tile)
             primary_ch = channels_spec[0] if channels_spec else None
             sub_entities_store = {}
+            prev_subs_map = (adopted_prev_cfg.get("entities") or {}).get("sub_entities") if isinstance(adopted_prev_cfg, dict) else {}
             if len(channels_spec) > 1:
                 for c in channels_spec:
                     ch_disp = c.get("name") or c["channel_key"]
-                    sub_entities_store[c["master_entity_id"]] = {
-                        "enabled": True,
-                        "category": category,
+                    prev_sub = prev_subs_map.get(c["master_entity_id"], {}) if isinstance(prev_subs_map, dict) else {}
+                    sub_entry: dict[str, Any] = {
+                        "enabled": prev_sub.get("enabled", True) if isinstance(prev_sub, dict) else True,
+                        "category": (prev_sub.get("category") if isinstance(prev_sub, dict) else None) or category,
                         "custom_name": ch_disp,
                         "name": ch_disp,
                         "unique_id": c["master_unique_id"],
                         "original_id": c["master_entity_id"],
                     }
+                    if isinstance(prev_sub, dict):
+                        for extra_k in ("power", "energy", "presence_simulation", "power_lock_enabled", "power_lock_watts", "area_id"):
+                            if extra_k in prev_sub and prev_sub[extra_k] is not None:
+                                sub_entry[extra_k] = prev_sub[extra_k]
+                    sub_entities_store[c["master_entity_id"]] = sub_entry
             existing_room_sensors = (adopted_prev_cfg.get("entities") or {}).get("room_sensors") if isinstance(adopted_prev_cfg, dict) else {}
             if isinstance(existing_room_sensors, dict):
                 for rs_eid, rs_meta in existing_room_sensors.items():
@@ -1602,6 +1638,28 @@ class HybridManager:
             ok = await self.store.async_save()
             if not ok:
                 raise RuntimeError("Failed to save Companion store")
+
+            # Move Companion category/power/energy labels onto Master entities after commit succeeds
+            from .ws_api import _ensure_label_exists, _sync_entity_labels, _remove_entity_labels
+            cats = self.store.get_categories()
+            cat_info = cats.get(category, {})
+            cat_lbl = _ensure_label_exists(self.hass, category, name=cat_info.get("display_name", category), icon=cat_info.get("icon"), color=cat_info.get("color"))
+            if channels_spec and cat_lbl:
+                for ch_item in channels_spec:
+                    _sync_entity_labels(self.hass, ch_item["master_entity_id"], [cat_lbl])
+            if master_power_eid:
+                p_lbl = _ensure_label_exists(self.hass, f"{category}_power", name=f"{cat_info.get('display_name', category)} Power")
+                if p_lbl:
+                    _sync_entity_labels(self.hass, master_power_eid, [p_lbl])
+            if master_energy_eid:
+                e_lbl = _ensure_label_exists(self.hass, f"{category}_energy", name=f"{cat_info.get('display_name', category)} Energy")
+                if e_lbl:
+                    _sync_entity_labels(self.hass, master_energy_eid, [e_lbl])
+            for proto in raw_transports:
+                for ch in channels_spec:
+                    u_eid = (ch.get("sources") or {}).get(proto, {}).get("entity_id")
+                    if u_eid:
+                        _remove_entity_labels(self.hass, u_eid, [category, f"{category}_power", f"{category}_energy"])
 
         except Exception:
             # ── Full Rollback on any failure prior to store commit ──

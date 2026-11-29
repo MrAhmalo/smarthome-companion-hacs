@@ -9,6 +9,11 @@ from homeassistant.components.light import (
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_TRANSITION,
 )
+try:
+    # pyrefly: ignore [missing-import]
+    from homeassistant.components.light import LightEntityFeature
+except ImportError:  # pragma: no cover - lightweight test stub fallback
+    LightEntityFeature = int
 # pyrefly: ignore [missing-import]
 import homeassistant.const as _ha_const
 EVENT_HOMEASSISTANT_STARTED = getattr(_ha_const, "EVENT_HOMEASSISTANT_STARTED", "homeassistant_started")
@@ -177,8 +182,15 @@ class CompanionGroupLight(LightEntity):
         self._attr_name = None
         self._attr_unique_id = f"smarthome_companion_group_light_{self._group_id}"
         self._attr_device_info = build_group_device_info(self._group_id, g, self._store)
-        self._attr_supported_color_modes = {ColorMode.BRIGHTNESS}
-        self._attr_color_mode = ColorMode.BRIGHTNESS
+        ct_mode = getattr(ColorMode, "COLOR_TEMP", None)
+        rgb_mode = getattr(ColorMode, "RGB", None)
+        if ct_mode is not None and rgb_mode is not None:
+            self._attr_supported_color_modes = {ct_mode, rgb_mode}
+            self._attr_color_mode = ct_mode
+        else:
+            brightness_mode = getattr(ColorMode, "BRIGHTNESS", None)
+            self._attr_supported_color_modes = {brightness_mode} if brightness_mode is not None else set()
+            self._attr_color_mode = brightness_mode
 
     @callback
     def async_refresh_group(self) -> None:
@@ -348,7 +360,7 @@ class HybridLight(LightEntity):
                 idx_key = str(max(0, int(self._channel_key[3:]) - 1))
             except ValueError:
                 idx_key = "0"
-        snap = snapshots.get(idx_key) or snapshots.get("0")
+        snap = snapshots.get(idx_key) if idx_key != "0" else (snapshots.get("0") or snapshots.get(idx_key))
         if isinstance(snap, dict):
             self._cached_state = snap.get("state")
             self._cached_attrs = dict(snap.get("attributes") or {})
@@ -413,15 +425,42 @@ class HybridLight(LightEntity):
         return int(k) if isinstance(k, (int, float)) else None
 
     @property
-    def supported_features(self) -> int:
+    def supported_features(self):
         feats = self._cached_attrs.get("supported_features")
-        return int(feats) if isinstance(feats, int) else 0
+        val = int(feats) if isinstance(feats, int) else 0
+        if isinstance(LightEntityFeature, type):
+            try:
+                return LightEntityFeature(val)
+            except Exception:  # noqa: BLE001
+                return LightEntityFeature(0)
+        return val
 
     @property
     def rgb_color(self) -> tuple[int, int, int] | None:
         rgb = self._cached_attrs.get(ATTR_RGB_COLOR)
         if isinstance(rgb, (list, tuple)) and len(rgb) == 3:
             return (int(rgb[0]), int(rgb[1]), int(rgb[2]))
+        return None
+
+    @property
+    def rgbw_color(self) -> tuple[int, int, int, int] | None:
+        rgbw = self._cached_attrs.get("rgbw_color")
+        if isinstance(rgbw, (list, tuple)) and len(rgbw) == 4:
+            return (int(rgbw[0]), int(rgbw[1]), int(rgbw[2]), int(rgbw[3]))
+        return None
+
+    @property
+    def rgbww_color(self) -> tuple[int, int, int, int, int] | None:
+        rgbww = self._cached_attrs.get("rgbww_color")
+        if isinstance(rgbww, (list, tuple)) and len(rgbww) == 5:
+            return (int(rgbww[0]), int(rgbww[1]), int(rgbww[2]), int(rgbww[3]), int(rgbww[4]))
+        return None
+
+    @property
+    def xy_color(self) -> tuple[float, float] | None:
+        xy = self._cached_attrs.get("xy_color")
+        if isinstance(xy, (list, tuple)) and len(xy) == 2:
+            return (float(xy[0]), float(xy[1]))
         return None
 
     @property
@@ -443,6 +482,12 @@ class HybridLight(LightEntity):
         if len(modes) > 1:
             modes.discard(ColorMode.ONOFF)
             modes.discard(ColorMode.UNKNOWN)
+        rich_modes = {
+            getattr(ColorMode, x, None)
+            for x in ("COLOR_TEMP", "HS", "RGB", "XY", "RGBW", "RGBWW")
+        }
+        if modes & rich_modes:
+            modes.discard(ColorMode.BRIGHTNESS)
         return modes or {ColorMode.ONOFF}
 
     @property
