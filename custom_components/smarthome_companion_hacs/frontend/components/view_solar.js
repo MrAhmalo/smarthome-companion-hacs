@@ -57,8 +57,8 @@ export class SolarView {
 
     flowSvg.append(this._flowPvHouse, this._flowPvBat, this._flowPvGrid, this._flowBatHouse, this._flowGridHouse);
 
-    const mkNode = (cx, cy, color, title, withSub = false) => {
-      const g = mkSvgEl('g');
+    const mkNode = (cx, cy, color, title, withSub = false, onNodeClick = null) => {
+      const g = mkSvgEl('g', { style: 'cursor: pointer' });
       const circle = mkSvgEl('circle', { cx, cy, r: 34, fill: 'rgba(128,128,128,0.14)', stroke: color, 'stroke-width': 2.2 });
       const lbl = mkSvgEl('text', { x: cx, y: cy - (withSub ? 11 : 6), 'text-anchor': 'middle', fill: 'currentColor', 'font-size': '9.5', 'font-weight': '600', opacity: '0.78' }, title);
       const val = mkSvgEl('text', { x: cx, y: cy + (withSub ? 4 : 9), 'text-anchor': 'middle', fill: color, 'font-size': '11', 'font-weight': '800' }, '0 W');
@@ -68,30 +68,38 @@ export class SolarView {
         sub = mkSvgEl('text', { x: cx, y: cy + 17, 'text-anchor': 'middle', fill: color, 'font-size': '8.5', 'font-weight': '600', opacity: '0.88' }, '');
         g.append(sub);
       }
+      if (onNodeClick) {
+        g.addEventListener('click', (e) => {
+          if (this.ctx?.isEditMode?.()) return;
+          e.stopPropagation();
+          onNodeClick();
+        });
+      }
       flowSvg.append(g);
       return withSub ? { val, sub } : val;
     };
 
-    this._flowValPv = mkNode(210, 40, '#f59e0b', 'PV');
-    const batNodes = mkNode(68, 134, '#10b981', 'Batterie', true);
+    this._flowNodeIds = {};
+    this._flowValPv = mkNode(210, 40, '#f59e0b', 'PV', false, () => this._flowNodeIds.pv && moreInfo(this.el, this._flowNodeIds.pv));
+    const batNodes = mkNode(68, 134, '#10b981', 'Batterie', true, () => this._flowNodeIds.bat && moreInfo(this.el, this._flowNodeIds.bat));
     this._flowValBat = batNodes.val;
     this._flowSubBat = batNodes.sub;
-    this._flowValGrid = mkNode(352, 134, '#03a9f4', 'Netz');
-    this._flowValHouse = mkNode(210, 180, 'var(--primary-text-color, #e5e7eb)', 'Haus');
+    this._flowValGrid = mkNode(352, 134, '#03a9f4', 'Netz', false, () => this._flowNodeIds.grid && moreInfo(this.el, this._flowNodeIds.grid));
+    this._flowValHouse = mkNode(210, 180, 'var(--primary-text-color, #e5e7eb)', 'Haus', false, () => this._flowNodeIds.house && moreInfo(this.el, this._flowNodeIds.house));
 
     this._kpiWrap = h('div', { class: 'kpi-grid' });
     this._chartWrap = h('div', { class: 'solar-svg-wrap' },
       h('div', { class: 'hint' }, 'Lade 24h Solar-Verlauf...'));
     this._forecastWrap = h('div', { class: 'kpi-grid' });
 
-    this._flowSec = h('div', {
+    this._flowSec = h('section', {
       class: 'subview-section',
       onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-title' }, icon('mdi:transmission-tower'), 'Energiefluss'),
       h('div', { class: 'solar-svg-wrap' }, flowSvg),
       this._kpiWrap);
-    this._chartSec = h('div', {
+    this._chartSec = h('section', {
       class: 'subview-section',
       onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
@@ -99,7 +107,7 @@ export class SolarView {
         h('div', { class: 'subview-section-title' }, icon('mdi:chart-areaspline'), '24h Verlauf (PV & Haus)'),
         h('button', { type: 'button', class: 'btn secondary small', onClick: (e) => { e.stopPropagation(); this._loadHistory(true); } }, icon('mdi:refresh'), 'Aktualisieren')),
       this._chartWrap);
-    this._forecastSec = h('div', {
+    this._forecastSec = h('section', {
       class: 'subview-section',
       onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
@@ -285,6 +293,12 @@ export class SolarView {
     const socVal = soc ? `${Math.round(_num(soc))}%` : '—';
 
     // Patch flow SVG nodes in-place without rebuilding DOM
+    this._flowNodeIds = {
+      pv: pv?.entity_id || null,
+      bat: soc?.entity_id || chg?.entity_id || dis?.entity_id || null,
+      grid: (expW > 10 ? exp : imp)?.entity_id || imp?.entity_id || exp?.entity_id || null,
+      house: house?.entity_id || null,
+    };
     this._flowValPv.textContent = _fmtWatts(pvW);
     this._flowValBat.textContent = socVal;
     if (this._flowSubBat) {
@@ -328,7 +342,7 @@ export class SolarView {
         h('div', { class: 'kpi-top' }, icon(k.icon), h('span', {}, k.label)),
         h('div', { class: 'kpi-val' }, k.val),
         k.sub ? h('div', { class: 'kpi-sub' }, k.sub) : null))
-      : [h('div', { class: 'empty-hint' }, '• Keine Solar-Sensoren konfiguriert\n• Sensoren in Einstellungen → Solar hinterlegen')]));
+      : [h('div', { class: 'empty-hint', style: { gridColumn: '1 / -1' } }, '• Keine Solar-Sensoren konfiguriert\n• Sensoren in Einstellungen → Solar hinterlegen')]));
 
     const totalNow = _num(wNow) + _num(eNow);
     const totalToday = _num(wToday) + _num(eToday);
@@ -357,7 +371,7 @@ export class SolarView {
           h('div', { class: 'kpi-sub' }, `Heute ${_num(eToday).toFixed(1)} kWh${ePeak ? ` · Peak ${ePeak.state}` : ''}`))] : []),
       );
     } else {
-      fCards.push(h('div', { class: 'hint' }, '• Keine Solarprognose-Sensoren konfiguriert'));
+      fCards.push(h('div', { class: 'empty-hint', style: { gridColumn: '1 / -1' } }, '• Keine Solarprognose-Sensoren konfiguriert'));
     }
     this._forecastWrap.replaceChildren(...fCards);
 

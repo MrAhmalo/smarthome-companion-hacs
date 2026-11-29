@@ -191,34 +191,48 @@ export class RoomDetailView {
       }
     }
 
-    // Header sensor chips (only mutate DOM when sensor values change)
+    // Header sensor chips (interactive buttons matching Room status bar, unified n. V. handling)
     const { sensors } = this.spec;
     const temp = sensors.temperature?.length ? average(hass, sensors.temperature) : null;
     const hum = sensors.humidity?.length ? average(hass, sensors.humidity) : null;
+    const tempUnav = (sensors.temperature?.length || 0) > 0 && !temp;
+    const humUnav = (sensors.humidity?.length || 0) > 0 && !hum;
     const mot = (sensors.motion || []).some((id) => hass.states[id]?.state === 'on');
-    const moi = (sensors.moisture || []).some((id) => hass.states[id]?.state === 'on');
+    const moi = (sensors.moisture || []).some((id) => ['on', 'wet', 'detected', 'true'].includes(String(hass.states[id]?.state || '').toLowerCase()));
     const tileSmokeIds = this.smokeSpecs.map((t) => t.entity_id).filter(Boolean);
     const allSmokeIds = Array.from(new Set([...(sensors.smoke || []), ...tileSmokeIds]));
     const smokeTriggered = allSmokeIds.some((id) => {
       const v = String(hass.states[id]?.state || '').toLowerCase();
       return ['on', 'detected', 'smoke', 'alarm', 'true'].includes(v);
     });
+    const smokeAllUnav = allSmokeIds.length > 0 && allSmokeIds.every((id) => isUnavailable(hass.states[id]));
     this.el.toggleAttribute('data-smoke-alarm', smokeTriggered);
-    const chipKey = `${temp || ''}|${hum || ''}|${mot ? 1 : 0}|${moi ? 1 : 0}|${allSmokeIds.length}|${smokeTriggered ? 1 : 0}`;
+    const chipKey = `${temp || (tempUnav ? 'nv' : '')}|${hum || (humUnav ? 'nv' : '')}|${mot ? 1 : 0}|${moi ? 1 : 0}|${allSmokeIds.length}|${smokeTriggered ? 1 : 0}|${smokeAllUnav ? 1 : 0}`;
     if (chipKey !== this._chipKey) {
       this._chipKey = chipKey;
+      const mkChip = (eid, attrs, ...children) => h('button', {
+        type: 'button',
+        class: 'room-detail-chip',
+        ...attrs,
+        onClick: (e) => {
+          e.stopPropagation();
+          if (eid) moreInfo(e.currentTarget, eid);
+        },
+      }, ...children);
       const chips = [];
       if (allSmokeIds.length > 0) {
         if (smokeTriggered) {
-          chips.push(h('div', { class: 'room-detail-chip', style: { color: '#fff', background: '#dc2626', fontWeight: '700' } }, icon('mdi:smoke-detector-alert'), 'Rauch!'));
+          chips.push(mkChip(allSmokeIds[0], { style: { color: '#fff', background: '#dc2626', fontWeight: '700' } }, icon('mdi:smoke-detector-alert'), 'Rauch!'));
+        } else if (smokeAllUnav) {
+          chips.push(mkChip(allSmokeIds[0], { 'data-unavail': '', title: 'Rauchmelder n. V.' }, icon('mdi:smoke-detector'), 'n. V.'));
         } else {
-          chips.push(h('div', { class: 'room-detail-chip', title: 'Rauchmelder aktiv' }, icon('mdi:smoke-detector')));
+          chips.push(mkChip(allSmokeIds[0], { title: 'Rauchmelder OK' }, icon('mdi:smoke-detector'), 'OK'));
         }
       }
-      if (temp) chips.push(h('div', { class: 'room-detail-chip' }, icon('mdi:thermometer'), temp));
-      if (hum) chips.push(h('div', { class: 'room-detail-chip' }, icon('mdi:water-percent'), hum));
-      if (mot) chips.push(h('div', { class: 'room-detail-chip', style: { color: '#ffb74d' } }, icon('mdi:motion-sensor'), 'Bewegung'));
-      if (moi) chips.push(h('div', { class: 'room-detail-chip', style: { color: '#e57373' } }, icon('mdi:water-alert'), 'Feuchtigkeit'));
+      if (temp || tempUnav) chips.push(mkChip(sensors.temperature?.[0], tempUnav ? { 'data-unavail': '' } : {}, icon('mdi:thermometer'), temp || 'n. V.'));
+      if (hum || humUnav) chips.push(mkChip(sensors.humidity?.[0], humUnav ? { 'data-unavail': '' } : {}, icon('mdi:water-percent'), hum || 'n. V.'));
+      if (mot) chips.push(mkChip(sensors.motion?.[0], { style: { color: '#fb8c00' } }, icon('mdi:motion-sensor'), 'Bewegung'));
+      if (moi) chips.push(mkChip(sensors.moisture?.[0], { style: { color: '#ef4444' } }, icon('mdi:water-alert'), 'Feuchtigkeit'));
       this.metaEl.replaceChildren(...chips);
     }
   }

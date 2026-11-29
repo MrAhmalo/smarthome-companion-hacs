@@ -103,7 +103,7 @@ export function createCoverRow(spec, { getHass, ctx } = {}) {
   }, true);
 
   return {
-    spec, row, iconEl, stateEl, slider, btnUp, btnStop, btnDown,
+    spec, row, iconEl, stateEl, slider, sliderWrap, btnUp, btnStop, btnDown,
     get dragging() { return dragging; },
   };
 }
@@ -111,6 +111,14 @@ export function createCoverRow(spec, { getHass, ctx } = {}) {
 export function updateCoverRow(cr, hass) {
   const st = hass?.states?.[cr.spec.entity_id];
   const unav = isUnavailable(st);
+  const rawDom = domainOf(cr.spec.entity_id);
+  const hasFeats = rawDom === 'cover' && typeof st?.attributes?.supported_features === 'number';
+  const feats = hasFeats ? st.attributes.supported_features : null;
+  const supportsPos = rawDom === 'cover' && (!hasFeats || (feats & 4) !== 0);
+  const supportsStop = rawDom === 'cover' && (!hasFeats || (feats & 8) !== 0);
+  if (cr.sliderWrap) cr.sliderWrap.hidden = !supportsPos;
+  if (cr.btnStop) cr.btnStop.hidden = !supportsStop;
+
   cr.row.toggleAttribute('data-unavailable', unav);
   cr.iconEl.setAttribute('icon', entityIcon(cr.spec.entity_id, st, cr.spec.icon, cr.spec.category));
   cr.btnUp.disabled = unav;

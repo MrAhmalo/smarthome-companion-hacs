@@ -212,11 +212,15 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   padding: 0 calc(14px * var(--cd-pad-scale)) 0 calc(10px * var(--cd-pad-scale));
   border-radius: 999px; background: var(--cd-card); cursor: pointer; border: 0; white-space: nowrap;
   font-size: calc(14px * var(--cd-scale)); font-weight: 500; --badge-color: var(--cd-accent); position: relative;
+  transition: transform .12s, background .15s;
 }
 .badge::after { content: ''; position: absolute; inset: -3px 0; }
 .badge ha-icon { --mdc-icon-size: calc(20px * var(--cd-scale)); color: var(--badge-color); }
 .badge .badge-name { color: var(--cd-secondary); font-weight: 400; }
 .badge:active { transform: scale(0.97); }
+@media (hover: hover) {
+  .badge:hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, var(--cd-card)); }
+}
 
 /* ── Layout ── */
 .layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -240,7 +244,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .empty ha-icon { --mdc-icon-size: 48px; opacity: .5; }
 
 /* ── Room (expander) ── */
-.room-head { display: flex; align-items: center; gap: calc(10px * var(--cd-pad-scale)); padding: calc(10px * var(--cd-pad-scale)); min-height: calc(40px * var(--cd-scale)); cursor: pointer; user-select: none; position: relative; touch-action: manipulation; }
+.room-head { display: flex; align-items: center; gap: calc(10px * var(--cd-pad-scale)); padding: calc(10px * var(--cd-pad-scale)); min-height: calc(40px * var(--cd-scale)); cursor: pointer; user-select: none; position: relative; touch-action: manipulation; transition: background .15s; }
+@media (hover: hover) {
+  .room-head:hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 4%, transparent); }
+}
 .room-icon {
   flex: none; width: calc(40px * var(--cd-scale)); height: calc(40px * var(--cd-scale)); border-radius: 50%; display: grid; place-items: center;
   color: var(--cd-accent); background: rgba(3, 169, 244, 0.15);
@@ -253,6 +260,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   position: relative; width: calc(38px * var(--cd-scale)); height: calc(38px * var(--cd-scale)); border-radius: 50%; border: 0; cursor: pointer;
   display: grid; place-items: center; background: var(--cd-tile-bg); color: var(--cd-secondary);
   transition: transform .15s, background .15s, color .15s; touch-action: manipulation;
+}
+.ctrl-btn:active { transform: scale(0.92); }
+@media (hover: hover) {
+  .ctrl-btn:hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 10%, var(--cd-tile-bg)); color: var(--cd-text); }
 }
 .ctrl-btn::after { content: ''; position: absolute; inset: -3px; }
 .ctrl-btn[data-on] {
@@ -392,8 +403,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .tile.group.subgroup {
   padding: calc(10px * var(--cd-pad-scale));
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(128, 128, 128, 0.12);
+  background: color-mix(in srgb, var(--primary-text-color, #fff) 5%, var(--cd-tile-bg));
+  border: 1px solid rgba(128, 128, 128, 0.14);
   border-color: color-mix(in srgb, var(--primary-text-color, #fff) 8%, transparent);
   grid-column: span 1;
 }
@@ -406,7 +417,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     border-color: color-mix(in srgb, var(--primary-text-color, #fff) 16%, transparent);
   }
   .tile.group.subgroup:hover {
-    background: color-mix(in srgb, var(--primary-text-color, #fff) 10%, rgba(255, 255, 255, 0.05));
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 10%, var(--cd-tile-bg));
     border-color: color-mix(in srgb, var(--primary-text-color, #fff) 18%, transparent);
   }
 }
@@ -483,10 +494,13 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .tile-btns { display: flex; gap: calc(4px * var(--cd-pad-scale)); flex: none; }
 .mini-btn {
   width: calc(38px * var(--cd-scale)); height: calc(38px * var(--cd-scale)); border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
-  flex-shrink: 0; touch-action: manipulation; position: relative;
+  flex-shrink: 0; touch-action: manipulation; position: relative; transition: transform .12s, background .15s;
   background: rgba(128, 128, 128, 0.2); background: color-mix(in srgb, var(--primary-text-color, #fff) 10%, transparent);
 }
-.mini-btn::after { content: ''; position: absolute; inset: -3px; }
+@media (hover: hover) {
+  .mini-btn:not(:disabled):hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 18%, transparent); }
+}
+.mini-btn::after { content: ''; position: absolute; inset: -4px; }
 .mini-btn:disabled { opacity: .35; cursor: default; }
 .mini-btn:not(:disabled):active { transform: scale(0.9); }
 .mini-btn ha-icon { --mdc-icon-size: calc(20px * var(--cd-scale)); }
@@ -500,9 +514,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .tile:not(.wide) input[type=range].slider::-moz-range-thumb { height: 14px; }
 .tile:not(.wide) .tile-swatches { flex-wrap: wrap; gap: 6px !important; }
 .tile:not(.wide) .swatch { width: 22px; height: 22px; }
-.tile:not(.wide) .tile-btns { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 96px; }
-.tile:not(.wide) .mini-btn { width: 30px; height: 30px; }
-.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer; flex: none; padding: 0; position: relative; }
+.tile:not(.wide) .tile-btns { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 110px; }
+.tile:not(.wide) .mini-btn { width: 34px; height: 34px; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary-text-color, #fff) 25%, transparent); cursor: pointer; flex: none; padding: 0; position: relative; }
 .swatch::after { content: ''; position: absolute; inset: -8px; }
 .swatch:active { transform: scale(0.9); }
 input[type=range].slider {
@@ -566,7 +580,11 @@ input[type=range].slider::-moz-range-thumb {
 }
 
 /* ── Alerts ── */
-.alert-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--cd-radius); cursor: pointer; }
+.alert-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--cd-radius); cursor: pointer; transition: transform .12s, background .15s; }
+.alert-card:active { transform: scale(0.99); }
+@media (hover: hover) {
+  .alert-warn:hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 6%, var(--cd-card)); }
+}
 .alert-card .a-icon { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .alert-card .a-title { font-weight: 600; font-size: 15px; }
 .alert-card .a-sub { font-size: 12px; opacity: .8; }
@@ -657,6 +675,11 @@ input[type=range].slider::-moz-range-thumb {
 .announce-row .chevron { color: var(--cd-secondary); --mdc-icon-size: 20px; flex: none; }
 .person {
   display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; background: var(--cd-tile-bg);
+  cursor: pointer; transition: transform .12s, background .15s;
+}
+.person:active { transform: scale(0.98); }
+@media (hover: hover) {
+  .person:hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, var(--cd-tile-bg)); }
 }
 .person .avatar { width: 40px; height: 40px; border-radius: 50%; background: rgba(128,128,128,.25) center/cover no-repeat; display: grid; place-items: center; }
 .person .p-name { font-weight: 600; font-size: 14px; }
@@ -672,12 +695,16 @@ input[type=range].slider::-moz-range-thumb {
   display: flex; gap: calc(8px * var(--cd-pad-scale)); padding: calc(8px * var(--cd-pad-scale)); border-radius: 28px;
   max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
   overflow-x: auto; scrollbar-width: none;
-  background: var(--cd-card); box-shadow: 0 4px 24px rgba(0,0,0,.35);
+  background: var(--cd-card); border: 1px solid var(--cd-border); box-shadow: 0 4px 24px rgba(0,0,0,.35);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 .nav-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: calc(8px * var(--cd-pad-scale)); min-width: 52px; min-height: calc(44px * var(--cd-scale)); height: calc(46px * var(--cd-scale));
   padding: 0 calc(18px * var(--cd-pad-scale)); border-radius: 23px; border: 0; cursor: pointer; background: var(--cd-tile-bg); font-weight: 600; font-size: calc(14px * var(--cd-scale)); flex: none;
+  transition: transform .12s, background .15s, color .15s;
+}
+@media (hover: hover) {
+  .nav-btn:not([data-active]):hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 10%, var(--cd-tile-bg)); }
 }
 .nav-btn:active { transform: scale(0.96); }
 
@@ -711,8 +738,17 @@ input[type=range].slider::-moz-range-thumb {
   overflow: hidden;
   position: relative;
 }
-.dialog-head { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 20px; border-bottom: 1px solid rgba(128,128,128,.18); border-radius: calc(var(--cd-radius) - 1px) calc(var(--cd-radius) - 1px) 0 0; }
-.dialog-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog-head { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid rgba(128,128,128,.18); border-radius: calc(var(--cd-radius) - 1px) calc(var(--cd-radius) - 1px) 0 0; }
+.dialog-head-icon {
+  width: 36px; height: 36px; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  color: var(--cd-accent);
+  background: rgba(3, 169, 244, 0.14);
+  background: color-mix(in srgb, var(--cd-accent) 16%, transparent);
+}
+.dialog-head-icon ha-icon { --mdc-icon-size: 20px; }
+.dialog-head h2,
+.dialog-head .dialog-title { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs { flex-shrink: 0; display: flex; gap: 4px; padding: 6px 12px 0; min-height: 44px; align-items: flex-end; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(128,128,128,.18); }
 .tab { flex-shrink: 0; border: 0; background: transparent; cursor: pointer; padding: 9px 14px; min-height: 40px; border-radius: 10px 10px 0 0; font-weight: 600; font-size: 13px; color: var(--cd-secondary); white-space: nowrap; transition: color .15s, background .15s; }
 @media (hover: hover) {
@@ -732,13 +768,21 @@ input[type=range].slider::-moz-range-thumb {
 .dialog-foot { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid rgba(128,128,128,.18); background: var(--cd-card); border-radius: 0 0 calc(var(--cd-radius) - 1px) calc(var(--cd-radius) - 1px); }
 .dialog-foot-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .confirm-modal-dialog {
-  width: min(420px, calc(100vw - 32px - var(--safe-left) - var(--safe-right)));
+  width: min(440px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
   height: auto !important;
   min-height: 0 !important;
   max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
 }
-.confirm-modal-body { flex: 0 1 auto; }
-.confirm-modal-msg { margin: 0; font-size: 14px; line-height: 1.45; color: var(--primary-text-color, inherit); }
+.confirm-modal-dialog .dialog-body,
+.compact-modal-dialog .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.confirm-modal-body { flex: 1 1 auto; }
+.confirm-modal-msg { margin: 0; font-size: 14px; line-height: 1.5; color: var(--primary-text-color, inherit); white-space: pre-line; word-break: break-word; }
 .hint { font-size: 12px; color: var(--cd-secondary); line-height: 1.45; white-space: pre-line; }
 .section-title { font-size: 13px; font-weight: 700; letter-spacing: .1px; color: var(--cd-secondary); margin-top: 4px; }
 .row-card { border-radius: var(--cd-tile-radius, 12px); background: var(--cd-tile-bg); padding: 10px 12px; display: grid; gap: 10px; min-width: 0; }
@@ -755,6 +799,26 @@ input[type=range].slider::-moz-range-thumb {
 .field > input[type=text]:focus, .field > input[type=number]:focus, .field > select:focus { border-color: var(--cd-accent); }
 .field input[type=color] { height: 38px; width: 100%; border: 1px solid rgba(128,128,128,.3); border-radius: 10px; background: var(--cd-card); padding: 2px; }
 .field.check { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; min-height: 40px; color: var(--primary-text-color, inherit); font-size: 14px; }
+.field.check.cd-switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  cursor: pointer; user-select: none; min-height: 40px; padding: 2px 0;
+  color: var(--cd-text); font-size: 13.5px; font-weight: 500; position: relative;
+}
+.cd-sr-checkbox {
+  position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;
+}
+.cd-switch-label { flex: 1; min-width: 0; line-height: 1.3; }
+.color-preset-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px;
+  border-radius: 999px; background: var(--cd-tile-bg); border: 1px solid var(--cd-border);
+}
+.color-preset-swatch-input {
+  width: 30px; height: 30px; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer;
+}
+.ep-trunc-hint {
+  padding: 6px 12px; font-size: 11px; color: var(--cd-secondary);
+  background: var(--cd-tile-bg); border-top: 1px solid rgba(128,128,128,.12); text-align: center;
+}
 .user-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .user-chip {
   border: 1px solid rgba(128,128,128,.35); background: transparent; border-radius: 16px; padding: 6px 12px; min-height: 36px; cursor: pointer; font-size: 13px; color: var(--primary-text-color, inherit);
@@ -1025,7 +1089,7 @@ details.sub summary { cursor: pointer; font-size: 13px; font-weight: 600; paddin
   .cp-item:hover { background: color-mix(in srgb, var(--cd-accent) 15%, transparent); }
 }
 .cp-item[data-active] { background: rgba(3, 169, 244, 0.2); background: color-mix(in srgb, var(--cd-accent) 22%, transparent); font-weight: 600; }
-.cp-opt-name { flex: 1; }
+.cp-opt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-check { margin-left: auto; color: var(--cd-accent); }
 
 /* ── Icon Picker ── */
@@ -1104,7 +1168,7 @@ details.sub summary { cursor: pointer; font-size: 13px; font-weight: 600; paddin
   background: color-mix(in srgb, #9c27b0 18%, transparent);
 }
 .tile.grouped-cover .tile-state {
-  color: #ce93d8;
+  color: color-mix(in srgb, #9c27b0 72%, var(--cd-text));
   font-weight: 500;
 }
 
@@ -1219,16 +1283,23 @@ details.sub summary { cursor: pointer; font-size: 13px; font-weight: 600; paddin
 .room-detail-back:active { transform: scale(0.96); }
 .room-detail-title-wrap { display: flex; align-items: center; gap: 10px; }
 .room-detail-title-wrap .icon {
-  width: 40px; height: 40px; border-radius: 12px; background: rgba(128,128,128,.15);
+  width: 40px; height: 40px; border-radius: 12px;
+  background: color-mix(in srgb, var(--cd-accent) 18%, transparent);
   display: grid; place-items: center; color: var(--cd-accent);
 }
-.room-detail-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--primary-text-color, #fff); }
+.room-detail-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--cd-text); }
 .room-detail-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .room-detail-chip {
-  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px;
-  border-radius: 15px; background: var(--cd-tile-bg); font-size: 12px; font-weight: 600;
-  color: var(--primary-text-color, #fff);
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
+  border-radius: 16px; background: var(--cd-tile-bg); font-size: 12px; font-weight: 600;
+  color: var(--cd-text); border: 1px solid rgba(128,128,128,.16);
 }
+button.room-detail-chip { cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; transition: background .14s, transform .1s; }
+button.room-detail-chip:active { transform: scale(0.97); }
+@media (hover: hover) {
+  button.room-detail-chip:hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 10%, var(--cd-tile-bg)); }
+}
+.room-detail-chip[data-unavail] { opacity: .6; }
 .room-detail-chip ha-icon { --mdc-icon-size: 16px; }
 
 .room-detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1243,8 +1314,10 @@ details.sub summary { cursor: pointer; font-size: 13px; font-weight: 600; paddin
 .cover-detail-row {
   display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; max-width: 100%; overflow: hidden; position: relative;
   padding: 12px 14px; border-radius: var(--cd-tile-radius, 12px); background: var(--cd-tile-bg);
-  transition: background .15s; cursor: pointer;
+  transition: background .15s, opacity .15s; cursor: pointer;
 }
+.cover-detail-row[data-unavailable] { opacity: .52; }
+.cover-detail-row[data-unavailable] .cover-slider-wrap { opacity: .5; pointer-events: none; }
 .cover-detail-top {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; width: 100%;
 }
@@ -1255,7 +1328,7 @@ details.sub summary { cursor: pointer; font-size: 13px; font-weight: 600; paddin
 }
 .cover-detail-texts { flex: 1; min-width: 0; overflow: hidden; }
 .cover-detail-name { font-size: calc(14px * var(--cd-scale)); line-height: 1.2; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cover-detail-state { font-size: calc(13.5px * var(--cd-scale)); line-height: 1.2; color: #ce93d8; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover-detail-state { font-size: calc(13.5px * var(--cd-scale)); line-height: 1.2; color: color-mix(in srgb, #9c27b0 72%, var(--cd-text)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cover-slider-wrap {
   display: flex; align-items: center; gap: 8px; padding: 0 2px; min-width: 0; width: 100%; overflow: hidden;
 }
@@ -1399,7 +1472,7 @@ details.sub summary { cursor: pointer; font-size: 13px; font-weight: 600; paddin
 }
 .feature-info { flex: 1; min-width: 0; }
 .feature-title { font-size: 13px; font-weight: 600; color: var(--primary-text-color, inherit); }
-.feature-desc { font-size: 11px; color: var(--cd-secondary); margin-top: 2px; line-height: 1.3; }
+.feature-desc { font-size: 11px; color: var(--cd-secondary); margin-top: 2px; line-height: 1.35; white-space: pre-line; }
 
 /* ── Switch UI Toggle ── */
 .switch-ui {
@@ -1480,9 +1553,10 @@ details.adv-options summary {
   .icon-btn.danger:hover { background: rgba(244, 67, 54, 0.22); }
 }
 
-/* ── Group & Room Modal Dialogs (Menus portal cleanly, so overflow stays hidden!) ── */
+/* ── Group, Room & Compact Modal Dialogs (Menus portal cleanly, so overflow stays hidden!) ── */
 .group-modal-dialog,
-.room-modal-dialog {
+.room-modal-dialog,
+.compact-modal-dialog {
   width: min(560px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
   height: auto !important;
   min-height: 0 !important;
@@ -1490,8 +1564,12 @@ details.adv-options summary {
   max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
   overflow: hidden;
 }
+.compact-modal-dialog {
+  width: min(460px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+}
 .group-modal-dialog .dialog-body,
-.room-modal-dialog .dialog-body {
+.room-modal-dialog .dialog-body,
+.compact-modal-dialog .dialog-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -1500,34 +1578,12 @@ details.adv-options summary {
   padding: 16px 20px 20px;
 }
 .group-modal-dialog .dialog-foot,
-.room-modal-dialog .dialog-foot {
+.room-modal-dialog .dialog-foot,
+.compact-modal-dialog .dialog-foot {
   border-radius: 0 0 calc(var(--cd-radius) - 1px) calc(var(--cd-radius) - 1px);
 }
 
 /* ── Mobile Dialog, Safe-Area & Touch Responsive ── */
-@container cdpage (max-width: 560px) {
-  .subview-head { padding: 12px; gap: 10px; }
-  .subview-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
-  .subview-actions .btn { flex: 1 1 auto; min-height: 40px; padding: 0 12px; }
-  .blinds-room-head { padding: 12px; gap: 8px; }
-  .blinds-room-body { padding: 0 10px 10px; gap: 8px; }
-  .blinds-room-title { font-size: calc(15px * var(--cd-scale)); }
-  .blinds-room-actions { gap: 6px; }
-  .blinds-room-actions .mini-btn { width: calc(36px * var(--cd-scale)); height: calc(36px * var(--cd-scale)); }
-  .cover-detail-row { padding: 12px; gap: 10px; }
-  .cover-detail-top { flex-wrap: wrap; gap: 10px; }
-  .cover-detail-info { flex: 1 1 100%; }
-  .cover-detail-name { font-size: calc(15px * var(--cd-scale)); white-space: normal; line-height: 1.25; }
-  .cover-detail-state { font-size: calc(13.5px * var(--cd-scale)); }
-  .cover-detail-row .tile-btns { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: none; }
-  .cover-detail-row .mini-btn { width: 100%; height: calc(40px * var(--cd-scale)); border-radius: 12px; }
-  .cover-detail-row .mini-btn ha-icon { --mdc-icon-size: calc(22px * var(--cd-scale)); }
-  .cover-slider-wrap input[type=range].slider { height: 28px; border-radius: 14px; }
-  .cover-slider-wrap input[type=range].slider::-webkit-slider-runnable-track { height: 28px; border-radius: 14px; }
-  .cover-slider-wrap input[type=range].slider::-webkit-slider-thumb { height: 16px; margin-top: 6px; }
-  .cover-slider-wrap input[type=range].slider::-moz-range-track { height: 28px; border-radius: 14px; }
-  .cover-slider-wrap input[type=range].slider::-moz-range-thumb { height: 16px; }
-}
 
 @media (max-width: 650px) {
   .page {
@@ -1547,7 +1603,7 @@ details.adv-options summary {
   .tile-main { gap: 8px; }
   .chevron-btn { width: 42px; height: 42px; }
   .btn { min-height: 44px; touch-action: manipulation; }
-  .btn.small { min-height: 40px; }
+  .btn.small, .btn.sm { min-height: 40px; }
 
   /* Prevent iOS Safari input auto-zoom (minimum 16px font-size on focused inputs) */
   .search-bar input,
@@ -1604,10 +1660,10 @@ details.adv-options summary {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .overlay:has(.dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.pin-dialog)) {
+  .overlay:has(.dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog)) {
     padding: 0;
   }
-  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.pin-dialog) {
+  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) {
     width: 100%;
     height: 100vh;
     height: 100dvh;
@@ -1617,18 +1673,18 @@ details.adv-options summary {
     border-radius: 0;
     border: 0;
   }
-  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.pin-dialog) .dialog-head {
+  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) .dialog-head {
     padding: calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) 10px calc(16px + var(--safe-left));
     border-radius: 0;
   }
-  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.pin-dialog) .tabs {
+  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) .tabs {
     padding: 4px calc(10px + var(--safe-right)) 0 calc(10px + var(--safe-left));
   }
-  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.pin-dialog) .wizard-steps {
+  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) .wizard-steps {
     padding: 8px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left));
     gap: 6px;
   }
-  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.pin-dialog) .dialog-body {
+  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) .dialog-body {
     padding: 12px calc(14px + var(--safe-right)) 16px calc(14px + var(--safe-left));
     min-height: 0;
   }
@@ -1670,6 +1726,11 @@ details.adv-options summary {
     padding: 6px 8px 8px 16px;
   }
   .wizard-step { font-size: 10px; }
+  .feature-card { padding: 10px 12px; gap: 10px; }
+  .feature-icon { width: 34px; height: 34px; border-radius: 9px; }
+  .feature-title { font-size: 13px; white-space: normal; }
+  .feature-desc { font-size: 11.5px; white-space: pre-line; word-break: break-word; }
+  .wizard-section-card { padding: 12px; }
 }
 
 @media (max-height: 560px) {
@@ -1939,30 +2000,6 @@ details.adv-options summary {
   from { opacity: 0; transform: translateY(42px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@container cdpage (max-width: 560px) {
-  .subview-head { padding: 12px; gap: 10px; }
-  .subview-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
-  .subview-actions .btn { flex: 1 1 auto; min-height: 40px; padding: 0 12px; }
-  .blinds-room-head { padding: 12px; gap: 8px; }
-  .blinds-room-body { padding: 0 10px 10px; gap: 8px; }
-  .blinds-room-title { font-size: calc(15px * var(--cd-scale)); }
-  .blinds-room-actions { gap: 6px; }
-  .blinds-room-actions .mini-btn { width: calc(36px * var(--cd-scale)); height: calc(36px * var(--cd-scale)); }
-  .cover-detail-row { padding: 12px; gap: 10px; }
-  .cover-detail-top { flex-wrap: wrap; gap: 10px; }
-  .cover-detail-info { flex: 1 1 100%; }
-  .cover-detail-name { font-size: calc(15px * var(--cd-scale)); white-space: normal; line-height: 1.25; }
-  .cover-detail-state { font-size: calc(13.5px * var(--cd-scale)); }
-  .cover-detail-row .tile-btns { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: none; }
-  .cover-detail-row .mini-btn { width: 100%; height: calc(40px * var(--cd-scale)); border-radius: 12px; }
-  .cover-detail-row .mini-btn ha-icon { --mdc-icon-size: calc(22px * var(--cd-scale)); }
-  .cover-slider-wrap input[type=range].slider { height: 28px; border-radius: 14px; }
-  .cover-slider-wrap input[type=range].slider::-webkit-slider-runnable-track { height: 28px; border-radius: 14px; }
-  .cover-slider-wrap input[type=range].slider::-webkit-slider-thumb { height: 16px; margin-top: 6px; }
-  .cover-slider-wrap input[type=range].slider::-moz-range-track { height: 28px; border-radius: 14px; }
-  .cover-slider-wrap input[type=range].slider::-moz-range-thumb { height: 16px; }
-}
-
 @media (max-width: 650px) {
   .overlay.wn-overlay {
     align-items: flex-end;
@@ -2086,7 +2123,7 @@ details.adv-options summary {
 }
 .tri-pill {
   border: 0; background: transparent; color: var(--cd-secondary); font-size: 11px; font-weight: 600;
-  padding: 5px 9px; min-height: 28px; border-radius: 8px; cursor: pointer;
+  padding: 6px 10px; min-height: 36px; border-radius: 8px; cursor: pointer;
   transition: background .15s, color .15s;
 }
 .tri-pill[data-active] {
@@ -2172,7 +2209,7 @@ details.adv-options summary {
 .empty-hint {
   padding: 18px 14px; border-radius: var(--cd-tile-radius, 12px);
   background: var(--cd-tile-bg); color: var(--cd-secondary);
-  font-size: 13px; text-align: center; line-height: 1.45;
+  font-size: 13px; text-align: center; line-height: 1.45; white-space: pre-line;
 }
 .section-label {
   font-size: 13px; font-weight: 700; color: var(--cd-secondary);
@@ -2424,7 +2461,7 @@ details.adv-options summary {
 }
 @media (max-width: 520px) {
   .nav-btn:not([data-active]) { padding: 0 10px; min-width: 44px; }
-  .nav-btn:not([data-active]) span { display: none; }
+  .nav-btn:not([data-active]):has(ha-icon) span { display: none; }
   .blinds-room-title { font-size: calc(15px * var(--cd-scale)); }
   .blinds-room-actions { gap: 6px; }
   .blinds-room-actions .mini-btn { width: calc(36px * var(--cd-scale)); height: calc(36px * var(--cd-scale)); }
@@ -2535,10 +2572,14 @@ details.adv-options summary {
   color: var(--cd-text);
 }
 .badge-preview-chip ha-icon { --mdc-icon-size: 15px; color: var(--badge-color, var(--cd-accent)); }
-[data-edit-mode] {
+:not(.page)[data-edit-mode] {
   outline: 1.5px dashed color-mix(in srgb, var(--cd-accent) 70%, transparent);
   outline-offset: 2px;
   cursor: pointer !important;
+}
+.warning-detail-region {
+  font-size: calc(12px * var(--cd-scale));
+  color: var(--cd-secondary);
 }
 
 /* ── Global Scale Selector & Scaled Secondary Cards ── */
@@ -3137,9 +3178,16 @@ function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForcedOff = n
 
   const name = lockInfo?.name || spec?.name || spec?.entity_id || 'Gerät';
   const threshold = lockInfo?.threshold ?? spec?.power_lock?.watts ?? '';
-  const msg = lockInfo?.reason === 'sensor_unavailable'
+  const powerEid = lockInfo?.powerEntityId || spec?.power || null;
+  const energyEid = spec?.energy || null;
+  const energySt = energyEid ? hass?.states?.[energyEid] : null;
+  const energyVal = energySt && !isUnavailable(energySt) && Number.isFinite(Number(energySt.state))
+    ? `${Math.round(Number(energySt.state) * 100) / 100} ${energySt.attributes?.unit_of_measurement || 'kWh'}`
+    : null;
+  const baseMsg = lockInfo?.reason === 'sensor_unavailable'
     ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (n. V.).`
     : `„${name}“ verbraucht aktuell ${lockInfo?.watts ?? '?'} W und überschreitet das Limit von ${threshold} W. Das Ausschalten ist gesperrt.`;
+  const msg = energyVal ? `${baseMsg}\nGesamtverbrauch: ${energyVal}` : baseMsg;
 
   return new Promise((resolve) => {
     let settled = false;
@@ -3174,6 +3222,17 @@ function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForcedOff = n
       },
     }, 'Trotzdem ausschalten');
 
+    const historyBtn = powerEid
+      ? h('button', {
+        type: 'button',
+        class: 'btn secondary small',
+        onClick: () => {
+          finish(false);
+          moreInfo(anchorOrRoot, powerEid);
+        },
+      }, icon('mdi:chart-line'), ' Verlauf (Watt)')
+      : null;
+
     const closeBtn = h('button', {
       type: 'button',
       class: 'btn primary',
@@ -3187,14 +3246,15 @@ function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForcedOff = n
       'aria-label': 'Ausschalten gesperrt',
     },
       h('div', { class: 'dialog-head' },
-        icon('mdi:shield-lock-outline'),
+        h('div', { class: 'dialog-head-icon', style: { color: '#f59e0b', background: 'rgba(245, 158, 11, 0.16)' } },
+          icon('mdi:shield-lock-outline')),
         h('h2', {}, 'Ausschalten gesperrt'),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', onClick: () => finish(false) }, icon('mdi:close'))),
-      h('div', { class: 'dialog-body' },
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => finish(false) }, icon('mdi:close'))),
+      h('div', { class: 'dialog-body confirm-modal-body' },
         h('div', { class: 'confirm-modal-msg' }, msg)),
       h('div', { class: 'dialog-foot', style: { justifyContent: 'space-between', alignItems: 'center' } },
         forceLink,
-        closeBtn));
+        h('div', { class: 'dialog-foot-actions' }, historyBtn, closeBtn)));
 
     overlayEl = h('div', {
       class: 'overlay',
@@ -4234,10 +4294,20 @@ class ColorPicker {
     this.box = h('button', {
       type: 'button',
       class: 'cp-box',
+      role: 'combobox',
+      'aria-expanded': 'false',
       onClick: (e) => { e.stopPropagation(); this._toggle(); },
+      onKeydown: (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); this._close(); }
+        else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (!this.isOpen) this._open();
+          this.optionsList.querySelector('.cp-item')?.focus();
+        }
+      },
     }, this.swatchDot, this.labelEl, this.chevron);
 
-    this.optionsList = h('div', { class: 'cp-list' });
+    this.optionsList = h('div', { class: 'cp-list', role: 'listbox' });
     this.dropdown = h('div', { class: 'cp-dropdown', hidden: true }, this.optionsList);
 
     this.el = h('div', { class: 'color-picker' }, this.box, this.dropdown);
@@ -4274,6 +4344,7 @@ class ColorPicker {
     this.isOpen = true;
     this.dropdown.hidden = false;
     this.box.dataset.open = '';
+    this.box.setAttribute('aria-expanded', 'true');
     this._renderOptions();
     this._portalCleanup?.();
     this._portalCleanup = positionFloatingMenu(this.box, this.dropdown, {
@@ -4304,6 +4375,7 @@ class ColorPicker {
     this._portalCleanup = null;
     this.dropdown.hidden = true;
     delete this.box.dataset.open;
+    this.box.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', this._onDocClick);
   }
 
@@ -4327,16 +4399,26 @@ class ColorPicker {
       list.push([name, COLOR_LABELS_DE[name] || name, COLORS[name]]);
     }
 
-    this.optionsList.replaceChildren(...list.map(([val, label, hex]) => {
+    const items = list.map(([val, label, hex]) => {
       const isSel = (this.value || '') === val;
       const dot = h('span', { class: 'cp-dot', style: { background: hex } });
-      const name = h('span', { class: 'cp-opt-name' }, label);
+      const name = h('span', { class: 'cp-opt-name', title: label }, label);
       const chk = isSel ? icon('mdi:check', 'cp-check') : null;
       return h('div', {
         class: 'cp-item', ...(isSel ? { 'data-active': '' } : {}),
+        role: 'option',
+        tabindex: '0',
+        'aria-selected': String(isSel),
         onClick: (e) => { e.stopPropagation(); this._setValue(val); },
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this._setValue(val); }
+          else if (e.key === 'Escape') { e.stopPropagation(); this._close(); this.box.focus(); }
+          else if (e.key === 'ArrowDown' && e.currentTarget.nextElementSibling) { e.preventDefault(); e.currentTarget.nextElementSibling.focus(); }
+          else if (e.key === 'ArrowUp' && e.currentTarget.previousElementSibling) { e.preventDefault(); e.currentTarget.previousElementSibling.focus(); }
+        },
       }, dot, name, chk);
-    }));
+    });
+    this.optionsList.replaceChildren(...items);
   }
 }
 // ─── END: components/color_picker.js ───
@@ -4434,6 +4516,10 @@ class CustomDropdown {
           this.toggle();
         } else if (e.key === 'Escape') {
           this.close();
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (!this.isOpen) this.open();
+          this.listContainer?.querySelector('.cdd-item')?.focus();
         }
       },
     }, this.iconEl, this.textEl, this.chevron);
@@ -4453,6 +4539,13 @@ class CustomDropdown {
         if (e.key === 'Escape') {
           e.stopPropagation();
           this.close();
+          this.box.focus();
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.listContainer?.querySelector('.cdd-item')?.focus();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          this.listContainer?.querySelector('.cdd-item')?.click();
         }
       },
     });
@@ -4562,12 +4655,36 @@ class CustomDropdown {
 
       return h('div', {
         class: `cdd-item${isSelected ? ' selected' : ''}`,
+        role: 'option',
+        tabindex: '0',
+        'aria-selected': String(isSelected),
         onClick: (e) => {
           e.stopPropagation();
           this.value = opt.value;
           this._updateSelected();
           this.close();
           this.onChange?.(opt.value);
+        },
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            this.value = opt.value;
+            this._updateSelected();
+            this.close();
+            this.onChange?.(opt.value);
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            this.close();
+            this.box.focus();
+          } else if (e.key === 'ArrowDown' && e.currentTarget.nextElementSibling) {
+            e.preventDefault();
+            e.currentTarget.nextElementSibling.focus();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (e.currentTarget.previousElementSibling) e.currentTarget.previousElementSibling.focus();
+            else if (this.searchable) this.searchInput.focus();
+          }
         },
       }, iconWrap, labelWrap, checkWrap);
     });
@@ -4686,9 +4803,11 @@ class IconPicker {
 
     this._build();
 
+    this._catalogLoaded = !!_mdiCatalog;
     // Preload full HA MDI catalog in background
     _loadFullMdiCatalog(this.hass).then((catalog) => {
       this._catalog = catalog;
+      this._catalogLoaded = true;
       if (this.isOpen) this._renderGrid();
     });
   }
@@ -4720,6 +4839,16 @@ class IconPicker {
         if (!this.isOpen) {
           this.searchQuery = '';
           this._open(true);
+        }
+      },
+      onKeydown: (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); this._close(); }
+        else if (e.key === 'Enter') {
+          const first = this.grid?.querySelector('.ip-chip');
+          if (first) { e.preventDefault(); e.stopPropagation(); first.click(); }
+        } else if (e.key === 'ArrowDown') {
+          const first = this.grid?.querySelector('.ip-chip');
+          if (first) { e.preventDefault(); first.focus(); }
         }
       },
       onClick: (e) => {
@@ -4922,6 +5051,9 @@ class IconPicker {
     }
 
     this.grid.replaceChildren();
+    if (!this._catalogLoaded) {
+      this.grid.appendChild(h('div', { class: 'ip-empty', style: { gridColumn: '1 / -1', padding: '6px' } }, 'Lade vollständigen Icon-Katalog...'));
+    }
     // When searching, render up to 240 immediately and stream the rest seamlessly on scroll
     // so every matching available icon can be browsed without lag.
     this._appendBatch(q ? 240 : INITIAL_BATCH_SIZE);
@@ -5190,7 +5322,14 @@ class EntityPicker {
         tabindex: '0', role: 'option', 'aria-selected': String(isSel),
         onClick: (e) => { e.stopPropagation(); this._setValue(entityId); },
         onKeydown: (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this._setValue(entityId); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this._setValue(entityId); }
+          else if (e.key === 'Escape') { e.stopPropagation(); this._close(); this.box.focus(); }
+          else if (e.key === 'ArrowDown' && e.currentTarget.nextElementSibling) { e.preventDefault(); e.currentTarget.nextElementSibling.focus(); }
+          else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (e.currentTarget.previousElementSibling) e.currentTarget.previousElementSibling.focus();
+            else this.searchInput.focus();
+          }
         },
       },
       icon(ic),
@@ -5217,6 +5356,10 @@ class EntityPicker {
       nodes.push(...filtered.slice(0, 80).map(renderItem));
     }
 
+    const shownCount = nodes.filter((n) => n.classList?.contains('ep-item')).length;
+    if (filtered.length > shownCount) {
+      nodes.push(h('div', { class: 'ep-trunc-hint' }, `Zeige ${shownCount} von ${filtered.length} Treffern – Suche eingrenzen`));
+    }
     this.listEl.replaceChildren(...nodes);
   }
 
@@ -5627,6 +5770,8 @@ function createWizardDeviceElements({
       const isChChecked = !!selectedIds?.has(chKey);
       const chName = e.name || e.original_name || e.entity_id;
       const isLight = domainOf(e.entity_id) === 'light';
+      const chSt = hass?.states?.[e.entity_id];
+      const chStateTxt = chSt ? stateLabel(hass, chSt) : null;
       return h('div', {
         class: 'device-channel-row',
         ...(isChChecked ? { 'data-selected': '' } : {}),
@@ -5642,7 +5787,8 @@ function createWizardDeviceElements({
       icon(isLight ? 'mdi:lightbulb' : 'mdi:power-plug'),
       h('div', { class: 'device-channel-info' },
         h('div', { class: 'device-channel-name' }, chName),
-        h('div', { class: 'device-channel-meta' }, e.entity_id)));
+        h('div', { class: 'device-channel-meta' }, e.entity_id)),
+      chStateTxt ? h('span', { class: 'badge-tag', style: { flex: 'none' } }, chStateTxt) : null);
     });
     return [mainCard, h('div', { class: 'device-channels-wrap' }, ...channelRows)];
   }
@@ -5728,6 +5874,13 @@ class Tile {
         if (this.ctx?.isEditMode?.()) {
           const targetId = this.deviceId || this.spec?.device_id || this.entityId;
           this.ctx.onOpenDevice?.(targetId);
+          return;
+        }
+        const lockInfo = evaluatePowerLockClient(this.hass, this.spec);
+        if (lockInfo.blocked) {
+          showPowerLockDialog(this.el, this.hass, this.spec, lockInfo, () => {
+            this._applyOptimistic(false, Date.now() + 3000);
+          });
           return;
         }
         moreInfo(this.el, this.entityId);
@@ -5998,9 +6151,12 @@ class Tile {
     if (color) this.el.style.setProperty('--tile-color', color); else this.el.style.removeProperty('--tile-color');
 
     // State text
-    this.stateEl.textContent = this._optimisticOn !== null
+    const baseStateTxt = this._optimisticOn !== null
       ? (this._optimisticOn ? 'An' : 'Aus')
       : this._stateText(hass, st, pw, active);
+    this.stateEl.textContent = (this.spec.show_area_in_state && this.spec.area_name)
+      ? `${this.spec.area_name} · ${baseStateTxt}`
+      : baseStateTxt;
 
     // Kind specifics
     if (this.kind === 'cover') this._updateCover(st, unavailable);
@@ -6613,7 +6769,6 @@ class GroupedCoverTile {
     this.iconEl = icon('mdi:window-shutter');
     this.iconBtn = h('button', {
       class: 'tile-icon',
-      style: { color: '#9c27b0', background: 'rgba(156, 39, 176, 0.18)' },
       onClick: (e) => {
         e.stopPropagation();
         if (this.ctx?.isEditMode?.()) {
@@ -7473,13 +7628,21 @@ function createCoverRow(spec, { getHass, ctx } = {}) {
   }, true);
 
   return {
-    spec, row, iconEl, stateEl, slider, btnUp, btnStop, btnDown,
+    spec, row, iconEl, stateEl, slider, sliderWrap, btnUp, btnStop, btnDown,
     get dragging() { return dragging; },
   };
 }
 function updateCoverRow(cr, hass) {
   const st = hass?.states?.[cr.spec.entity_id];
   const unav = isUnavailable(st);
+  const rawDom = domainOf(cr.spec.entity_id);
+  const hasFeats = rawDom === 'cover' && typeof st?.attributes?.supported_features === 'number';
+  const feats = hasFeats ? st.attributes.supported_features : null;
+  const supportsPos = rawDom === 'cover' && (!hasFeats || (feats & 4) !== 0);
+  const supportsStop = rawDom === 'cover' && (!hasFeats || (feats & 8) !== 0);
+  if (cr.sliderWrap) cr.sliderWrap.hidden = !supportsPos;
+  if (cr.btnStop) cr.btnStop.hidden = !supportsStop;
+
   cr.row.toggleAttribute('data-unavailable', unav);
   cr.iconEl.setAttribute('icon', entityIcon(cr.spec.entity_id, st, cr.spec.icon, cr.spec.category));
   cr.btnUp.disabled = unav;
@@ -7700,34 +7863,48 @@ class RoomDetailView {
       }
     }
 
-    // Header sensor chips (only mutate DOM when sensor values change)
+    // Header sensor chips (interactive buttons matching Room status bar, unified n. V. handling)
     const { sensors } = this.spec;
     const temp = sensors.temperature?.length ? average(hass, sensors.temperature) : null;
     const hum = sensors.humidity?.length ? average(hass, sensors.humidity) : null;
+    const tempUnav = (sensors.temperature?.length || 0) > 0 && !temp;
+    const humUnav = (sensors.humidity?.length || 0) > 0 && !hum;
     const mot = (sensors.motion || []).some((id) => hass.states[id]?.state === 'on');
-    const moi = (sensors.moisture || []).some((id) => hass.states[id]?.state === 'on');
+    const moi = (sensors.moisture || []).some((id) => ['on', 'wet', 'detected', 'true'].includes(String(hass.states[id]?.state || '').toLowerCase()));
     const tileSmokeIds = this.smokeSpecs.map((t) => t.entity_id).filter(Boolean);
     const allSmokeIds = Array.from(new Set([...(sensors.smoke || []), ...tileSmokeIds]));
     const smokeTriggered = allSmokeIds.some((id) => {
       const v = String(hass.states[id]?.state || '').toLowerCase();
       return ['on', 'detected', 'smoke', 'alarm', 'true'].includes(v);
     });
+    const smokeAllUnav = allSmokeIds.length > 0 && allSmokeIds.every((id) => isUnavailable(hass.states[id]));
     this.el.toggleAttribute('data-smoke-alarm', smokeTriggered);
-    const chipKey = `${temp || ''}|${hum || ''}|${mot ? 1 : 0}|${moi ? 1 : 0}|${allSmokeIds.length}|${smokeTriggered ? 1 : 0}`;
+    const chipKey = `${temp || (tempUnav ? 'nv' : '')}|${hum || (humUnav ? 'nv' : '')}|${mot ? 1 : 0}|${moi ? 1 : 0}|${allSmokeIds.length}|${smokeTriggered ? 1 : 0}|${smokeAllUnav ? 1 : 0}`;
     if (chipKey !== this._chipKey) {
       this._chipKey = chipKey;
+      const mkChip = (eid, attrs, ...children) => h('button', {
+        type: 'button',
+        class: 'room-detail-chip',
+        ...attrs,
+        onClick: (e) => {
+          e.stopPropagation();
+          if (eid) moreInfo(e.currentTarget, eid);
+        },
+      }, ...children);
       const chips = [];
       if (allSmokeIds.length > 0) {
         if (smokeTriggered) {
-          chips.push(h('div', { class: 'room-detail-chip', style: { color: '#fff', background: '#dc2626', fontWeight: '700' } }, icon('mdi:smoke-detector-alert'), 'Rauch!'));
+          chips.push(mkChip(allSmokeIds[0], { style: { color: '#fff', background: '#dc2626', fontWeight: '700' } }, icon('mdi:smoke-detector-alert'), 'Rauch!'));
+        } else if (smokeAllUnav) {
+          chips.push(mkChip(allSmokeIds[0], { 'data-unavail': '', title: 'Rauchmelder n. V.' }, icon('mdi:smoke-detector'), 'n. V.'));
         } else {
-          chips.push(h('div', { class: 'room-detail-chip', title: 'Rauchmelder aktiv' }, icon('mdi:smoke-detector')));
+          chips.push(mkChip(allSmokeIds[0], { title: 'Rauchmelder OK' }, icon('mdi:smoke-detector'), 'OK'));
         }
       }
-      if (temp) chips.push(h('div', { class: 'room-detail-chip' }, icon('mdi:thermometer'), temp));
-      if (hum) chips.push(h('div', { class: 'room-detail-chip' }, icon('mdi:water-percent'), hum));
-      if (mot) chips.push(h('div', { class: 'room-detail-chip', style: { color: '#ffb74d' } }, icon('mdi:motion-sensor'), 'Bewegung'));
-      if (moi) chips.push(h('div', { class: 'room-detail-chip', style: { color: '#e57373' } }, icon('mdi:water-alert'), 'Feuchtigkeit'));
+      if (temp || tempUnav) chips.push(mkChip(sensors.temperature?.[0], tempUnav ? { 'data-unavail': '' } : {}, icon('mdi:thermometer'), temp || 'n. V.'));
+      if (hum || humUnav) chips.push(mkChip(sensors.humidity?.[0], humUnav ? { 'data-unavail': '' } : {}, icon('mdi:water-percent'), hum || 'n. V.'));
+      if (mot) chips.push(mkChip(sensors.motion?.[0], { style: { color: '#fb8c00' } }, icon('mdi:motion-sensor'), 'Bewegung'));
+      if (moi) chips.push(mkChip(sensors.moisture?.[0], { style: { color: '#ef4444' } }, icon('mdi:water-alert'), 'Feuchtigkeit'));
       this.metaEl.replaceChildren(...chips);
     }
   }
@@ -7808,7 +7985,7 @@ class WarningDetailView {
   }
 
   _build() {
-    this.regionEl = h('div', { style: { fontSize: '12px', color: 'var(--cd-secondary)' } });
+    this.regionEl = h('div', { class: 'warning-detail-region' });
     this.countBadge = h('div', { class: 'warning-detail-count' }, '0 Warnungen');
 
     this.header = h('div', { class: 'warning-detail-head' },
@@ -7869,7 +8046,7 @@ class WarningDetailView {
           `Stufe ${lvl} · ${lvlName}`),
         (start || end) ? h('span', { class: 'warning-time' },
           icon('mdi:clock-outline'),
-          `Zeitraum: ${start}${end ? ` – ${end}` : ''}`) : null
+          `Zeitraum: ${start && end ? `${start} – ${end}` : (start || end)}`) : null
       );
 
       const cardChildren = [
@@ -7922,12 +8099,14 @@ function bindPress(el, onTap, onHold) {
 
 // ═══════════════ Header badges ═══════════════
 class Badges {
-  constructor(badges, user, onNavigate = null, { layout = null, config = null } = {}) {
+  constructor(badges, user, onNavigate = null, { layout = null, config = null, presets = null } = {}) {
     this.user = user;
     this.onNavigate = onNavigate;
     this._layout = layout;
     this._config = config;
+    this._presets = presets || config?.color_presets || [];
     this._lightCounterKey = null;
+    this._activeLightsPopup = null;
     // Filter out legacy external sensor.lichter_zahler when built-in counter is active
     const lightCounterEnabled = config?.light_counter?.enabled !== false;
     this.items = (badges || [])
@@ -7943,69 +8122,87 @@ class Badges {
   }
 
   _getConfiguredLights() {
+    const roomSpecs = new Map();
+    const walk = (tiles, areaName) => {
+      for (const t of (tiles || [])) {
+        if (t.children?.length) walk(t.children, areaName);
+        if (t.entity_id && !t.is_group && !roomSpecs.has(t.entity_id)) {
+          roomSpecs.set(t.entity_id, { ...t, area_name: t.area_name || areaName || '' });
+        }
+      }
+    };
+    for (const r of (this._layout?.rooms || [])) walk(r.tiles, r.name);
+
     const map = new Map();
     for (const item of (this._layout?.configured?.lights || [])) {
       if (item?.entity_id && !map.has(item.entity_id)) {
+        const base = roomSpecs.get(item.entity_id) || {};
         map.set(item.entity_id, {
+          ...base,
+          ...item,
+          key: base.key || item.key || `light_${item.entity_id}`,
           entity_id: item.entity_id,
-          name: item.name || item.entity_id,
-          area_name: item.area_name || '',
+          name: item.name || base.name || item.entity_id,
+          category: item.category || base.category || 'leuchte',
+          area_name: item.area_name || base.area_name || '',
         });
       }
     }
     if (map.size === 0) {
-      const walk = (tiles, areaName) => {
-        for (const t of (tiles || [])) {
-          if (t.children?.length) walk(t.children, areaName);
-          if ((t.category === 'leuchte' || t.category === 'light') && t.entity_id && !t.is_group && !map.has(t.entity_id)) {
-            map.set(t.entity_id, {
-              entity_id: t.entity_id,
-              name: t.name || t.entity_id,
-              area_name: areaName || '',
-            });
-          }
+      for (const [eid, t] of roomSpecs.entries()) {
+        if ((t.category === 'leuchte' || t.category === 'light') && !map.has(eid)) {
+          map.set(eid, t);
         }
-      };
-      for (const r of (this._layout?.rooms || [])) walk(r.tiles, r.name);
+      }
     }
     return Array.from(map.values());
   }
 
   _openActiveLightsPopup() {
     if (!this.hass) return;
+    if (this._activeLightsPopup) this._activeLightsPopup.close();
     const lights = this._getConfiguredLights();
     const active = lights.filter((l) => isActive(this.hass.states[l.entity_id]));
     const root = this.el.getRootNode();
     const host = root instanceof ShadowRoot ? root : document.body;
 
-    const close = () => overlay.remove();
-    const listEl = h('div', { style: { display: 'grid', gap: '8px', maxHeight: '55vh', overflowY: 'auto' } });
+    let mountedTiles = [];
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    };
+    const close = () => {
+      if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
+      mountedTiles = [];
+      this._activeLightsPopup = null;
+      overlay.remove();
+    };
+    const listEl = h('div', { style: { display: 'grid', gap: '8px', maxHeight: '58vh', overflowY: 'auto' } });
+    const titleEl = h('h2', {}, `Aktive Lichter (${active.length})`);
+    const tileCtx = { presets: this._presets || [], isEditMode: () => false };
 
     const renderList = () => {
       const curActive = lights.filter((l) => isActive(this.hass.states[l.entity_id]));
+      titleEl.textContent = `Aktive Lichter (${curActive.length})`;
       if (!curActive.length) {
+        mountedTiles = [];
         listEl.replaceChildren(
-          h('div', { class: 'hint', style: { padding: '12px 4px', textAlign: 'center' } }, 'Alle eingerichteten Lichter sind aus.'),
+          h('div', { class: 'empty-hint', style: { margin: '4px 0' } }, 'Alle eingerichteten Lichter sind aus.'),
         );
         allOffBtn.hidden = true;
         return;
       }
       allOffBtn.hidden = false;
-      listEl.replaceChildren(...curActive.map((l) => h('div', {
-        class: 'row-card',
-        style: { padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' },
-      },
-      h('div', { style: { minWidth: '0', flex: '1' } },
-        h('div', { style: { fontWeight: '600', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.name),
-        l.area_name ? h('div', { class: 'hint', style: { fontSize: '11px' } }, l.area_name) : null),
-      h('button', {
-        type: 'button',
-        class: 'btn secondary small',
-        onClick: async () => {
-          await toggleEntity(this.hass, l.entity_id);
-          setTimeout(() => { this.update(this.hass); renderList(); }, 180);
-        },
-      }, icon('mdi:power'), ' Aus'))));
+      mountedTiles = curActive.map((l) => {
+        const spec = {
+          ...l,
+          wide: true,
+          show_area_in_state: true,
+        };
+        const tile = new Tile(spec, tileCtx);
+        tile.update(this.hass);
+        return tile;
+      });
+      listEl.replaceChildren(...mountedTiles.map((t) => t.el));
     };
 
     const allOffBtn = h('button', {
@@ -8024,14 +8221,17 @@ class Badges {
     }, icon('mdi:lightbulb-off-outline'), ' Alle ausschalten');
 
     const dlg = h('div', {
-      class: 'dialog',
-      style: { maxWidth: '400px', width: '92vw' },
+      class: 'dialog compact-modal-dialog',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'Aktive Lichter',
       onClick: (e) => e.stopPropagation(),
     },
     h('div', { class: 'dialog-head' },
-      h('div', { class: 'dialog-title', style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-        icon('mdi:lightbulb-on-outline'), `Aktive Lichter (${active.length})`),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', onClick: close }, icon('mdi:close'))),
+      h('div', { class: 'dialog-head-icon', style: { color: resolveColor('amber'), background: 'color-mix(in srgb, #f59e0b 16%, transparent)' } },
+        icon('mdi:lightbulb-on-outline')),
+      titleEl,
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', title: 'Schließen', onClick: close }, icon('mdi:close'))),
     h('div', { class: 'dialog-body' }, listEl),
     h('div', { class: 'dialog-foot', style: { justifyContent: 'space-between' } },
       allOffBtn,
@@ -8042,6 +8242,21 @@ class Badges {
       onClick: (e) => { if (e.target === overlay) close(); },
     }, dlg);
     renderList();
+    if (typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
+    this._activeLightsPopup = {
+      close,
+      sync: () => {
+        const curActive = lights.filter((l) => isActive(this.hass.states[l.entity_id]));
+        const curIds = curActive.map((l) => l.entity_id).join('|');
+        const oldIds = mountedTiles.map((t) => t.entityId).join('|');
+        if (curIds !== oldIds) {
+          renderList();
+        } else {
+          titleEl.textContent = `Aktive Lichter (${curActive.length})`;
+          for (const t of mountedTiles) t.update(this.hass);
+        }
+      },
+    };
     host.append(overlay);
   }
 
@@ -8117,6 +8332,7 @@ class Badges {
       el.style.setProperty('--badge-color', color);
       el.replaceChildren(icon(ic), ...parts);
     }
+    this._activeLightsPopup?.sync();
   }
 }
 
@@ -8236,12 +8452,18 @@ class WarningCard {
     this.cfg = cfg || {};
     this.onOpen = onOpen;
     this.title = h('div', { class: 'a-title' });
+    const trigger = () => {
+      if (this.onOpen) this.onOpen();
+      else if (this.cfg.path) navigate(this.cfg.path);
+    };
     this.el = h('div', {
       class: 'alert-card alert-warn',
+      role: 'button',
+      tabindex: '0',
       hidden: true,
-      onClick: () => {
-        if (this.onOpen) this.onOpen();
-        else if (this.cfg.path) navigate(this.cfg.path);
+      onClick: trigger,
+      onKeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trigger(); }
       },
     },
       h('div', { class: 'a-icon' }, icon('mdi:alert')),
@@ -8384,7 +8606,16 @@ class PersonCards {
     this.items = this.persons.map((p) => ({
       cfg: p,
       key: null,
-      el: h('div', { class: 'person', hidden: true, onClick: () => moreInfo(this.el, p.entity_id) }),
+      el: h('div', {
+        class: 'person',
+        role: 'button',
+        tabindex: '0',
+        hidden: true,
+        onClick: () => moreInfo(this.el, p.entity_id),
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); moreInfo(this.el, p.entity_id); }
+        },
+      }),
     }));
     this.itemsWrap.append(...this.items.map((i) => i.el));
   }
@@ -8927,6 +9158,8 @@ class Settings {
     this._dndCleanups = [];
     this.hybridPreferredProtocol = 'zigbee';
     this._hybridSettingsLoaded = false;
+    this._confirmingClose = false;
+    this._dirty = false;
 
     this.tab = 'rooms';
     this.tabs = [
@@ -8945,6 +9178,17 @@ class Settings {
         if (this.tab === 'nav' && this.el) this._renderBody(true);
       })
       ?.catch(() => {});
+  }
+
+  _markDirty() {
+    if (!this._dirty) {
+      this._dirty = true;
+      this._syncFooter();
+    }
+  }
+
+  _isDirty() {
+    return !!this._dirty;
   }
 
   // ═══════════ Shell ═══════════
@@ -8978,34 +9222,72 @@ class Settings {
     this.el = null;
   }
 
-  _close() {
+  async _close() {
+    if (this._confirmingClose) return;
+    if (this._isDirty()) {
+      this._confirmingClose = true;
+      const discard = await showConfirmDialog(this.el || document.body, {
+        title: 'Änderungen verwerfen?',
+        message: 'Es gibt ungespeicherte Änderungen in den Einstellungen. Wirklich schließen?',
+        confirmLabel: 'Verwerfen',
+        cancelLabel: 'Weiter bearbeiten',
+        danger: true,
+      });
+      this._confirmingClose = false;
+      if (!discard || !this.el) return;
+    }
     this.destroy();
     this.onClose?.();
   }
 
+  _syncFooter() {
+    if (!this.saveBtn || !this.cancelBtn) return;
+    const isDevicesOnly = this.tab === 'devices' && !this._isDirty();
+    this.cancelBtn.hidden = isDevicesOnly;
+    this.saveBtn.replaceChildren(
+      icon(isDevicesOnly ? 'mdi:check' : 'mdi:content-save'),
+      isDevicesOnly ? 'Schließen' : 'Speichern',
+    );
+  }
+
   _build() {
-    this.body = h('div', { class: 'dialog-body' });
+    this.body = h('div', {
+      class: 'dialog-body',
+      onInput: () => this._markDirty(),
+      onChange: () => this._markDirty(),
+    });
     this.tabBar = h('div', { class: 'tabs' });
-    this.saveBtn = h('button', { class: 'btn primary', type: 'button', onClick: () => this._save() }, icon('mdi:content-save'), 'Speichern');
+    this.cancelBtn = h('button', { class: 'btn secondary', type: 'button', onClick: () => this._close() }, 'Abbrechen');
+    this.saveBtn = h('button', {
+      class: 'btn primary',
+      type: 'button',
+      onClick: () => {
+        if (this.tab === 'devices' && !this._isDirty()) { this._close(); return; }
+        this._save();
+      },
+    }, icon('mdi:content-save'), 'Speichern');
     this.el = h('div', { class: 'overlay', onClick: (e) => { if (e.target === this.el) this._close(); } },
-      h('div', { class: 'dialog', role: 'dialog', 'aria-label': 'Einstellungen' },
-        h('div', { class: 'dialog-head' }, h('h2', {}, 'Einstellungen'),
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
+      h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
+        h('div', { class: 'dialog-head' },
+          h('div', { class: 'dialog-head-icon' }, icon('mdi:cog-outline')),
+          h('h2', {}, 'Einstellungen'),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
         this.tabBar, this.body,
-        h('div', { class: 'dialog-foot' },
-          h('button', { class: 'btn', type: 'button', onClick: () => this._close() }, 'Abbrechen'), this.saveBtn)));
+        h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
+          h('div', { class: 'dialog-foot-actions' }, this.cancelBtn, this.saveBtn))));
     this._onKeyDown = (e) => {
       if (e.key === 'Escape') this._close();
     };
     document.addEventListener('keydown', this._onKeyDown);
     this._renderTabs();
     this._renderBody();
+    this._syncFooter();
   }
 
   _renderTabs() {
     this.tabBar.replaceChildren(...this.tabs.map(([id, label]) => h('button', {
       class: 'tab', type: 'button', ...(id === this.tab ? { 'data-active': '' } : {}),
-      onClick: () => { this.tab = id; this._renderTabs(); this._renderBody(); },
+      onClick: () => { this.tab = id; this._renderTabs(); this._renderBody(); this._syncFooter(); },
     }, label)));
   }
 
@@ -9015,6 +9297,7 @@ class Settings {
     const render = this.tabs.find(([id]) => id === this.tab)[2];
     this.body.replaceChildren(...render());
     if (keepScroll) this.body.scrollTop = top;
+    this._syncFooter();
   }
 
   async _save() {
@@ -9105,6 +9388,7 @@ class Settings {
       onChange: (val) => {
         if (val) obj[key] = val;
         else delete obj[key];
+        this._markDirty();
         opts.onChange?.(val);
       },
     }));
@@ -9118,6 +9402,7 @@ class Settings {
       value: val,
       onChange: (v) => {
         obj[key] = v;
+        this._markDirty();
         onChange?.(v);
       },
     }));
@@ -9125,11 +9410,22 @@ class Settings {
   }
 
   _check(obj, key, label, onChange) {
+    const switchUi = h('span', { class: 'switch-ui', ...(obj[key] ? { 'data-active': '' } : {}), 'aria-hidden': 'true' });
     const input = h('input', {
-      type: 'checkbox', checked: !!obj[key],
-      onChange: (e) => { obj[key] = e.target.checked; onChange?.(e.target.checked); },
+      type: 'checkbox',
+      class: 'cd-sr-checkbox',
+      checked: !!obj[key],
+      onChange: (e) => {
+        obj[key] = e.target.checked;
+        switchUi.toggleAttribute('data-active', !!obj[key]);
+        onChange?.(e.target.checked);
+        this._syncFooter();
+      },
     });
-    return h('label', { class: 'field check' }, input, label);
+    return h('label', { class: 'field check cd-switch-row' },
+      input,
+      h('span', { class: 'cd-switch-label' }, label),
+      switchUi);
   }
 
   _multiEntity(obj, key, label, opts = {}) {
@@ -9198,6 +9494,7 @@ class Settings {
       onChange: (v) => {
         if (v) obj[key] = v;
         else delete obj[key];
+        this._markDirty();
       },
     }));
     return this._field(label, cdd.el);
@@ -9221,9 +9518,13 @@ class Settings {
       value: cur,
       onChange: (v) => {
         if (v) obj[key] = v; else delete obj[key];
+        this._markDirty();
       },
     }));
-    return this._field(label, cdd.el);
+    const note = svcs.length > 60
+      ? h('span', { class: 'hint', style: { fontSize: '11px' } }, `Auswahl zeigt Top 60 von ${svcs.length} Diensten (Suchfeld nutzen)`)
+      : null;
+    return this._field(label, note ? h('div', { style: { display: 'grid', gap: '4px' } }, cdd.el, note) : cdd.el);
   }
 
   _csv(obj, key, label, placeholder = '') {
@@ -9241,6 +9542,7 @@ class Settings {
       onClick: () => {
         const i = arr.indexOf(u.id);
         if (i >= 0) arr.splice(i, 1); else arr.push(u.id);
+        this._markDirty();
         onChange?.(arr);
         render();
       },
@@ -9256,6 +9558,7 @@ class Settings {
       onChange: (val) => {
         if (val) obj[key] = val;
         else delete obj[key];
+        this._markDirty();
       },
     }));
     return this._field(label, picker.el);
@@ -9269,6 +9572,7 @@ class Settings {
       onChange: (val) => {
         if (val) obj[key] = val;
         else delete obj[key];
+        this._markDirty();
       },
     }));
     return this._field(label, picker.el);
@@ -9760,6 +10064,7 @@ class Settings {
         ...(selected ? { 'data-selected': '' } : {}),
         onClick: () => {
           this.draft.ui_scale = val;
+          this._markDirty();
           renderScaleRow();
         },
       },
@@ -9769,19 +10074,36 @@ class Settings {
     }));
     renderScaleRow();
 
-    // Built-in theme views configuration cards
+    // Built-in theme views configuration cards (collapsible accordions to keep mobile & desktop clean)
     const viewCards = BUILTIN_VIEWS.filter((v) => v.id !== 'overview').map((v) => {
       const vc = (viewsCfg[v.id] ||= {});
       if (vc.enabled === undefined) vc.enabled = true;
       vc.users ||= [];
-      const row = h('div', { class: 'row-card' },
-        h('div', { class: 'row-head' },
-          h('div', { class: 'room-acc-icon', style: { color: v.color } }, icon(v.icon)),
-          h('div', { class: 'acc-title-wrap' },
-            h('div', { class: 'row-title' }, v.label),
-            h('div', { class: 'acc-sub' }, v.desc)),
-          this._check(vc, 'enabled', 'Aktiviert')),
-        h('div', { class: 'fields' },
+      const rowKey = `view:${v.id}`;
+      const isOpen = this._openRowKeys.has(rowKey);
+      const row = h('div', { class: `row-card accordion-row${isOpen ? ' open' : ''}` });
+      const head = h('div', {
+        class: 'row-head acc-toggle-head',
+        onClick: (e) => {
+          if (e.target.closest('label.field.check, input')) return;
+          if (this._openRowKeys.has(rowKey)) this._openRowKeys.delete(rowKey);
+          else this._openRowKeys.add(rowKey);
+          this._renderBody(true);
+        },
+      },
+      h('div', { class: 'room-acc-icon', style: { color: v.color } }, icon(v.icon)),
+      h('div', { class: 'acc-title-wrap' },
+        h('div', { class: 'row-title' }, v.label),
+        h('div', { class: 'acc-sub' }, v.desc)),
+      h('span', {
+        class: 'badge-tag',
+        style: vc.enabled ? { color: '#10b981' } : { color: 'var(--cd-secondary)' },
+      }, vc.enabled ? 'Aktiv' : 'Aus'),
+      h('span', { class: 'acc-chevron' }, icon('mdi:chevron-down')));
+      row.appendChild(head);
+      if (isOpen) {
+        row.appendChild(h('div', { class: 'fields' },
+          this._check(vc, 'enabled', 'Ansicht aktiviert', () => this._renderBody(true)),
           ...(v.id === 'auto' ? [
             this._text(vc, 'plate', 'Kennzeichen (optional)', { placeholder: 'XX-AB-123' }),
             this._text(vc, 'entity_prefix', 'Entitäten-Präfix (optional)', { placeholder: 'z. B. bmw / cardata' }),
@@ -9812,21 +10134,24 @@ class Settings {
             this._entity(vc, 'router_entity', 'Router-Status (optional)', { domain: 'binary_sensor' }),
           ] : []),
           this._usersField(vc.users, 'Sichtbar für')));
+      }
       return row;
     });
 
     const toHex = (rgb) => `#${rgb.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`;
     const fromHex = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const colorWrap = h('div', { class: 'user-chips', style: { gap: '12px' } });
+    const colorWrap = h('div', { class: 'user-chips', style: { gap: '10px' } });
     const renderColors = () => colorWrap.replaceChildren(
-      ...presets.map((rgb, i) => h('div', { style: { display: 'flex', gap: '4px', alignItems: 'center' } },
+      ...presets.map((rgb, i) => h('div', { class: 'color-preset-pill' },
         h('input', {
-          type: 'color', value: toHex(rgb),
-          style: { width: '48px', height: '40px', border: 0, background: 'none' },
-          onInput: (e) => { presets[i] = fromHex(e.target.value); },
+          type: 'color',
+          class: 'color-preset-swatch-input',
+          value: toHex(rgb),
+          'aria-label': `Farbe ${i + 1}`,
+          onInput: (e) => { presets[i] = fromHex(e.target.value); this._syncFooter(); },
         }),
-        this._miniBtn('mdi:close', 'Entfernen', false, () => { presets.splice(i, 1); renderColors(); }))),
-      h('button', { class: 'btn', type: 'button', onClick: () => { presets.push([255, 160, 60]); renderColors(); } }, icon('mdi:plus'), 'Farbe'));
+        this._miniBtn('mdi:close', 'Entfernen', false, () => { presets.splice(i, 1); this._markDirty(); renderColors(); }))),
+      h('button', { class: 'btn', type: 'button', onClick: () => { presets.push([255, 160, 60]); this._markDirty(); renderColors(); } }, icon('mdi:plus'), 'Farbe'));
     renderColors();
 
     return [
@@ -9849,7 +10174,7 @@ class Settings {
             { value: 'wlan', label: 'WLAN', icon: 'mdi:wifi' },
           ],
           value: this.hybridPreferredProtocol || 'zigbee',
-          onChange: (val) => { this.hybridPreferredProtocol = val || 'zigbee'; },
+          onChange: (val) => { this.hybridPreferredProtocol = val || 'zigbee'; this._markDirty(); },
         })).el)),
 
       this._title('Untere Navigationsleiste'),
@@ -10139,42 +10464,44 @@ class SensorConflictModal {
       },
     }, icon('mdi:check'), 'Übernehmen');
 
+    const closeConflict = () => {
+      if (this._onKeyDown) {
+        document.removeEventListener('keydown', this._onKeyDown);
+        this._onKeyDown = null;
+      }
+      this.destroy();
+      this.onCancel?.();
+    };
+    this._onKeyDown = (e) => {
+      if (e.key === 'Escape') closeConflict();
+    };
+    document.addEventListener('keydown', this._onKeyDown);
+
     this.el = h('div', {
       class: 'overlay',
       onClick: (e) => {
-        if (e.target === this.el) {
-          this.destroy();
-          this.onCancel?.();
-        }
+        if (e.target === this.el) closeConflict();
       },
     },
-    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-label': 'Mehrere Raumsensoren erkannt' },
+    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mehrere Raumsensoren erkannt' },
       h('div', { class: 'dialog-head' },
-        icon('mdi:thermometer-lines'),
+        h('div', { class: 'dialog-head-icon' }, icon('mdi:thermometer-lines')),
         h('h2', {}, `Sensoren in „${this.areaName}“`),
         h('button', {
           type: 'button',
           class: 'icon-btn',
           'aria-label': 'Schließen',
-          onClick: () => {
-            this.destroy();
-            this.onCancel?.();
-          },
+          title: 'Schließen',
+          onClick: closeConflict,
         }, icon('mdi:close'))),
       h('div', { class: 'dialog-body' },
         h('div', { class: 'hint', style: { marginBottom: '12px' } },
           '• Mehrere Sensoren gleichen Typs erkannt\n• Einzelauswahl oder Durchschnitt festlegen'),
         ...blocks),
-      h('div', { class: 'dialog-foot' },
-        h('button', {
-          type: 'button',
-          class: 'btn',
-          onClick: () => {
-            this.destroy();
-            this.onCancel?.();
-          },
-        }, 'Abbrechen'),
-        saveBtn)));
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
+        h('div', { class: 'dialog-foot-actions' },
+          h('button', { type: 'button', class: 'btn secondary', onClick: closeConflict }, 'Abbrechen'),
+          saveBtn))));
   }
 }
 
@@ -10240,22 +10567,23 @@ class RoomEditModal {
       class: 'overlay',
       onClick: (e) => { if (e.target === this.el) this._close(); },
     },
-    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-label': `Raum bearbeiten: ${this.roomSpec.name}` },
+    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Raum bearbeiten: ${this.roomSpec.name}` },
       h('div', { class: 'dialog-head' },
-        icon(this.roomConfig.icon || 'mdi:home-outline'),
+        h('div', { class: 'dialog-head-icon' }, icon(this.roomConfig.icon || 'mdi:home-outline')),
         h('h2', {}, `Raum „${this.roomSpec.name}“`),
         h('button', {
           type: 'button',
           class: 'icon-btn',
           'aria-label': 'Schließen',
+          title: 'Schließen',
           onClick: () => this._close(),
         }, icon('mdi:close'))),
       h('div', { class: 'dialog-body' },
         this.form.el),
-      h('div', { class: 'dialog-foot' },
-        h('div', { class: 'dialog-foot-actions' }, deleteBtn),
+      h('div', { class: 'dialog-foot', style: deleteBtn ? {} : { justifyContent: 'flex-end' } },
+        deleteBtn ? h('div', { class: 'dialog-foot-actions' }, deleteBtn) : null,
         h('div', { class: 'dialog-foot-actions' },
-          h('button', { type: 'button', class: 'btn', onClick: () => this._close() }, 'Abbrechen'),
+          h('button', { type: 'button', class: 'btn secondary', onClick: () => this._close() }, 'Abbrechen'),
           this.saveBtn))));
 
     this._onKeyDown = (e) => {
@@ -11582,17 +11910,17 @@ class DeviceWizard {
       h('div', { style: { display: 'flex', alignItems: 'center' } }, icon('mdi:chevron-right')));
     });
 
-    const dialog = h('div', { class: 'dialog group-modal-dialog' },
+    const dialog = h('div', { class: 'dialog group-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Zu Gruppe hinzufügen' },
       h('div', { class: 'dialog-head' },
-        icon('mdi:plus-box-multiple'),
+        h('div', { class: 'dialog-head-icon' }, icon('mdi:plus-box-multiple')),
         h('h2', {}, 'Zu Gruppe'),
-        h('button', { class: 'icon-btn', 'aria-label': 'Schließen', onClick: () => overlay.remove() }, icon('mdi:close'))),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => overlay.remove() }, icon('mdi:close'))),
       h('div', { class: 'dialog-body', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
         h('div', { class: 'hint' }, `${selectedIds.length} Element(e) hinzufügen`),
         ...groupCards),
-      h('div', { class: 'dialog-foot' },
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
         h('div', { class: 'dialog-foot-actions' },
-          h('button', { class: 'btn', onClick: () => overlay.remove() }, 'Abbrechen')))
+          h('button', { class: 'btn secondary', type: 'button', onClick: () => overlay.remove() }, 'Abbrechen')))
     );
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
     overlay.appendChild(dialog);
@@ -11639,10 +11967,8 @@ class DeviceWizard {
     const overlay = h('div', { class: 'overlay', style: { zIndex: '1200' } });
     const nameInput = h('input', {
       type: 'text',
-      class: 'dialog-input',
       value: groupName,
       placeholder: 'Gruppenname',
-      style: { width: '100%', minHeight: '42px', padding: '8px 12px', borderRadius: '10px', border: '1px solid rgba(128,128,128,.3)', background: 'var(--cd-tile-bg)', color: 'var(--primary-text-color, inherit)', font: 'inherit', boxSizing: 'border-box' },
       onInput: (e) => { groupName = e.target.value.trim(); },
     });
 
@@ -11661,21 +11987,27 @@ class DeviceWizard {
       || (existingGroup?.id && (pinnedList.includes(`g:${existingGroup.id}`) || pinnedList.includes(`group:${existingGroup.id}`)))
     );
 
+    const toggleGroupPin = () => {
+      isGroupPinned = !isGroupPinned;
+      groupPinCard.toggleAttribute('data-active', isGroupPinned);
+      groupPinCard.classList.toggle('active', isGroupPinned);
+      groupPinCard.setAttribute('aria-checked', String(isGroupPinned));
+    };
     const groupPinCard = h('div', {
       class: `feature-card${isGroupPinned ? ' active' : ''}`,
+      role: 'switch',
+      tabindex: '0',
+      'aria-checked': String(isGroupPinned),
       style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer' },
       ...(isGroupPinned ? { 'data-active': '' } : {}),
-      onClick: () => {
-        isGroupPinned = !isGroupPinned;
-        groupPinCard.toggleAttribute('data-active', isGroupPinned);
-        groupPinCard.classList.toggle('active', isGroupPinned);
-      },
+      onClick: toggleGroupPin,
+      onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroupPin(); } },
     },
     h('div', { class: 'feature-icon' }, icon('mdi:pin-outline')),
     h('div', { class: 'feature-info' },
       h('div', { class: 'feature-title' }, 'Anpinnen'),
       h('div', { class: 'feature-desc' }, 'Am Anfang der Kategorie anzeigen')),
-    h('div', { class: 'switch-ui' }));
+    h('div', { class: 'switch-ui', 'aria-hidden': 'true' }));
 
     const iconPicker = new IconPicker({
       hass: this.hass,
@@ -11808,16 +12140,16 @@ class DeviceWizard {
       if (e.target === overlay) closeGroupModal();
     });
 
-    const dialog = h('div', { class: 'dialog group-modal-dialog' },
+    const dialog = h('div', { class: 'dialog group-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': existingGroup ? 'Gruppe bearbeiten' : 'Neue Gruppe' },
       h('div', { class: 'dialog-head' },
-        icon(isMultiGroup ? 'mdi:folder-multiple' : 'mdi:lightbulb-group'),
+        h('div', { class: 'dialog-head-icon' }, icon(isMultiGroup ? 'mdi:folder-multiple' : 'mdi:lightbulb-group')),
         h('h2', {}, existingGroup ? 'Gruppe bearbeiten' : (isMultiGroup ? 'Hauptgruppe' : 'Neue Gruppe')),
-        h('button', { class: 'icon-btn', 'aria-label': 'Schließen', onClick: closeGroupModal }, icon('mdi:close'))),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: closeGroupModal }, icon('mdi:close'))),
       h('div', { class: 'dialog-body', style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-        h('div', { class: 'field' }, 'Gruppenname', nameInput),
-        h('div', { class: 'field' }, 'Raum', areaDd.el),
-        h('div', { class: 'field' }, 'Kategorie', catDd.el),
-        h('div', { class: 'field' }, 'Icon', iconPicker.el),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Gruppenname'), nameInput),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Raum'), areaDd.el),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kategorie'), catDd.el),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Icon'), iconPicker.el),
         groupPinCard,
         h('div', {},
           countHeader,
@@ -12070,7 +12402,7 @@ class DeviceWizard {
         },
       });
       transportDropdowns.push(dd);
-      return h('div', { class: 'field' }, `${protoLabel(proto)}-Gerät`, dd.el);
+      return h('div', { class: 'field' }, h('span', { class: 'field-label' }, `${protoLabel(proto)}-Gerät`), dd.el);
     };
 
     const transportFields = [
@@ -12146,21 +12478,21 @@ class DeviceWizard {
       },
     }, icon('mdi:check'), 'Hybrid speichern');
 
-    const dialog = h('div', { class: 'dialog group-modal-dialog' },
+    const dialog = h('div', { class: 'dialog group-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': baseDevice ? 'Als Hybrid erweitern' : 'Hybrid-Gerät verbinden' },
       h('div', { class: 'dialog-head' },
-        icon('mdi:swap-horizontal-bold'),
+        h('div', { class: 'dialog-head-icon' }, icon('mdi:swap-horizontal-bold')),
         h('h2', {}, baseDevice ? 'Als Hybrid erweitern' : 'Hybrid-Gerät verbinden'),
-        h('button', { class: 'icon-btn', 'aria-label': 'Schließen', onClick: destroyModal }, icon('mdi:close'))),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: destroyModal }, icon('mdi:close'))),
       h('div', { class: 'dialog-body', style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
         h('div', { class: 'hint' }, '• Ein gemeinsames Gerät für alle Funkwege\n• Automatischer Wechsel bei Ausfall\n• Bestehende Automationen bleiben erhalten'),
-        h('div', { class: 'field' }, 'Gerätename', nameInput),
-        h('div', { class: 'field' }, 'Raum', areaDd.el),
-        h('div', { class: 'field' }, 'Kategorie', catDd.el),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Gerätename'), nameInput),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Raum'), areaDd.el),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kategorie'), catDd.el),
         ...transportFields,
         h('details', { class: 'adv-options' },
           h('summary', {}, icon('mdi:tune'), 'Erweiterte Funkweg-Priorität'),
           h('div', { class: 'adv-content' },
-            h('div', { class: 'field' }, 'Bevorzugter Funkweg', prefDd.el)))),
+            h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Bevorzugter Funkweg'), prefDd.el)))),
       h('div', { class: 'dialog-foot' },
         h('div', { class: 'dialog-foot-actions' },
           h('button', { type: 'button', class: 'btn', onClick: destroyModal }, 'Abbrechen')),
@@ -12743,38 +13075,50 @@ class DeviceWizard {
           mkModeCard('bundled', 'mdi:view-sequential-outline', 'Gebündelt in Kachel', 'Alle Kanäle in einer Kachel')));
     }
 
+    const togglePinCard = () => {
+      this.pinned = !this.pinned;
+      pinCard.toggleAttribute('data-active', this.pinned);
+      pinCard.classList.toggle('active', this.pinned);
+      pinCard.setAttribute('aria-checked', String(this.pinned));
+    };
     const pinCard = h('div', {
       class: `feature-card${this.pinned ? ' active' : ''}`,
+      role: 'switch',
+      tabindex: '0',
+      'aria-checked': String(this.pinned),
       style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer' },
       ...(this.pinned ? { 'data-active': '' } : {}),
-      onClick: () => {
-        this.pinned = !this.pinned;
-        pinCard.toggleAttribute('data-active', this.pinned);
-        pinCard.classList.toggle('active', this.pinned);
-      },
+      onClick: togglePinCard,
+      onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePinCard(); } },
     },
     h('div', { class: 'feature-icon' }, icon('mdi:pin-outline')),
     h('div', { class: 'feature-info' },
       h('div', { class: 'feature-title' }, 'Anpinnen'),
       h('div', { class: 'feature-desc' }, 'Am Anfang der Kategorie anzeigen')),
-    h('div', { class: 'switch-ui' }));
+    h('div', { class: 'switch-ui', 'aria-hidden': 'true' }));
 
+    const toggleOwnRow = () => {
+      this.forceOwnRow = !this.forceOwnRow;
+      this.channels.forEach((ch) => { ch.force_own_row = this.forceOwnRow; });
+      ownRowCard.toggleAttribute('data-active', this.forceOwnRow);
+      ownRowCard.classList.toggle('active', this.forceOwnRow);
+      ownRowCard.setAttribute('aria-checked', String(this.forceOwnRow));
+    };
     const ownRowCard = h('div', {
       class: `feature-card${this.forceOwnRow ? ' active' : ''}`,
+      role: 'switch',
+      tabindex: '0',
+      'aria-checked': String(this.forceOwnRow),
       style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer' },
       ...(this.forceOwnRow ? { 'data-active': '' } : {}),
-      onClick: () => {
-        this.forceOwnRow = !this.forceOwnRow;
-        this.channels.forEach((ch) => { ch.force_own_row = this.forceOwnRow; });
-        ownRowCard.toggleAttribute('data-active', this.forceOwnRow);
-        ownRowCard.classList.toggle('active', this.forceOwnRow);
-      },
+      onClick: toggleOwnRow,
+      onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOwnRow(); } },
     },
     h('div', { class: 'feature-icon' }, icon('mdi:view-agenda-outline')),
     h('div', { class: 'feature-info' },
       h('div', { class: 'feature-title' }, 'Eigene Zeile erzwingen'),
       h('div', { class: 'feature-desc' }, 'Nicht kompakt gruppieren · Volle Breite')),
-    h('div', { class: 'switch-ui' }));
+    h('div', { class: 'switch-ui', 'aria-hidden': 'true' }));
 
     const section2 = mkSectionCard(
       2,
@@ -12974,20 +13318,25 @@ class DeviceWizard {
     // Ausschaltsperre bei Watt-Überschreitung (ausschließlich Steckdose & Relais mit Watt-Sensor)
     const isPowerLockDeviceCat = ['steckdose', 'schalter'].includes(this.selectedCategory);
     if (!isMulti && this.channels.length === 1 && isPowerLockDeviceCat && (this.channels[0].power || this.powerEntityId)) {
+      const toggleLock = () => {
+        this.powerLockEnabled = !this.powerLockEnabled;
+        preserveScroll(this.body, () => this._renderStep1());
+      };
       const lockCard = h('div', {
         class: `feature-card${this.powerLockEnabled ? ' active' : ''}`,
+        role: 'switch',
+        tabindex: '0',
+        'aria-checked': String(!!this.powerLockEnabled),
         style: { '--feat-color': '#f59e0b', cursor: 'pointer' },
         ...(this.powerLockEnabled ? { 'data-active': '' } : {}),
-        onClick: () => {
-          this.powerLockEnabled = !this.powerLockEnabled;
-          preserveScroll(this.body, () => this._renderStep1());
-        },
+        onClick: toggleLock,
+        onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLock(); } },
       },
       h('div', { class: 'feature-icon' }, icon('mdi:shield-lock-outline')),
       h('div', { class: 'feature-info' },
         h('div', { class: 'feature-title' }, 'Ausschaltsperre (Watt-Schutz)'),
         h('div', { class: 'feature-desc' }, '• Blockiert Ausschalten ab Limit\n• Schützt bei Gruppen & Service-Calls')),
-      h('div', { class: 'switch-ui' }));
+      h('div', { class: 'switch-ui', 'aria-hidden': 'true' }));
 
       const wattsInput = h('input', {
         type: 'number',
@@ -13055,21 +13404,27 @@ class DeviceWizard {
     // Anwesenheitssimulation
     if (this.channels.length === 1) {
       const ch = this.channels[0];
+      const toggleSim = () => {
+        ch.presence_simulation = !ch.presence_simulation;
+        simCard.toggleAttribute('data-active', ch.presence_simulation);
+        simCard.classList.toggle('active', ch.presence_simulation);
+        simCard.setAttribute('aria-checked', String(!!ch.presence_simulation));
+      };
       const simCard = h('div', {
         class: `feature-card${ch.presence_simulation ? ' active' : ''}`,
+        role: 'switch',
+        tabindex: '0',
+        'aria-checked': String(!!ch.presence_simulation),
         style: { '--feat-color': '#ba68c8', cursor: 'pointer' },
         ...(ch.presence_simulation ? { 'data-active': '' } : {}),
-        onClick: () => {
-          ch.presence_simulation = !ch.presence_simulation;
-          simCard.toggleAttribute('data-active', ch.presence_simulation);
-          simCard.classList.toggle('active', ch.presence_simulation);
-        },
+        onClick: toggleSim,
+        onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSim(); } },
       },
       h('div', { class: 'feature-icon' }, icon('mdi:home-clock')),
       h('div', { class: 'feature-info' },
         h('div', { class: 'feature-title' }, 'Anwesenheitssimulation'),
         h('div', { class: 'feature-desc' }, 'Zufallsschalten bei Abwesenheit')),
-      h('div', { class: 'switch-ui' }));
+      h('div', { class: 'switch-ui', 'aria-hidden': 'true' }));
       section4Items.push(simCard);
     } else if (isMulti) {
       for (const ch of this.channels.filter((c) => c.enabled)) {
@@ -13325,419 +13680,6 @@ class DeviceWizard {
       h('div', { class: 'section-title' }, isSoil ? 'Messwerte & Kanäle' : 'Raumsensoren'),
       h('div', { class: 'hint', style: { marginBottom: '8px' } }, isSoil ? 'Gewünschte Bodenwerte aktivieren' : 'Typ & Darstellung für Raum wählen'),
       ...cards);
-  }
-
-  // ═══════════════ STEP 2: Kanäle & Messung ═══════════════
-  _renderStep2() {
-    this._cleanupDropdowns();
-    const isMulti = this.channels.length > 1;
-    const sensorSection = this._buildSensorSection();
-
-    if (!this.channels.length && !sensorSection) {
-      this.body.replaceChildren(h('div', { class: 'empty' },
-        icon('mdi:alert-circle-outline'),
-        h('div', { style: { fontWeight: '600' } }, 'Keine Entitäten'),
-        h('div', { class: 'hint' }, 'Keine passenden Kanäle/Sensoren')));
-      return;
-    }
-
-    const curCat = DEVICE_CATEGORIES.find((c) => c.id === this.selectedCategory) || DEVICE_CATEGORIES[0];
-    const hero = h('div', { class: 'win11-hero-badge', style: { color: curCat.color || 'var(--cd-accent)', '--hero-color': curCat.color || 'var(--cd-accent)' } }, icon(curCat.icon || 'mdi:tune-vertical'));
-
-    const header = h('div', { style: { textAlign: 'center', marginBottom: '8px' } },
-      h('h3', { style: { margin: '0 0 2px', fontSize: '17px', fontWeight: '700' } },
-        !this.channels.length ? 'Raumsensoren' : (isMulti ? 'Kanäle & Messung' : 'Messung & Simulation')),
-      h('div', { class: 'hint' },
-        !this.channels.length
-          ? 'Sensortyp für Raumkachel'
-          : (isMulti ? 'Kanäle einzeln zuordnen' : 'Leistung, Energie & Simulation')));
-
-    if (!this.channels.length) {
-      this.body.replaceChildren(hero, header, sensorSection);
-      return;
-    }
-
-    const devEntityIds = new Set(
-      (this.entities || [])
-        .filter((e) => (this.selectedDevice?.isVirtualEntity ? e.entity_id === this.selectedDevice.entity_id : e.device_id === this.selectedDevice?.id))
-        .map((e) => e.entity_id),
-    );
-    const isPowerSensor = (_eid, st) => {
-      const dc = String(st?.attributes?.device_class || '').toLowerCase();
-      const u = String(st?.attributes?.unit_of_measurement || '').toLowerCase();
-      return dc === 'power' || ['w', 'kw', 'mw'].includes(u);
-    };
-    const isEnergySensor = (_eid, st) => {
-      const dc = String(st?.attributes?.device_class || '').toLowerCase();
-      const u = String(st?.attributes?.unit_of_measurement || '').toLowerCase();
-      return dc === 'energy' || ['kwh', 'wh', 'mwh'].includes(u);
-    };
-
-    if (!isMulti) {
-      const ch = this.channels[0];
-
-      const powerPicker = new EntityPicker({
-        hass: this.hass,
-        value: ch.power || '',
-        placeholder: 'Watt-Sensor (optional)',
-        domain: 'sensor',
-        priorityEntityIds: devEntityIds,
-        filter: isPowerSensor,
-        onChange: (val) => {
-          ch.power = val;
-          this.powerEntityId = val;
-        },
-      });
-      this._dropdowns.push(powerPicker);
-
-      const isAutoPower = ch.power && ch.power === this.powerEntityId;
-      const powerBadge = isAutoPower
-        ? h('span', { class: 'badge-tag ok auto-badge', style: { marginLeft: '8px' } }, icon('mdi:check-circle'), 'Auto')
-        : null;
-
-      const powerCard = h('div', { class: 'row-card', style: { padding: '14px 16px', gap: '10px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
-          h('div', { class: 'feature-icon', style: { color: '#ffb74d', display: 'grid', placeItems: 'center', width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(255,183,77,0.15)', flex: 'none' } }, icon('mdi:flash')),
-          h('div', { style: { flex: '1', minWidth: '0' } },
-            h('div', { style: { fontWeight: '600', fontSize: '14px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' } },
-              'Leistung (Watt)', powerBadge),
-            h('div', { class: 'hint', style: { marginTop: '2px' } }, 'Live-Verbrauch auf Kachel'))),
-        powerPicker.el);
-
-      const energyPicker = new EntityPicker({
-        hass: this.hass,
-        value: ch.energy || '',
-        placeholder: 'kWh-Sensor (optional)',
-        domain: 'sensor',
-        priorityEntityIds: devEntityIds,
-        filter: isEnergySensor,
-        onChange: (val) => {
-          ch.energy = val;
-          this.energyEntityId = val;
-        },
-      });
-      this._dropdowns.push(energyPicker);
-
-      const isAutoEnergy = ch.energy && ch.energy === this.energyEntityId;
-      const energyBadge = isAutoEnergy
-        ? h('span', { class: 'badge-tag ok auto-badge', style: { marginLeft: '8px' } }, icon('mdi:check-circle'), 'Auto')
-        : null;
-
-      const energyCard = h('div', { class: 'row-card', style: { padding: '14px 16px', gap: '10px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
-          h('div', { class: 'feature-icon', style: { color: '#66bb6a', display: 'grid', placeItems: 'center', width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(102,187,106,0.15)', flex: 'none' } }, icon('mdi:lightning-bolt')),
-          h('div', { style: { flex: '1', minWidth: '0' } },
-            h('div', { style: { fontWeight: '600', fontSize: '14px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' } },
-              'Energie (kWh)', energyBadge),
-            h('div', { class: 'hint', style: { marginTop: '2px' } }, 'Gesamtverbrauch (kWh / Wh)'))),
-        energyPicker.el);
-
-      const simCard = h('div', {
-        class: `feature-card${ch.presence_simulation ? ' active' : ''}`,
-        style: { '--feat-color': '#ba68c8', cursor: 'pointer' },
-        ...(ch.presence_simulation ? { 'data-active': '' } : {}),
-        onClick: () => {
-          ch.presence_simulation = !ch.presence_simulation;
-          simCard.toggleAttribute('data-active', ch.presence_simulation);
-          simCard.classList.toggle('active', ch.presence_simulation);
-        },
-      },
-      h('div', { class: 'feature-icon' }, icon('mdi:home-clock')),
-      h('div', { class: 'feature-info' },
-        h('div', { class: 'feature-title' }, 'Anwesenheitssimulation'),
-        h('div', { class: 'feature-desc' }, 'Zufallsschalten bei Abwesenheit')),
-      h('div', { class: 'switch-ui' }));
-
-      this.body.replaceChildren(...[hero, header, powerCard, energyCard, simCard, sensorSection].filter(Boolean));
-      return;
-    }
-
-    // MULTI-CHANNEL DEVICE (e.g. Shelly 2PM / 4-Kanal Wasserventil)
-    const catOptions = DEVICE_CATEGORIES.map((c) => ({
-      value: c.id, label: c.name, icon: c.icon, color: c.color,
-    }));
-    const chAreaOptions = [
-      { value: '', label: 'Wie Gerät (Standard)', icon: 'mdi:home-outline' },
-      ...this.areas.map((a) => ({ value: a.area_id, label: a.name, icon: this._getRoomIcon(a) })),
-    ];
-
-    const mkModeCard = (val, ic, title, desc) => {
-      const active = this.displayMode === val;
-      return h('div', {
-        class: `cat-card${active ? ' active' : ''}`,
-        style: { '--cat-color': 'var(--cd-accent, #29b6f6)', flex: '1 1 160px', minWidth: '0', textAlign: 'left', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: '10px' },
-        ...(active ? { 'data-selected': '' } : {}),
-        onClick: () => {
-          this.displayMode = val;
-          preserveScroll(this.body, () => this._renderStep2());
-        },
-      },
-      icon(ic),
-      h('div', { style: { minWidth: '0' } },
-        h('div', { style: { fontWeight: '600', fontSize: '13px' } }, title),
-        h('div', { class: 'hint', style: { fontSize: '11px' } }, desc)));
-    };
-
-    const displayModeBlock = h('div', { style: { marginBottom: '12px' } },
-      h('div', { class: 'section-title' }, 'Darstellung im Dashboard'),
-      h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        mkModeCard('individual', 'mdi:view-grid-outline', 'Einzelne Kacheln', 'Eigener Name & optional eigener Raum'),
-        mkModeCard('bundled', 'mdi:view-sequential-outline', 'Gebündelt in Kachel', 'Alle Kanäle in einer Kachel')));
-
-    const channelCards = this.channels.map((ch, idx) => {
-      const nameInput = h('input', {
-        type: 'text', value: ch.name, placeholder: `Kanal ${idx + 1}`, disabled: !ch.enabled,
-        onInput: (e) => { ch.name = e.target.value; },
-      });
-
-      const catDropdown = new CustomDropdown({
-        options: catOptions,
-        value: ch.category,
-        disabled: !ch.enabled,
-        onChange: (val) => { ch.category = val; },
-      });
-      this._dropdowns.push(catDropdown);
-
-      let areaField = null;
-      if (this.displayMode !== 'bundled') {
-        const areaDd = new CustomDropdown({
-          options: chAreaOptions,
-          value: ch.area_id || '',
-          disabled: !ch.enabled,
-          onChange: (val) => { ch.area_id = val; },
-        });
-        this._dropdowns.push(areaDd);
-        areaField = h('div', { class: 'field' },
-          h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Raum (optional)')),
-          areaDd.el);
-      }
-
-      const powerPicker = new EntityPicker({
-        hass: this.hass,
-        value: ch.power || '',
-        placeholder: 'Watt-Sensor (optional)',
-        domain: 'sensor',
-        priorityEntityIds: devEntityIds,
-        filter: isPowerSensor,
-        onChange: (val) => { ch.power = val; },
-      });
-      this._dropdowns.push(powerPicker);
-
-      const energyPicker = new EntityPicker({
-        hass: this.hass,
-        value: ch.energy || '',
-        placeholder: 'kWh-Sensor (optional)',
-        domain: 'sensor',
-        priorityEntityIds: devEntityIds,
-        filter: isEnergySensor,
-        onChange: (val) => { ch.energy = val; },
-      });
-      this._dropdowns.push(energyPicker);
-
-      const simCard = h('div', {
-        class: `feature-card${ch.presence_simulation && ch.enabled ? ' active' : ''}`,
-        style: { '--feat-color': '#ba68c8', cursor: ch.enabled ? 'pointer' : 'default' },
-        ...(ch.presence_simulation && ch.enabled ? { 'data-active': '' } : {}),
-        onClick: () => {
-          if (!ch.enabled) return;
-          ch.presence_simulation = !ch.presence_simulation;
-          simCard.toggleAttribute('data-active', ch.presence_simulation);
-          simCard.classList.toggle('active', ch.presence_simulation);
-        },
-      },
-      h('div', { class: 'feature-icon' }, icon('mdi:home-clock')),
-      h('div', { class: 'feature-info' },
-        h('div', { class: 'feature-title' }, 'Anwesenheitssimulation'),
-        h('div', { class: 'feature-desc' }, 'Zufallsschalten bei Abwesenheit')),
-      h('div', { class: 'switch-ui' }));
-
-      const isAutoPower = ch.power && (ch.power === this.powerEntityId || ch.power === ch._autoPower);
-      const powerBadge = isAutoPower
-        ? h('span', { class: 'badge-tag ok auto-badge' }, icon('mdi:check-circle'), 'Auto')
-        : null;
-
-      const isAutoEnergy = ch.energy && (ch.energy === this.energyEntityId || ch.energy === ch._autoEnergy);
-      const energyBadge = isAutoEnergy
-        ? h('span', { class: 'badge-tag ok auto-badge' }, icon('mdi:check-circle'), 'Auto')
-        : null;
-
-      const enabledToggle = h('div', {
-        class: 'switch-ui',
-        ...(ch.enabled ? { 'data-active': '' } : {}),
-        style: { cursor: 'pointer' },
-        onClick: (e) => {
-          e.stopPropagation();
-          ch.enabled = !ch.enabled;
-          preserveScroll(this.body, () => this._renderStep2());
-        },
-      });
-
-      const pendingBadge = !ch.enabled || ch.wasPending
-        ? h('span', { class: 'badge-tag pending-channels' }, !ch.enabled ? 'Übersprungen' : 'Offen')
-        : null;
-
-      const headCard = h('div', {
-        class: 'channel-head',
-        ...(ch.enabled ? { 'data-active': '' } : {}),
-        style: { cursor: 'pointer' },
-        onClick: () => {
-          ch.enabled = !ch.enabled;
-          preserveScroll(this.body, () => this._renderStep2());
-        },
-      },
-      enabledToggle,
-      h('div', { class: 'ch-title' }, ch.name || ch.entity_id),
-      pendingBadge,
-      h('span', { class: 'badge-tag' }, ch.entity_id));
-
-      return h('div', { class: 'channel-card', 'data-disabled': String(!ch.enabled) },
-        headCard,
-        h('div', { class: 'fields' },
-          h('div', { class: 'field' },
-            h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Kanalname')),
-            nameInput),
-          h('div', { class: 'field' },
-            h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Kategorie')),
-            catDropdown.el),
-          areaField,
-          h('div', { class: 'field' },
-            h('div', { class: 'field-head' },
-              h('span', { class: 'field-label' }, 'Leistung (Watt)'),
-              powerBadge),
-            powerPicker.el),
-          h('div', { class: 'field' },
-            h('div', { class: 'field-head' },
-              h('span', { class: 'field-label' }, 'Energie (kWh)'),
-              energyBadge),
-            energyPicker.el)),
-        simCard);
-    });
-
-    this.body.replaceChildren(...[hero, header, displayModeBlock, ...channelCards, sensorSection].filter(Boolean));
-  }
-
-  // ═══════════════ STEP 3: Prüfen & Speichern ═══════════════
-  _renderStep3() {
-    const area = this.areas.find((a) => a.area_id === this.selectedAreaId);
-    const areaName = area?.name || 'Kein Raum';
-    const cat = DEVICE_CATEGORIES.find((c) => c.id === this.selectedCategory) || DEVICE_CATEGORIES[0];
-    const activeChannels = this.channels.filter((c) => c.enabled);
-
-    const hero = h('div', { class: 'win11-hero-badge', style: { color: cat.color, '--hero-color': cat.color } }, icon(cat.icon || 'mdi:check-circle'));
-
-    const header = h('div', { style: { textAlign: 'center', marginBottom: '10px' } },
-      h('h3', { style: { margin: '0 0 2px', fontSize: '17px', fontWeight: '700' } }, 'Prüfen'),
-      h('div', { class: 'hint' }, 'Auswahl kontrollieren & speichern'));
-
-    const hasSim = activeChannels.some((c) => c.presence_simulation);
-    const hasPower = activeChannels.some((c) => c.power);
-    const hasEnergy = activeChannels.some((c) => c.energy);
-    const areaBadgeIcon = this.selectedAreaId ? this._getRoomIcon(this.selectedAreaId) : 'mdi:map-marker-off';
-
-    const previewCard = h('div', {
-      class: 'win11-preview-card',
-      style: { '--preview-color': cat.color },
-    },
-    h('div', { class: 'win11-preview-icon' }, icon(this.customIcon || cat.icon)),
-    h('div', { class: 'win11-preview-info' },
-      h('div', { class: 'win11-preview-name' }, this.customName || 'Gerät'),
-      h('div', { class: 'win11-preview-meta' },
-        h('span', { class: 'badge-tag category', style: { '--badge-cat-color': cat.color } }, icon(cat.icon), cat.name),
-        h('span', { class: 'badge-tag area' }, icon(areaBadgeIcon), areaName),
-        hasPower ? h('span', { class: 'badge-tag', style: { color: '#ffb74d' } }, icon('mdi:flash'), 'Leistung') : null,
-        hasEnergy ? h('span', { class: 'badge-tag', style: { color: '#66bb6a' } }, icon('mdi:lightning-bolt'), 'Energie') : null,
-        this.forceOwnRow ? h('span', { class: 'badge-tag' }, icon('mdi:view-agenda-outline'), 'Eigene Zeile') : null,
-        hasSim ? h('span', { class: 'badge-tag', style: { color: '#ce93d8' } }, icon('mdi:home-clock'), 'Simulation') : null)));
-
-    const syncCard = h('div', {
-      class: `feature-card${this.renameInHA ? ' active' : ''}`,
-      style: { '--feat-color': '#2196f3', cursor: 'pointer' },
-      ...(this.renameInHA ? { 'data-active': '' } : {}),
-      onClick: () => {
-        this.renameInHA = !this.renameInHA;
-        syncCard.toggleAttribute('data-active', this.renameInHA);
-        syncCard.classList.toggle('active', this.renameInHA);
-      },
-    },
-    h('div', { class: 'feature-icon' }, icon('mdi:home-assistant')),
-    h('div', { class: 'feature-info' },
-      h('div', { class: 'feature-title' }, 'HA-Synchronisierung'),
-      h('div', { class: 'feature-desc' }, 'Name & Raum in HA übernehmen')),
-    h('div', { class: 'switch-ui' }));
-
-    const syncAccordion = h('details', { class: 'adv-options' },
-      h('summary', {}, icon('mdi:cog-outline'), 'Optionen: HA-Sync'),
-      h('div', { class: 'adv-content' }, syncCard));
-
-    let hybridSection = null;
-    const d = this.selectedDevice;
-    if (this._activeHybridCfg) {
-      const masterCh = (this._activeHybridCfg.channels || [])[0];
-      const masterEid = masterCh?.master_entity_id || this.channels[0]?.entity_id;
-      const activeProtoRaw = masterEid ? this.hass?.states?.[masterEid]?.attributes?.active_transport : null;
-      const activeProto = String(activeProtoRaw || '').trim().toLowerCase();
-      const protoTxt = activeProto === 'zigbee' ? 'Zigbee' : activeProto === 'matter' ? 'Matter' : activeProto === 'wlan' ? 'WLAN' : 'Automatisch';
-      const globalPref = this.hybridSettings?.preferred_protocol || 'zigbee';
-      const globalLabel = globalPref === 'zigbee' ? 'Zigbee' : globalPref === 'matter' ? 'Matter' : 'WLAN';
-
-      const prefDd = new CustomDropdown({
-        options: [
-          { value: '', label: `Global (${globalLabel})`, icon: 'mdi:earth' },
-          { value: 'zigbee', label: 'Zigbee', icon: 'mdi:zigbee' },
-          { value: 'matter', label: 'Matter', icon: 'mdi:hub' },
-          { value: 'wlan', label: 'WLAN', icon: 'mdi:wifi' },
-        ],
-        value: this._hybridPreferredProtocol || '',
-        onChange: (val) => { this._hybridPreferredProtocol = val || ''; },
-      });
-      this._dropdowns.push(prefDd);
-
-      hybridSection = h('div', { style: { display: 'grid', gap: '8px', marginTop: '6px' } },
-        h('div', { class: 'row-card', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-            icon('mdi:swap-horizontal-bold'),
-            h('span', { style: { fontWeight: '600', fontSize: '13px' } }, 'Aktiver Funkweg')),
-          h('span', { class: 'badge-tag hybrid' }, protoTxt)),
-        h('details', { class: 'adv-options' },
-          h('summary', {}, icon('mdi:tune'), 'Hybrid-Optionen: Funkweg & Trennung'),
-          h('div', { class: 'adv-content', style: { display: 'grid', gap: '10px' } },
-            h('div', { class: 'field' }, 'Bevorzugter Funkweg', prefDd.el),
-            h('button', {
-              type: 'button',
-              class: 'btn danger small',
-              onClick: () => this._unpairHybrid(this._activeHybridCfg),
-            }, icon('mdi:link-off'), 'Hybrid-Verknüpfung trennen'))));
-    } else if (d && !d.isVirtualEntity && !isHybridMasterDevice(d) && this.configuredDevices?.[d.id]) {
-      hybridSection = h('div', { class: 'row-card', style: { marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
-        h('div', {},
-          h('div', { style: { fontWeight: '600', fontSize: '13px' } }, 'Multi-Protokoll-Erweiterung'),
-          h('div', { class: 'hint' }, '• Zweiten Funkweg (Zigbee/WLAN/Matter) verknüpfen')),
-        h('button', {
-          type: 'button',
-          class: 'btn secondary small',
-          onClick: () => this._openHybridModal({ baseDevice: d, baseConfig: this.configuredDevices[d.id] }),
-        }, icon('mdi:swap-horizontal-bold'), 'Als Hybrid erweitern'));
-    }
-
-    const channelSummary = this.channels.length > 1
-      ? h('div', { class: 'row-card', style: { marginTop: '8px' } },
-        h('div', { style: { fontWeight: '600', fontSize: '13px' } }, `Kanäle (${activeChannels.length})`),
-        h('div', { class: 'hint' }, activeChannels.map((c) => {
-          const cCat = DEVICE_CATEGORIES.find((catItem) => catItem.id === c.category);
-          return `• ${c.name} (${cCat?.name || c.category})`;
-        }).join('\n')))
-      : null;
-
-    const items = [
-      hero,
-      header,
-      previewCard,
-      channelSummary,
-      hybridSection,
-      syncAccordion,
-    ].filter(Boolean);
-
-    this.body.replaceChildren(...items);
   }
 
   // ═══════════════ POST-SAVE CELEBRATION ═══════════════
@@ -14294,6 +14236,7 @@ class AlarmPinModal {
     const attempt = this._code;
     this._code = '';
     this._syncDots();
+    this._errEl.style.color = 'var(--cd-secondary)';
     this._errEl.textContent = 'Prüfe PIN...';
     try {
       await this.hass.callService('alarm_control_panel', this.service, {
@@ -14309,6 +14252,7 @@ class AlarmPinModal {
       void this._dotsWrap.offsetWidth;
       this._dotsWrap.setAttribute('data-shake', '');
       const msg = String(err?.message || err || '');
+      this._errEl.style.color = '';
       this._errEl.textContent = /code|pin|invalid|wrong|unauth/i.test(msg)
         ? 'Falscher PIN-Code'
         : (msg || 'Aktion fehlgeschlagen');
@@ -14536,8 +14480,13 @@ class SecurityView {
               class: 'kpi-card',
               ...(editMode ? { 'data-edit-mode': '' } : {}),
               style: alarm ? { borderColor: '#ef4444', background: 'rgba(239,68,68,.22)' } : {},
-              onClick: () => {
-                if (editMode && s.device_id) { this.ctx?.onOpenDevice?.(s.device_id); return; }
+              onClick: (e) => {
+                if (editMode) {
+                  e.stopPropagation();
+                  if (s.device_id) this.ctx?.onOpenDevice?.(s.device_id);
+                  else this.ctx?.onOpenSettings?.('security');
+                  return;
+                }
                 moreInfo(this.el, s.entity_id);
               },
             },
@@ -14548,7 +14497,7 @@ class SecurityView {
                 unav ? 'Nicht verfügbar' : (alarm ? 'Rauch erkannt!' : 'OK · Kein Rauch')),
               s.area_name ? h('div', { class: 'kpi-sub' }, s.area_name) : null);
           }))
-        : h('div', { class: 'hint' }, '• Keine Rauchmelder eingerichtet\n• Im Assistenten hinzufügen')));
+        : h('div', { class: 'empty-hint' }, '• Keine Rauchmelder eingerichtet\n• Im Assistenten hinzufügen')));
 
     // 2. Kameraübersicht (configured cameras only)
     this._camObserver?.disconnect?.();
@@ -14573,34 +14522,37 @@ class SecurityView {
             const st = states[cam.entity_id];
             const pic = st?.attributes?.entity_picture || '';
             const unav = isUnavailable(st);
+            const fallbackNode = () => h('div', { class: 'empty', style: { padding: '24px' } }, icon('mdi:video-off'));
             const img = pic ? h('img', {
               alt: cam.name,
               'data-cam-img': '',
               'data-cam-id': cam.entity_id,
               src: `${pic}${pic.includes('?') ? '&' : '?'}_t=${tick}`,
               loading: 'lazy',
-            }) : h('div', { class: 'empty', style: { padding: '24px' } }, icon('mdi:video-off'));
+              onError: (ev) => ev.target.replaceWith(fallbackNode()),
+            }) : fallbackNode();
             const card = h('div', {
               class: 'camera-card',
               'data-cam-id': cam.entity_id,
               ...(editMode ? { 'data-edit-mode': '' } : {}),
-              onClick: () => {
+              onClick: (e) => {
                 if (editMode) {
+                  e.stopPropagation();
                   if (cam.device_id) { this.ctx?.onOpenDevice?.(cam.device_id); return; }
-                  this.ctx?.onOpenSettings?.();
+                  this.ctx?.onOpenSettings?.('security');
                   return;
                 }
                 moreInfo(this.el, cam.entity_id);
               },
             },
-              h('div', { class: 'camera-frame' }, unav ? h('div', { class: 'hint' }, 'Kamera offline') : img),
+              h('div', { class: 'camera-frame' }, unav ? h('div', { class: 'empty-hint', style: { margin: '8px' } }, 'Kamera offline') : img),
               h('div', { class: 'camera-foot' },
                 h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, cam.name),
                 h('span', { class: 'badge-tag' }, unav ? 'Offline' : 'Live')));
             this._camObserver?.observe?.(card);
             return card;
           }))
-        : h('div', { class: 'hint' }, '• Keine Kameras eingerichtet\n• Über Assistent oder Einstellungen konfigurieren')));
+        : h('div', { class: 'empty-hint' }, '• Keine Kameras eingerichtet\n• Über Assistent oder Einstellungen konfigurieren')));
 
     // 3. Alarmanlagenübersicht (configured alarm only, with PIN modal & modes)
     let alarmBody;
@@ -14670,8 +14622,8 @@ class SecurityView {
         h('div', { class: 'alarm-modes' }, ...actionButtons));
     } else {
       alarmBody = h('div', {
-        class: 'hint',
-        ...(editMode ? { 'data-edit-mode': '', onClick: () => this.ctx?.onOpenSettings?.() } : {}),
+        class: 'empty-hint',
+        ...(editMode ? { 'data-edit-mode': '', onClick: () => this.ctx?.onOpenSettings?.('security') } : {}),
       }, '• Keine Alarmanlage eingerichtet\n• In Einstellungen oder Assistent festlegen');
     }
     children.push(h('section', { class: 'subview-section' },
@@ -14702,7 +14654,7 @@ class SecurityView {
           ...critBat.map((b) => h('div', { class: 'kpi-card', onClick: () => moreInfo(this.el, b.id) },
             h('div', { class: 'kpi-top' }, icon('mdi:battery-alert'), h('span', {}, b.name)),
             h('div', { class: 'kpi-val', style: { fontSize: '16px', color: '#ef4444' } }, formatState(b.st)))))
-        : h('div', { class: 'hint' }, `• Keine Batterien unter oder gleich ${batThreshold} %`)));
+        : h('div', { class: 'empty-hint' }, `• Keine Batterien unter oder gleich ${batThreshold} %`)));
 
     this.el.replaceChildren(...children);
   }
@@ -14765,8 +14717,8 @@ class SolarView {
 
     flowSvg.append(this._flowPvHouse, this._flowPvBat, this._flowPvGrid, this._flowBatHouse, this._flowGridHouse);
 
-    const mkNode = (cx, cy, color, title, withSub = false) => {
-      const g = mkSvgEl('g');
+    const mkNode = (cx, cy, color, title, withSub = false, onNodeClick = null) => {
+      const g = mkSvgEl('g', { style: 'cursor: pointer' });
       const circle = mkSvgEl('circle', { cx, cy, r: 34, fill: 'rgba(128,128,128,0.14)', stroke: color, 'stroke-width': 2.2 });
       const lbl = mkSvgEl('text', { x: cx, y: cy - (withSub ? 11 : 6), 'text-anchor': 'middle', fill: 'currentColor', 'font-size': '9.5', 'font-weight': '600', opacity: '0.78' }, title);
       const val = mkSvgEl('text', { x: cx, y: cy + (withSub ? 4 : 9), 'text-anchor': 'middle', fill: color, 'font-size': '11', 'font-weight': '800' }, '0 W');
@@ -14776,30 +14728,38 @@ class SolarView {
         sub = mkSvgEl('text', { x: cx, y: cy + 17, 'text-anchor': 'middle', fill: color, 'font-size': '8.5', 'font-weight': '600', opacity: '0.88' }, '');
         g.append(sub);
       }
+      if (onNodeClick) {
+        g.addEventListener('click', (e) => {
+          if (this.ctx?.isEditMode?.()) return;
+          e.stopPropagation();
+          onNodeClick();
+        });
+      }
       flowSvg.append(g);
       return withSub ? { val, sub } : val;
     };
 
-    this._flowValPv = mkNode(210, 40, '#f59e0b', 'PV');
-    const batNodes = mkNode(68, 134, '#10b981', 'Batterie', true);
+    this._flowNodeIds = {};
+    this._flowValPv = mkNode(210, 40, '#f59e0b', 'PV', false, () => this._flowNodeIds.pv && moreInfo(this.el, this._flowNodeIds.pv));
+    const batNodes = mkNode(68, 134, '#10b981', 'Batterie', true, () => this._flowNodeIds.bat && moreInfo(this.el, this._flowNodeIds.bat));
     this._flowValBat = batNodes.val;
     this._flowSubBat = batNodes.sub;
-    this._flowValGrid = mkNode(352, 134, '#03a9f4', 'Netz');
-    this._flowValHouse = mkNode(210, 180, 'var(--primary-text-color, #e5e7eb)', 'Haus');
+    this._flowValGrid = mkNode(352, 134, '#03a9f4', 'Netz', false, () => this._flowNodeIds.grid && moreInfo(this.el, this._flowNodeIds.grid));
+    this._flowValHouse = mkNode(210, 180, 'var(--primary-text-color, #e5e7eb)', 'Haus', false, () => this._flowNodeIds.house && moreInfo(this.el, this._flowNodeIds.house));
 
     this._kpiWrap = h('div', { class: 'kpi-grid' });
     this._chartWrap = h('div', { class: 'solar-svg-wrap' },
       h('div', { class: 'hint' }, 'Lade 24h Solar-Verlauf...'));
     this._forecastWrap = h('div', { class: 'kpi-grid' });
 
-    this._flowSec = h('div', {
+    this._flowSec = h('section', {
       class: 'subview-section',
       onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
       h('div', { class: 'subview-section-title' }, icon('mdi:transmission-tower'), 'Energiefluss'),
       h('div', { class: 'solar-svg-wrap' }, flowSvg),
       this._kpiWrap);
-    this._chartSec = h('div', {
+    this._chartSec = h('section', {
       class: 'subview-section',
       onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
@@ -14807,7 +14767,7 @@ class SolarView {
         h('div', { class: 'subview-section-title' }, icon('mdi:chart-areaspline'), '24h Verlauf (PV & Haus)'),
         h('button', { type: 'button', class: 'btn secondary small', onClick: (e) => { e.stopPropagation(); this._loadHistory(true); } }, icon('mdi:refresh'), 'Aktualisieren')),
       this._chartWrap);
-    this._forecastSec = h('div', {
+    this._forecastSec = h('section', {
       class: 'subview-section',
       onClick: () => { if (this.ctx?.isEditMode?.()) this.ctx?.onOpenSettings?.('solar'); },
     },
@@ -14993,6 +14953,12 @@ class SolarView {
     const socVal = soc ? `${Math.round(_num(soc))}%` : '—';
 
     // Patch flow SVG nodes in-place without rebuilding DOM
+    this._flowNodeIds = {
+      pv: pv?.entity_id || null,
+      bat: soc?.entity_id || chg?.entity_id || dis?.entity_id || null,
+      grid: (expW > 10 ? exp : imp)?.entity_id || imp?.entity_id || exp?.entity_id || null,
+      house: house?.entity_id || null,
+    };
     this._flowValPv.textContent = _fmtWatts(pvW);
     this._flowValBat.textContent = socVal;
     if (this._flowSubBat) {
@@ -15036,7 +15002,7 @@ class SolarView {
         h('div', { class: 'kpi-top' }, icon(k.icon), h('span', {}, k.label)),
         h('div', { class: 'kpi-val' }, k.val),
         k.sub ? h('div', { class: 'kpi-sub' }, k.sub) : null))
-      : [h('div', { class: 'empty-hint' }, '• Keine Solar-Sensoren konfiguriert\n• Sensoren in Einstellungen → Solar hinterlegen')]));
+      : [h('div', { class: 'empty-hint', style: { gridColumn: '1 / -1' } }, '• Keine Solar-Sensoren konfiguriert\n• Sensoren in Einstellungen → Solar hinterlegen')]));
 
     const totalNow = _num(wNow) + _num(eNow);
     const totalToday = _num(wToday) + _num(eToday);
@@ -15065,7 +15031,7 @@ class SolarView {
           h('div', { class: 'kpi-sub' }, `Heute ${_num(eToday).toFixed(1)} kWh${ePeak ? ` · Peak ${ePeak.state}` : ''}`))] : []),
       );
     } else {
-      fCards.push(h('div', { class: 'hint' }, '• Keine Solarprognose-Sensoren konfiguriert'));
+      fCards.push(h('div', { class: 'empty-hint', style: { gridColumn: '1 / -1' } }, '• Keine Solarprognose-Sensoren konfiguriert'));
     }
     this._forecastWrap.replaceChildren(...fCards);
 
@@ -15355,10 +15321,24 @@ class BlindsView {
     const blocks = [];
     if (uncfgList.length) {
       blocks.push(h('div', { class: 'log-list' },
-        h('div', { class: 'section-label' }, 'Noch nicht eingerichtet'),
-        ...uncfgList.slice(0, 12).map((b) => h('div', { class: 'log-row' },
-          h('span', { class: 'log-row-main' }, b.name || b.entity_id || String(b)),
-          h('span', { class: 'log-row-time' }, 'Offen')))));
+        h('div', { class: 'section-label' }, `Noch nicht eingerichtet (${uncfgList.length})`),
+        ...uncfgList.slice(0, 12).map((b) => {
+          const eid = b.entity_id || '';
+          return h('div', {
+            class: 'log-row',
+            style: eid ? { cursor: 'pointer' } : {},
+            onClick: (e) => {
+              if (!eid) return;
+              e.stopPropagation();
+              moreInfo(this.el, eid);
+            },
+          },
+            h('span', { class: 'log-row-main' }, b.name || eid || String(b)),
+            h('span', { class: 'log-row-time' }, 'Offen'));
+        }),
+        uncfgList.length > 12
+          ? h('div', { class: 'hint', style: { padding: '4px 6px' } }, `… und ${uncfgList.length - 12} weitere ohne Zeitplan`)
+          : null));
     }
     this._setupLists.replaceChildren(...blocks);
   }
@@ -15633,8 +15613,8 @@ class AutoView {
     this._bmwKpiGrid = h('div', { class: 'kpi-grid' });
     this._bmwControls = h('div', { class: 'alarm-modes' });
     this._bmwOther = h('div', { class: 'log-list' });
-    this._bmwDetails = h('details', {},
-      h('summary', { style: { cursor: 'pointer', fontSize: '12px', fontWeight: '600', color: 'var(--cd-secondary)', padding: '4px 0' } }, 'Alle Fahrzeugsensoren'),
+    this._bmwDetails = h('details', { class: 'adv-options' },
+      h('summary', {}, icon('mdi:format-list-bulleted'), 'Alle Fahrzeugsensoren'),
       this._bmwOther);
 
     this._bmwSec = h('section', {
@@ -15725,8 +15705,9 @@ class AutoView {
     if (!ids.length) {
       this._bmwKpiGrid.replaceChildren(h('div', {
         class: 'empty-hint',
-        ...(editMode ? { 'data-edit-mode': '', onClick: () => this.ctx?.onOpenSettings?.() } : {}),
-      }, 'Keine Fahrzeug-Entitäten konfiguriert.'));
+        style: { gridColumn: '1 / -1' },
+        ...(editMode ? { 'data-edit-mode': '', onClick: (e) => { e.stopPropagation(); this.ctx?.onOpenSettings?.('auto'); } } : {}),
+      }, '• Keine Fahrzeug-Entitäten konfiguriert\n• In Einstellungen → Navigation & Design → Auto hinterlegen'));
       this._bmwControls.replaceChildren();
       this._bmwDetails.hidden = true;
       return;
@@ -15736,25 +15717,31 @@ class AutoView {
     const primary = [...kpis, ...trackers].slice(0, 8);
     if (!primary.length) primary.push(...other.slice(0, 4).map((s) => s));
 
-    this._bmwKpiGrid.replaceChildren(...primary.map((st) => h('div', {
-      class: 'kpi-card',
-      ...(editMode ? { 'data-edit-mode': '' } : {}),
-      style: { '--kpi-color': isUnavailable(st) ? '#64748b' : '#3b82f6' },
-      onClick: () => {
-        if (editMode) {
-          const did = e2d[st.entity_id];
-          if (did) this.ctx?.onOpenDevice?.(did);
-          else this.ctx?.onOpenSettings?.();
-          return;
-        }
-        moreInfo(this.el, st.entity_id);
+    this._bmwKpiGrid.replaceChildren(...primary.map((st) => {
+      const subTxt = isUnavailable(st)
+        ? 'Nicht verfügbar'
+        : (st.attributes?.device_class ? formatState(st) : 'Live');
+      return h('div', {
+        class: 'kpi-card',
+        ...(editMode ? { 'data-edit-mode': '' } : {}),
+        style: { '--kpi-color': isUnavailable(st) ? '#64748b' : '#3b82f6' },
+        onClick: (e) => {
+          if (editMode) {
+            e.stopPropagation();
+            const did = e2d[st.entity_id];
+            if (did) this.ctx?.onOpenDevice?.(did);
+            else this.ctx?.onOpenSettings?.('auto');
+            return;
+          }
+          moreInfo(this.el, st.entity_id);
+        },
       },
-    },
-      h('div', { class: 'kpi-top' },
-        icon(st.attributes?.icon || 'mdi:car-info'),
-        h('span', {}, st.attributes?.friendly_name || st.entity_id)),
-      h('div', { class: 'kpi-val' }, formatState(st)),
-      h('div', { class: 'kpi-sub' }, st.entity_id))));
+        h('div', { class: 'kpi-top' },
+          icon(st.attributes?.icon || 'mdi:car-info'),
+          h('span', {}, st.attributes?.friendly_name || st.entity_id)),
+        h('div', { class: 'kpi-val' }, formatState(st)),
+        h('div', { class: 'kpi-sub' }, subTxt));
+    }));
 
     this._bmwControls.replaceChildren(...controls.map((st) => {
       const dom = st.entity_id.split('.')[0];
@@ -15864,6 +15851,7 @@ class Printer3DView {
     this.ctx = ctx || null;
     this._destroyed = false;
     this._lastSig = '';
+    this._dropdowns = [];
 
     this.el = h('div', { class: 'subview-page', style: { '--view-color': '#10b981' } });
     this._buildShell();
@@ -15872,6 +15860,12 @@ class Printer3DView {
 
   destroy() {
     this._destroyed = true;
+    this._clearDropdowns();
+  }
+
+  _clearDropdowns() {
+    for (const dd of (this._dropdowns || [])) dd?.destroy?.();
+    this._dropdowns = [];
   }
 
   _lightId() {
@@ -15908,10 +15902,14 @@ class Printer3DView {
         this._lightBtn));
 
     // Print Status Hero
-    this._jobTitleEl = h('div', { style: { fontSize: '16px', fontWeight: '700' } }, 'Standby');
+    this._jobTitleEl = h('div', { style: { fontSize: '16px', fontWeight: '700', minWidth: '0', flex: '1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Standby');
     this._stepBadgeEl = h('span', { class: 'badge-chip' }, 'Bereit');
-    this._progressValEl = h('span', { style: { fontSize: '20px', fontWeight: '800', fontVariantNumeric: 'tabular-nums' } }, '0 %');
+    this._progressValEl = h('span', { style: { fontSize: '20px', fontWeight: '800', fontVariantNumeric: 'tabular-nums', flex: 'none' } }, '0 %');
     this._progressFillEl = h('div', { class: 'progress-bar-fill', style: { width: '0%', background: '#10b981' } });
+    this._progressTrackEl = h('div', { class: 'progress-bar-track' }, this._progressFillEl);
+    this._jobHeaderRowEl = h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minWidth: '0' } },
+      this._jobTitleEl,
+      this._progressValEl);
     this._heroKpiGrid = h('div', { class: 'kpi-grid' });
 
     this._statusSec = h('section', {
@@ -15921,10 +15919,8 @@ class Printer3DView {
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:cube-scan'), 'Druckstatus'),
         this._stepBadgeEl),
-      h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' } },
-        this._jobTitleEl,
-        this._progressValEl),
-      h('div', { class: 'progress-bar-track' }, this._progressFillEl),
+      this._jobHeaderRowEl,
+      this._progressTrackEl,
       this._heroKpiGrid);
 
     // Controls Section (Fan, Speed, Nozzle & Bed Target Temps, Action buttons)
@@ -16023,6 +16019,24 @@ class Printer3DView {
     const nozzleSize = this._knownState(states, 'nozzleSize');
     const nozzleType = this._knownState(states, 'nozzleType');
 
+    if (!ids.length) {
+      this._subEl.textContent = 'Kein 3D-Drucker konfiguriert';
+      this._stepBadgeEl.textContent = 'Nicht eingerichtet';
+      this._stepBadgeEl.style.color = 'var(--cd-secondary)';
+      this._jobHeaderRowEl.hidden = true;
+      this._progressTrackEl.hidden = true;
+      this._heroKpiGrid.replaceChildren(h('div', { class: 'empty-hint', style: { gridColumn: '1 / -1' } },
+        '• Kein 3D-Drucker konfiguriert\n• In Einstellungen → Navigation & Design → 3D-Drucker einrichten'));
+      this._ctrlSec.hidden = true;
+      this._detailsSec.hidden = true;
+      return;
+    }
+
+    this._jobHeaderRowEl.hidden = false;
+    this._progressTrackEl.hidden = false;
+    this._ctrlSec.hidden = false;
+    this._detailsSec.hidden = false;
+
     const stepRaw = stepSt ? String(stepSt.state) : 'offline';
     const isOffline = !stepSt || isUnavailable(stepSt) || stepRaw === 'offline';
     const pct = Math.max(0, Math.min(100, numeric(progSt) ?? 0));
@@ -16065,15 +16079,16 @@ class Printer3DView {
   }
 
   _renderControls(states, ids) {
+    this._clearDropdowns();
     const rows = [];
 
     const fan = this._knownState(states, 'fan');
     if (fan) {
       const isOn = fan.state === 'on';
-      rows.push(h('div', { class: 'log-row', style: { padding: '10px 12px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
+      rows.push(h('div', { class: 'log-row', style: { padding: '10px 12px', flexWrap: 'wrap', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '140px', flex: '1 1 160px' } },
           icon('mdi:fan'),
-          h('span', { class: 'log-row-main' }, 'Druckkopflüfter')),
+          h('span', { class: 'log-row-main', style: { whiteSpace: 'normal', lineHeight: '1.25' } }, 'Druckkopflüfter')),
         h('button', {
           type: 'button', class: `btn sm${isOn ? ' primary' : ''}`,
           disabled: isUnavailable(fan),
@@ -16083,26 +16098,27 @@ class Printer3DView {
 
     const speed = this._knownState(states, 'speedSelect');
     if (speed && Array.isArray(speed.attributes?.options)) {
-      const sel = h('select', {
-        class: 'text-input',
-        style: { width: 'auto', minWidth: '130px' },
-        disabled: isUnavailable(speed),
-        onChange: (e) => {
+      const dd = new CustomDropdown({
+        options: speed.attributes.options.map((opt) => ({ value: opt, label: opt })),
+        value: speed.state || speed.attributes.options[0] || '',
+        placeholder: 'Geschwindigkeit',
+        onChange: (val) => {
+          if (isUnavailable(speed)) return;
           this.hass?.callService('select', 'select_option', {
             entity_id: speed.entity_id,
-            option: e.target.value,
+            option: val,
           });
         },
-      }, ...speed.attributes.options.map((opt) => {
-        const o = h('option', { value: opt }, opt);
-        if (opt === speed.state) o.selected = true;
-        return o;
-      }));
-      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
+      });
+      dd.el.setAttribute('data-p3d-speed', '');
+      dd.el.style.minWidth = '150px';
+      dd.el.style.flex = '0 1 180px';
+      this._dropdowns.push(dd);
+      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px', flexWrap: 'wrap', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '140px', flex: '1 1 160px' } },
           icon('mdi:speedometer'),
-          h('span', { class: 'log-row-main' }, 'Druckgeschwindigkeit')),
-        sel));
+          h('span', { class: 'log-row-main', style: { whiteSpace: 'normal', lineHeight: '1.25' } }, 'Druckgeschwindigkeit')),
+        dd.el));
     }
 
     for (const [key, label, ic] of [
@@ -16121,14 +16137,14 @@ class Printer3DView {
         const clamped = Math.max(min, Math.min(max, v));
         this.hass?.callService('number', 'set_value', { entity_id: id, value: clamped });
       };
-      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
+      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px', flexWrap: 'wrap', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '140px', flex: '1 1 160px' } },
           icon(ic),
-          h('span', { class: 'log-row-main' }, label)),
-        h('div', { class: 'tile-btns' },
-          h('button', { type: 'button', class: 'mini-btn', disabled: isUnavailable(st), onClick: () => setVal(cur - step) }, icon('mdi:minus')),
+          h('span', { class: 'log-row-main', style: { whiteSpace: 'normal', lineHeight: '1.25' } }, label)),
+        h('div', { class: 'tile-btns', style: { alignItems: 'center', marginLeft: 'auto' } },
+          h('button', { type: 'button', class: 'mini-btn', 'aria-label': `${label} verringern`, disabled: isUnavailable(st), onClick: () => setVal(cur - step) }, icon('mdi:minus')),
           h('span', { style: { minWidth: '52px', textAlign: 'center', fontWeight: '700', fontSize: '12px' } }, `${cur} ${unit}`),
-          h('button', { type: 'button', class: 'mini-btn', disabled: isUnavailable(st), onClick: () => setVal(cur + step) }, icon('mdi:plus')))));
+          h('button', { type: 'button', class: 'mini-btn', 'aria-label': `${label} erhöhen`, disabled: isUnavailable(st), onClick: () => setVal(cur + step) }, icon('mdi:plus')))));
     }
 
     // Discovered printer button controls (Pause/Resume/Stop)
@@ -16352,8 +16368,8 @@ class MoreView {
       },
         h('div', { class: 'more-tile-icon' }, icon('mdi:cog-outline')),
         h('div', { style: { minWidth: '0', flex: '1' } },
-          h('div', { style: { fontSize: '14px', fontWeight: '700' } }, 'Einstellungen'),
-          h('div', { style: { fontSize: '11.5px', color: 'var(--cd-secondary)' } }, 'Räume, Kacheln & Menü')),
+          h('div', { style: { fontSize: '14px', fontWeight: '700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Einstellungen'),
+          h('div', { style: { fontSize: '11.5px', color: 'var(--cd-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Räume, Kacheln & Menü')),
         icon('mdi:chevron-right')));
     }
 
@@ -16466,7 +16482,7 @@ class MoreView {
     const wst = wId ? states[wId] : null;
     if (wst) {
       const wTemp = wst.attributes?.temperature;
-      const cond = _WEATHER_DE[wst.state] || wst.state;
+      const cond = _WEATHER_DE[wst.state] || (isUnavailable(wst) ? 'Nicht verfügbar' : wst.state);
       const unit = this.hass?.config?.unit_system?.temperature || '°C';
       cards.push(h('div', {
         class: 'kpi-card', style: { '--kpi-color': '#38bdf8' },
@@ -16666,10 +16682,11 @@ class MoreView {
       const btn = h('button', {
         type: 'button',
         class: 'filter-chip',
-        onClick: () => {
+        onClick: (e) => {
+          e.stopPropagation();
           this._batFilter = k;
           this._lastSig = '';
-          this.update(this.hass, this.config, this.user, this.isAdmin);
+          this.update(this.hass, this.layout, this.config, this.ctx);
         },
       }, lbl);
       if (this._batFilter === k) btn.setAttribute('data-active', '');
@@ -16686,6 +16703,7 @@ class MoreView {
       return;
     }
 
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._batList.replaceChildren(...filtered.map((b) => {
       const pct = b.pct;
       const col = _moreBatColor(pct);
@@ -16699,7 +16717,11 @@ class MoreView {
                 : 'mdi:battery';
       return h('div', {
         class: 'log-row', style: { cursor: 'pointer' },
-        onClick: () => moreInfo(this.el, b.id),
+        onClick: (e) => {
+          if (editMode) return;
+          e.stopPropagation();
+          moreInfo(this.el, b.id);
+        },
       },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
           h('span', { style: { color: col, display: 'inline-flex', flex: 'none' } }, icon(batIcon)),
@@ -17211,9 +17233,9 @@ class CompanionDashboardPanel extends HTMLElement {
             title: label,
             'aria-label': label,
             style: {
-              width: '40px',
-              height: '40px',
-              minWidth: '40px',
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
               borderRadius: '50%',
               border: '0',
               background: 'transparent',
@@ -17222,7 +17244,10 @@ class CompanionDashboardPanel extends HTMLElement {
               display: 'inline-grid',
               placeItems: 'center',
               padding: '0',
+              transition: 'background .15s, transform .12s',
             },
+            onPointerenter: (e) => { if (e.pointerType !== 'touch' && !btn.hasAttribute('data-active')) btn.style.background = 'rgba(128,128,128,.16)'; },
+            onPointerleave: () => { if (!btn.hasAttribute('data-active')) btn.style.background = 'transparent'; },
             onClick,
           }, icon(ic));
           return btn;
@@ -17259,9 +17284,9 @@ class CompanionDashboardPanel extends HTMLElement {
           h('button', {
             type: 'button',
             style: {
-              padding: '4px 12px',
-              minHeight: '26px',
-              borderRadius: '14px',
+              padding: '6px 14px',
+              minHeight: '32px',
+              borderRadius: '16px',
               border: '0',
               background: 'var(--primary-color, #03a9f4)',
               color: '#fff',
@@ -17740,7 +17765,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
     // Greeting + badges
     this._greeting = h('h1', {});
-    this._badges = new Badges(config.badges, user, (target) => this._navigate(target), { layout, config });
+    this._badges = new Badges(config.badges, user, (target) => this._navigate(target), { layout, config, presets: ctx.presets });
 
     // Smoke alert banner right under status badges (configured smoke detectors only)
     this._smoke = new SmokeAlerts({
@@ -17812,7 +17837,7 @@ class CompanionDashboardPanel extends HTMLElement {
     const isAdmin = !!this._data?.user?.is_admin;
     return h('div', { class: 'card empty' },
       icon('mdi:devices'),
-      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--primary-text-color)' } }, 'Keine Geräte eingerichtet'),
+      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--cd-text)' } }, 'Keine Geräte eingerichtet'),
       h('div', { class: 'hint' }, '• Einrichtung über + oben rechts\n• Räume aus Home Assistant\n• Zusatz-Kacheln in Einstellungen'),
       isAdmin ? h('div', { style: { marginTop: '16px' } },
         h('button', { class: 'btn primary', onClick: () => this._openWizard() }, icon('mdi:plus-circle-outline'), 'Gerät einrichten')) : null);
@@ -17822,11 +17847,11 @@ class CompanionDashboardPanel extends HTMLElement {
     const missing = /unknown_command|not found|unknown command/i.test(String(err?.code || err?.message || err));
     this._content.replaceChildren(h('div', { class: 'card empty' },
       icon('mdi:alert-circle-outline'),
-      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--primary-text-color)' } }, 'Dashboard nicht verfügbar'),
+      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--cd-text)' } }, 'Dashboard nicht verfügbar'),
       h('div', { class: 'hint' }, missing
         ? '• Companion-Backend aktualisieren\n• Home Assistant neu starten'
         : `• ${err?.message || 'Unbekannter Fehler'}\n• Verbindung prüfen`),
-      h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => this._load() }, 'Erneut versuchen'))));
+      h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => this._load() }, icon('mdi:refresh'), 'Erneut versuchen'))));
   }
 
   // ── state updates (coalesced to one per frame) ──

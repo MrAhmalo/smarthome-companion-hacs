@@ -91,6 +91,10 @@ export class CustomDropdown {
           this.toggle();
         } else if (e.key === 'Escape') {
           this.close();
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (!this.isOpen) this.open();
+          this.listContainer?.querySelector('.cdd-item')?.focus();
         }
       },
     }, this.iconEl, this.textEl, this.chevron);
@@ -110,6 +114,13 @@ export class CustomDropdown {
         if (e.key === 'Escape') {
           e.stopPropagation();
           this.close();
+          this.box.focus();
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.listContainer?.querySelector('.cdd-item')?.focus();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          this.listContainer?.querySelector('.cdd-item')?.click();
         }
       },
     });
@@ -219,12 +230,36 @@ export class CustomDropdown {
 
       return h('div', {
         class: `cdd-item${isSelected ? ' selected' : ''}`,
+        role: 'option',
+        tabindex: '0',
+        'aria-selected': String(isSelected),
         onClick: (e) => {
           e.stopPropagation();
           this.value = opt.value;
           this._updateSelected();
           this.close();
           this.onChange?.(opt.value);
+        },
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            this.value = opt.value;
+            this._updateSelected();
+            this.close();
+            this.onChange?.(opt.value);
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            this.close();
+            this.box.focus();
+          } else if (e.key === 'ArrowDown' && e.currentTarget.nextElementSibling) {
+            e.preventDefault();
+            e.currentTarget.nextElementSibling.focus();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (e.currentTarget.previousElementSibling) e.currentTarget.previousElementSibling.focus();
+            else if (this.searchable) this.searchInput.focus();
+          }
         },
       }, iconWrap, labelWrap, checkWrap);
     });

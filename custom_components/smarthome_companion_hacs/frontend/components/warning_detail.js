@@ -68,7 +68,7 @@ export class WarningDetailView {
   }
 
   _build() {
-    this.regionEl = h('div', { style: { fontSize: '12px', color: 'var(--cd-secondary)' } });
+    this.regionEl = h('div', { class: 'warning-detail-region' });
     this.countBadge = h('div', { class: 'warning-detail-count' }, '0 Warnungen');
 
     this.header = h('div', { class: 'warning-detail-head' },
@@ -129,7 +129,7 @@ export class WarningDetailView {
           `Stufe ${lvl} · ${lvlName}`),
         (start || end) ? h('span', { class: 'warning-time' },
           icon('mdi:clock-outline'),
-          `Zeitraum: ${start}${end ? ` – ${end}` : ''}`) : null
+          `Zeitraum: ${start && end ? `${start} – ${end}` : (start || end)}`) : null
       );
 
       const cardChildren = [

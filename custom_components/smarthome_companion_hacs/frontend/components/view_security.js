@@ -215,6 +215,7 @@ class AlarmPinModal {
     const attempt = this._code;
     this._code = '';
     this._syncDots();
+    this._errEl.style.color = 'var(--cd-secondary)';
     this._errEl.textContent = 'Prüfe PIN...';
     try {
       await this.hass.callService('alarm_control_panel', this.service, {
@@ -230,6 +231,7 @@ class AlarmPinModal {
       void this._dotsWrap.offsetWidth;
       this._dotsWrap.setAttribute('data-shake', '');
       const msg = String(err?.message || err || '');
+      this._errEl.style.color = '';
       this._errEl.textContent = /code|pin|invalid|wrong|unauth/i.test(msg)
         ? 'Falscher PIN-Code'
         : (msg || 'Aktion fehlgeschlagen');
@@ -458,8 +460,13 @@ export class SecurityView {
               class: 'kpi-card',
               ...(editMode ? { 'data-edit-mode': '' } : {}),
               style: alarm ? { borderColor: '#ef4444', background: 'rgba(239,68,68,.22)' } : {},
-              onClick: () => {
-                if (editMode && s.device_id) { this.ctx?.onOpenDevice?.(s.device_id); return; }
+              onClick: (e) => {
+                if (editMode) {
+                  e.stopPropagation();
+                  if (s.device_id) this.ctx?.onOpenDevice?.(s.device_id);
+                  else this.ctx?.onOpenSettings?.('security');
+                  return;
+                }
                 moreInfo(this.el, s.entity_id);
               },
             },
@@ -470,7 +477,7 @@ export class SecurityView {
                 unav ? 'Nicht verfügbar' : (alarm ? 'Rauch erkannt!' : 'OK · Kein Rauch')),
               s.area_name ? h('div', { class: 'kpi-sub' }, s.area_name) : null);
           }))
-        : h('div', { class: 'hint' }, '• Keine Rauchmelder eingerichtet\n• Im Assistenten hinzufügen')));
+        : h('div', { class: 'empty-hint' }, '• Keine Rauchmelder eingerichtet\n• Im Assistenten hinzufügen')));
 
     // 2. Kameraübersicht (configured cameras only)
     this._camObserver?.disconnect?.();
@@ -495,34 +502,37 @@ export class SecurityView {
             const st = states[cam.entity_id];
             const pic = st?.attributes?.entity_picture || '';
             const unav = isUnavailable(st);
+            const fallbackNode = () => h('div', { class: 'empty', style: { padding: '24px' } }, icon('mdi:video-off'));
             const img = pic ? h('img', {
               alt: cam.name,
               'data-cam-img': '',
               'data-cam-id': cam.entity_id,
               src: `${pic}${pic.includes('?') ? '&' : '?'}_t=${tick}`,
               loading: 'lazy',
-            }) : h('div', { class: 'empty', style: { padding: '24px' } }, icon('mdi:video-off'));
+              onError: (ev) => ev.target.replaceWith(fallbackNode()),
+            }) : fallbackNode();
             const card = h('div', {
               class: 'camera-card',
               'data-cam-id': cam.entity_id,
               ...(editMode ? { 'data-edit-mode': '' } : {}),
-              onClick: () => {
+              onClick: (e) => {
                 if (editMode) {
+                  e.stopPropagation();
                   if (cam.device_id) { this.ctx?.onOpenDevice?.(cam.device_id); return; }
-                  this.ctx?.onOpenSettings?.();
+                  this.ctx?.onOpenSettings?.('security');
                   return;
                 }
                 moreInfo(this.el, cam.entity_id);
               },
             },
-              h('div', { class: 'camera-frame' }, unav ? h('div', { class: 'hint' }, 'Kamera offline') : img),
+              h('div', { class: 'camera-frame' }, unav ? h('div', { class: 'empty-hint', style: { margin: '8px' } }, 'Kamera offline') : img),
               h('div', { class: 'camera-foot' },
                 h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, cam.name),
                 h('span', { class: 'badge-tag' }, unav ? 'Offline' : 'Live')));
             this._camObserver?.observe?.(card);
             return card;
           }))
-        : h('div', { class: 'hint' }, '• Keine Kameras eingerichtet\n• Über Assistent oder Einstellungen konfigurieren')));
+        : h('div', { class: 'empty-hint' }, '• Keine Kameras eingerichtet\n• Über Assistent oder Einstellungen konfigurieren')));
 
     // 3. Alarmanlagenübersicht (configured alarm only, with PIN modal & modes)
     let alarmBody;
@@ -592,8 +602,8 @@ export class SecurityView {
         h('div', { class: 'alarm-modes' }, ...actionButtons));
     } else {
       alarmBody = h('div', {
-        class: 'hint',
-        ...(editMode ? { 'data-edit-mode': '', onClick: () => this.ctx?.onOpenSettings?.() } : {}),
+        class: 'empty-hint',
+        ...(editMode ? { 'data-edit-mode': '', onClick: () => this.ctx?.onOpenSettings?.('security') } : {}),
       }, '• Keine Alarmanlage eingerichtet\n• In Einstellungen oder Assistent festlegen');
     }
     children.push(h('section', { class: 'subview-section' },
@@ -624,7 +634,7 @@ export class SecurityView {
           ...critBat.map((b) => h('div', { class: 'kpi-card', onClick: () => moreInfo(this.el, b.id) },
             h('div', { class: 'kpi-top' }, icon('mdi:battery-alert'), h('span', {}, b.name)),
             h('div', { class: 'kpi-val', style: { fontSize: '16px', color: '#ef4444' } }, formatState(b.st)))))
-        : h('div', { class: 'hint' }, `• Keine Batterien unter oder gleich ${batThreshold} %`)));
+        : h('div', { class: 'empty-hint' }, `• Keine Batterien unter oder gleich ${batThreshold} %`)));
 
     this.el.replaceChildren(...children);
   }

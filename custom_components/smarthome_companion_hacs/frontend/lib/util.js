@@ -498,9 +498,16 @@ export function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForced
 
   const name = lockInfo?.name || spec?.name || spec?.entity_id || 'Gerät';
   const threshold = lockInfo?.threshold ?? spec?.power_lock?.watts ?? '';
-  const msg = lockInfo?.reason === 'sensor_unavailable'
+  const powerEid = lockInfo?.powerEntityId || spec?.power || null;
+  const energyEid = spec?.energy || null;
+  const energySt = energyEid ? hass?.states?.[energyEid] : null;
+  const energyVal = energySt && !isUnavailable(energySt) && Number.isFinite(Number(energySt.state))
+    ? `${Math.round(Number(energySt.state) * 100) / 100} ${energySt.attributes?.unit_of_measurement || 'kWh'}`
+    : null;
+  const baseMsg = lockInfo?.reason === 'sensor_unavailable'
     ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (n. V.).`
     : `„${name}“ verbraucht aktuell ${lockInfo?.watts ?? '?'} W und überschreitet das Limit von ${threshold} W. Das Ausschalten ist gesperrt.`;
+  const msg = energyVal ? `${baseMsg}\nGesamtverbrauch: ${energyVal}` : baseMsg;
 
   return new Promise((resolve) => {
     let settled = false;
@@ -535,6 +542,17 @@ export function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForced
       },
     }, 'Trotzdem ausschalten');
 
+    const historyBtn = powerEid
+      ? h('button', {
+        type: 'button',
+        class: 'btn secondary small',
+        onClick: () => {
+          finish(false);
+          moreInfo(anchorOrRoot, powerEid);
+        },
+      }, icon('mdi:chart-line'), ' Verlauf (Watt)')
+      : null;
+
     const closeBtn = h('button', {
       type: 'button',
       class: 'btn primary',
@@ -548,14 +566,15 @@ export function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForced
       'aria-label': 'Ausschalten gesperrt',
     },
       h('div', { class: 'dialog-head' },
-        icon('mdi:shield-lock-outline'),
+        h('div', { class: 'dialog-head-icon', style: { color: '#f59e0b', background: 'rgba(245, 158, 11, 0.16)' } },
+          icon('mdi:shield-lock-outline')),
         h('h2', {}, 'Ausschalten gesperrt'),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', onClick: () => finish(false) }, icon('mdi:close'))),
-      h('div', { class: 'dialog-body' },
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => finish(false) }, icon('mdi:close'))),
+      h('div', { class: 'dialog-body confirm-modal-body' },
         h('div', { class: 'confirm-modal-msg' }, msg)),
       h('div', { class: 'dialog-foot', style: { justifyContent: 'space-between', alignItems: 'center' } },
         forceLink,
-        closeBtn));
+        h('div', { class: 'dialog-foot-actions' }, historyBtn, closeBtn)));
 
     overlayEl = h('div', {
       class: 'overlay',

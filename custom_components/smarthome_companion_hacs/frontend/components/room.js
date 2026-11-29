@@ -96,7 +96,6 @@ export class GroupedCoverTile {
     this.iconEl = icon('mdi:window-shutter');
     this.iconBtn = h('button', {
       class: 'tile-icon',
-      style: { color: '#9c27b0', background: 'rgba(156, 39, 176, 0.18)' },
       onClick: (e) => {
         e.stopPropagation();
         if (this.ctx?.isEditMode?.()) {

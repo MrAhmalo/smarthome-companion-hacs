@@ -1,4 +1,4 @@
-import { h, icon, domainOf } from '../lib/util.js';
+import { h, icon, domainOf, stateLabel } from '../lib/util.js';
 
 export const DEVICE_CATEGORIES = [
   { id: 'leuchte', name: 'Leuchte', icon: 'mdi:lightbulb', color: '#ffc107', desc: 'Lampen, Spots & LED' },
@@ -401,6 +401,8 @@ export function createWizardDeviceElements({
       const isChChecked = !!selectedIds?.has(chKey);
       const chName = e.name || e.original_name || e.entity_id;
       const isLight = domainOf(e.entity_id) === 'light';
+      const chSt = hass?.states?.[e.entity_id];
+      const chStateTxt = chSt ? stateLabel(hass, chSt) : null;
       return h('div', {
         class: 'device-channel-row',
         ...(isChChecked ? { 'data-selected': '' } : {}),
@@ -416,7 +418,8 @@ export function createWizardDeviceElements({
       icon(isLight ? 'mdi:lightbulb' : 'mdi:power-plug'),
       h('div', { class: 'device-channel-info' },
         h('div', { class: 'device-channel-name' }, chName),
-        h('div', { class: 'device-channel-meta' }, e.entity_id)));
+        h('div', { class: 'device-channel-meta' }, e.entity_id)),
+      chStateTxt ? h('span', { class: 'badge-tag', style: { flex: 'none' } }, chStateTxt) : null);
     });
     return [mainCard, h('div', { class: 'device-channels-wrap' }, ...channelRows)];
   }

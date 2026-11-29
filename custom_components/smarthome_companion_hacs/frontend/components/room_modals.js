@@ -54,42 +54,44 @@ export class SensorConflictModal {
       },
     }, icon('mdi:check'), 'Übernehmen');
 
+    const closeConflict = () => {
+      if (this._onKeyDown) {
+        document.removeEventListener('keydown', this._onKeyDown);
+        this._onKeyDown = null;
+      }
+      this.destroy();
+      this.onCancel?.();
+    };
+    this._onKeyDown = (e) => {
+      if (e.key === 'Escape') closeConflict();
+    };
+    document.addEventListener('keydown', this._onKeyDown);
+
     this.el = h('div', {
       class: 'overlay',
       onClick: (e) => {
-        if (e.target === this.el) {
-          this.destroy();
-          this.onCancel?.();
-        }
+        if (e.target === this.el) closeConflict();
       },
     },
-    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-label': 'Mehrere Raumsensoren erkannt' },
+    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mehrere Raumsensoren erkannt' },
       h('div', { class: 'dialog-head' },
-        icon('mdi:thermometer-lines'),
+        h('div', { class: 'dialog-head-icon' }, icon('mdi:thermometer-lines')),
         h('h2', {}, `Sensoren in „${this.areaName}“`),
         h('button', {
           type: 'button',
           class: 'icon-btn',
           'aria-label': 'Schließen',
-          onClick: () => {
-            this.destroy();
-            this.onCancel?.();
-          },
+          title: 'Schließen',
+          onClick: closeConflict,
         }, icon('mdi:close'))),
       h('div', { class: 'dialog-body' },
         h('div', { class: 'hint', style: { marginBottom: '12px' } },
           '• Mehrere Sensoren gleichen Typs erkannt\n• Einzelauswahl oder Durchschnitt festlegen'),
         ...blocks),
-      h('div', { class: 'dialog-foot' },
-        h('button', {
-          type: 'button',
-          class: 'btn',
-          onClick: () => {
-            this.destroy();
-            this.onCancel?.();
-          },
-        }, 'Abbrechen'),
-        saveBtn)));
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
+        h('div', { class: 'dialog-foot-actions' },
+          h('button', { type: 'button', class: 'btn secondary', onClick: closeConflict }, 'Abbrechen'),
+          saveBtn))));
   }
 }
 
@@ -155,22 +157,23 @@ export class RoomEditModal {
       class: 'overlay',
       onClick: (e) => { if (e.target === this.el) this._close(); },
     },
-    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-label': `Raum bearbeiten: ${this.roomSpec.name}` },
+    h('div', { class: 'dialog room-modal-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Raum bearbeiten: ${this.roomSpec.name}` },
       h('div', { class: 'dialog-head' },
-        icon(this.roomConfig.icon || 'mdi:home-outline'),
+        h('div', { class: 'dialog-head-icon' }, icon(this.roomConfig.icon || 'mdi:home-outline')),
         h('h2', {}, `Raum „${this.roomSpec.name}“`),
         h('button', {
           type: 'button',
           class: 'icon-btn',
           'aria-label': 'Schließen',
+          title: 'Schließen',
           onClick: () => this._close(),
         }, icon('mdi:close'))),
       h('div', { class: 'dialog-body' },
         this.form.el),
-      h('div', { class: 'dialog-foot' },
-        h('div', { class: 'dialog-foot-actions' }, deleteBtn),
+      h('div', { class: 'dialog-foot', style: deleteBtn ? {} : { justifyContent: 'flex-end' } },
+        deleteBtn ? h('div', { class: 'dialog-foot-actions' }, deleteBtn) : null,
         h('div', { class: 'dialog-foot-actions' },
-          h('button', { type: 'button', class: 'btn', onClick: () => this._close() }, 'Abbrechen'),
+          h('button', { type: 'button', class: 'btn secondary', onClick: () => this._close() }, 'Abbrechen'),
           this.saveBtn))));
 
     this._onKeyDown = (e) => {

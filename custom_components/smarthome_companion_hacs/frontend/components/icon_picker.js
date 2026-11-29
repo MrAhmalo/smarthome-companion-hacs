@@ -108,9 +108,11 @@ export class IconPicker {
 
     this._build();
 
+    this._catalogLoaded = !!_mdiCatalog;
     // Preload full HA MDI catalog in background
     _loadFullMdiCatalog(this.hass).then((catalog) => {
       this._catalog = catalog;
+      this._catalogLoaded = true;
       if (this.isOpen) this._renderGrid();
     });
   }
@@ -142,6 +144,16 @@ export class IconPicker {
         if (!this.isOpen) {
           this.searchQuery = '';
           this._open(true);
+        }
+      },
+      onKeydown: (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); this._close(); }
+        else if (e.key === 'Enter') {
+          const first = this.grid?.querySelector('.ip-chip');
+          if (first) { e.preventDefault(); e.stopPropagation(); first.click(); }
+        } else if (e.key === 'ArrowDown') {
+          const first = this.grid?.querySelector('.ip-chip');
+          if (first) { e.preventDefault(); first.focus(); }
         }
       },
       onClick: (e) => {
@@ -344,6 +356,9 @@ export class IconPicker {
     }
 
     this.grid.replaceChildren();
+    if (!this._catalogLoaded) {
+      this.grid.appendChild(h('div', { class: 'ip-empty', style: { gridColumn: '1 / -1', padding: '6px' } }, 'Lade vollständigen Icon-Katalog...'));
+    }
     // When searching, render up to 240 immediately and stream the rest seamlessly on scroll
     // so every matching available icon can be browsed without lag.
     this._appendBatch(q ? 240 : INITIAL_BATCH_SIZE);

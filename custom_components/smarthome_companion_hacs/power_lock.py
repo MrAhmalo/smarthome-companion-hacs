@@ -269,7 +269,7 @@ def register_power_lock_guard(hass, store) -> None:
                 check.get("current_watts"),
                 check.get("threshold_watts"),
             )
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.05)
             if is_force_bypassed(hass, eid):
                 return
             dom = eid.split(".", 1)[0] if "." in eid else "switch"

@@ -61,6 +61,8 @@ export class Settings {
     this._dndCleanups = [];
     this.hybridPreferredProtocol = 'zigbee';
     this._hybridSettingsLoaded = false;
+    this._confirmingClose = false;
+    this._dirty = false;
 
     this.tab = 'rooms';
     this.tabs = [
@@ -79,6 +81,17 @@ export class Settings {
         if (this.tab === 'nav' && this.el) this._renderBody(true);
       })
       ?.catch(() => {});
+  }
+
+  _markDirty() {
+    if (!this._dirty) {
+      this._dirty = true;
+      this._syncFooter();
+    }
+  }
+
+  _isDirty() {
+    return !!this._dirty;
   }
 
   // ═══════════ Shell ═══════════
@@ -112,34 +125,72 @@ export class Settings {
     this.el = null;
   }
 
-  _close() {
+  async _close() {
+    if (this._confirmingClose) return;
+    if (this._isDirty()) {
+      this._confirmingClose = true;
+      const discard = await showConfirmDialog(this.el || document.body, {
+        title: 'Änderungen verwerfen?',
+        message: 'Es gibt ungespeicherte Änderungen in den Einstellungen. Wirklich schließen?',
+        confirmLabel: 'Verwerfen',
+        cancelLabel: 'Weiter bearbeiten',
+        danger: true,
+      });
+      this._confirmingClose = false;
+      if (!discard || !this.el) return;
+    }
     this.destroy();
     this.onClose?.();
   }
 
+  _syncFooter() {
+    if (!this.saveBtn || !this.cancelBtn) return;
+    const isDevicesOnly = this.tab === 'devices' && !this._isDirty();
+    this.cancelBtn.hidden = isDevicesOnly;
+    this.saveBtn.replaceChildren(
+      icon(isDevicesOnly ? 'mdi:check' : 'mdi:content-save'),
+      isDevicesOnly ? 'Schließen' : 'Speichern',
+    );
+  }
+
   _build() {
-    this.body = h('div', { class: 'dialog-body' });
+    this.body = h('div', {
+      class: 'dialog-body',
+      onInput: () => this._markDirty(),
+      onChange: () => this._markDirty(),
+    });
     this.tabBar = h('div', { class: 'tabs' });
-    this.saveBtn = h('button', { class: 'btn primary', type: 'button', onClick: () => this._save() }, icon('mdi:content-save'), 'Speichern');
+    this.cancelBtn = h('button', { class: 'btn secondary', type: 'button', onClick: () => this._close() }, 'Abbrechen');
+    this.saveBtn = h('button', {
+      class: 'btn primary',
+      type: 'button',
+      onClick: () => {
+        if (this.tab === 'devices' && !this._isDirty()) { this._close(); return; }
+        this._save();
+      },
+    }, icon('mdi:content-save'), 'Speichern');
     this.el = h('div', { class: 'overlay', onClick: (e) => { if (e.target === this.el) this._close(); } },
-      h('div', { class: 'dialog', role: 'dialog', 'aria-label': 'Einstellungen' },
-        h('div', { class: 'dialog-head' }, h('h2', {}, 'Einstellungen'),
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
+      h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
+        h('div', { class: 'dialog-head' },
+          h('div', { class: 'dialog-head-icon' }, icon('mdi:cog-outline')),
+          h('h2', {}, 'Einstellungen'),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
         this.tabBar, this.body,
-        h('div', { class: 'dialog-foot' },
-          h('button', { class: 'btn', type: 'button', onClick: () => this._close() }, 'Abbrechen'), this.saveBtn)));
+        h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
+          h('div', { class: 'dialog-foot-actions' }, this.cancelBtn, this.saveBtn))));
     this._onKeyDown = (e) => {
       if (e.key === 'Escape') this._close();
     };
     document.addEventListener('keydown', this._onKeyDown);
     this._renderTabs();
     this._renderBody();
+    this._syncFooter();
   }
 
   _renderTabs() {
     this.tabBar.replaceChildren(...this.tabs.map(([id, label]) => h('button', {
       class: 'tab', type: 'button', ...(id === this.tab ? { 'data-active': '' } : {}),
-      onClick: () => { this.tab = id; this._renderTabs(); this._renderBody(); },
+      onClick: () => { this.tab = id; this._renderTabs(); this._renderBody(); this._syncFooter(); },
     }, label)));
   }
 
@@ -149,6 +200,7 @@ export class Settings {
     const render = this.tabs.find(([id]) => id === this.tab)[2];
     this.body.replaceChildren(...render());
     if (keepScroll) this.body.scrollTop = top;
+    this._syncFooter();
   }
 
   async _save() {
@@ -239,6 +291,7 @@ export class Settings {
       onChange: (val) => {
         if (val) obj[key] = val;
         else delete obj[key];
+        this._markDirty();
         opts.onChange?.(val);
       },
     }));
@@ -252,6 +305,7 @@ export class Settings {
       value: val,
       onChange: (v) => {
         obj[key] = v;
+        this._markDirty();
         onChange?.(v);
       },
     }));
@@ -259,11 +313,22 @@ export class Settings {
   }
 
   _check(obj, key, label, onChange) {
+    const switchUi = h('span', { class: 'switch-ui', ...(obj[key] ? { 'data-active': '' } : {}), 'aria-hidden': 'true' });
     const input = h('input', {
-      type: 'checkbox', checked: !!obj[key],
-      onChange: (e) => { obj[key] = e.target.checked; onChange?.(e.target.checked); },
+      type: 'checkbox',
+      class: 'cd-sr-checkbox',
+      checked: !!obj[key],
+      onChange: (e) => {
+        obj[key] = e.target.checked;
+        switchUi.toggleAttribute('data-active', !!obj[key]);
+        onChange?.(e.target.checked);
+        this._syncFooter();
+      },
     });
-    return h('label', { class: 'field check' }, input, label);
+    return h('label', { class: 'field check cd-switch-row' },
+      input,
+      h('span', { class: 'cd-switch-label' }, label),
+      switchUi);
   }
 
   _multiEntity(obj, key, label, opts = {}) {
@@ -332,6 +397,7 @@ export class Settings {
       onChange: (v) => {
         if (v) obj[key] = v;
         else delete obj[key];
+        this._markDirty();
       },
     }));
     return this._field(label, cdd.el);
@@ -355,9 +421,13 @@ export class Settings {
       value: cur,
       onChange: (v) => {
         if (v) obj[key] = v; else delete obj[key];
+        this._markDirty();
       },
     }));
-    return this._field(label, cdd.el);
+    const note = svcs.length > 60
+      ? h('span', { class: 'hint', style: { fontSize: '11px' } }, `Auswahl zeigt Top 60 von ${svcs.length} Diensten (Suchfeld nutzen)`)
+      : null;
+    return this._field(label, note ? h('div', { style: { display: 'grid', gap: '4px' } }, cdd.el, note) : cdd.el);
   }
 
   _csv(obj, key, label, placeholder = '') {
@@ -375,6 +445,7 @@ export class Settings {
       onClick: () => {
         const i = arr.indexOf(u.id);
         if (i >= 0) arr.splice(i, 1); else arr.push(u.id);
+        this._markDirty();
         onChange?.(arr);
         render();
       },
@@ -390,6 +461,7 @@ export class Settings {
       onChange: (val) => {
         if (val) obj[key] = val;
         else delete obj[key];
+        this._markDirty();
       },
     }));
     return this._field(label, picker.el);
@@ -403,6 +475,7 @@ export class Settings {
       onChange: (val) => {
         if (val) obj[key] = val;
         else delete obj[key];
+        this._markDirty();
       },
     }));
     return this._field(label, picker.el);
@@ -894,6 +967,7 @@ export class Settings {
         ...(selected ? { 'data-selected': '' } : {}),
         onClick: () => {
           this.draft.ui_scale = val;
+          this._markDirty();
           renderScaleRow();
         },
       },
@@ -903,19 +977,36 @@ export class Settings {
     }));
     renderScaleRow();
 
-    // Built-in theme views configuration cards
+    // Built-in theme views configuration cards (collapsible accordions to keep mobile & desktop clean)
     const viewCards = BUILTIN_VIEWS.filter((v) => v.id !== 'overview').map((v) => {
       const vc = (viewsCfg[v.id] ||= {});
       if (vc.enabled === undefined) vc.enabled = true;
       vc.users ||= [];
-      const row = h('div', { class: 'row-card' },
-        h('div', { class: 'row-head' },
-          h('div', { class: 'room-acc-icon', style: { color: v.color } }, icon(v.icon)),
-          h('div', { class: 'acc-title-wrap' },
-            h('div', { class: 'row-title' }, v.label),
-            h('div', { class: 'acc-sub' }, v.desc)),
-          this._check(vc, 'enabled', 'Aktiviert')),
-        h('div', { class: 'fields' },
+      const rowKey = `view:${v.id}`;
+      const isOpen = this._openRowKeys.has(rowKey);
+      const row = h('div', { class: `row-card accordion-row${isOpen ? ' open' : ''}` });
+      const head = h('div', {
+        class: 'row-head acc-toggle-head',
+        onClick: (e) => {
+          if (e.target.closest('label.field.check, input')) return;
+          if (this._openRowKeys.has(rowKey)) this._openRowKeys.delete(rowKey);
+          else this._openRowKeys.add(rowKey);
+          this._renderBody(true);
+        },
+      },
+      h('div', { class: 'room-acc-icon', style: { color: v.color } }, icon(v.icon)),
+      h('div', { class: 'acc-title-wrap' },
+        h('div', { class: 'row-title' }, v.label),
+        h('div', { class: 'acc-sub' }, v.desc)),
+      h('span', {
+        class: 'badge-tag',
+        style: vc.enabled ? { color: '#10b981' } : { color: 'var(--cd-secondary)' },
+      }, vc.enabled ? 'Aktiv' : 'Aus'),
+      h('span', { class: 'acc-chevron' }, icon('mdi:chevron-down')));
+      row.appendChild(head);
+      if (isOpen) {
+        row.appendChild(h('div', { class: 'fields' },
+          this._check(vc, 'enabled', 'Ansicht aktiviert', () => this._renderBody(true)),
           ...(v.id === 'auto' ? [
             this._text(vc, 'plate', 'Kennzeichen (optional)', { placeholder: 'XX-AB-123' }),
             this._text(vc, 'entity_prefix', 'Entitäten-Präfix (optional)', { placeholder: 'z. B. bmw / cardata' }),
@@ -946,21 +1037,24 @@ export class Settings {
             this._entity(vc, 'router_entity', 'Router-Status (optional)', { domain: 'binary_sensor' }),
           ] : []),
           this._usersField(vc.users, 'Sichtbar für')));
+      }
       return row;
     });
 
     const toHex = (rgb) => `#${rgb.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`;
     const fromHex = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const colorWrap = h('div', { class: 'user-chips', style: { gap: '12px' } });
+    const colorWrap = h('div', { class: 'user-chips', style: { gap: '10px' } });
     const renderColors = () => colorWrap.replaceChildren(
-      ...presets.map((rgb, i) => h('div', { style: { display: 'flex', gap: '4px', alignItems: 'center' } },
+      ...presets.map((rgb, i) => h('div', { class: 'color-preset-pill' },
         h('input', {
-          type: 'color', value: toHex(rgb),
-          style: { width: '48px', height: '40px', border: 0, background: 'none' },
-          onInput: (e) => { presets[i] = fromHex(e.target.value); },
+          type: 'color',
+          class: 'color-preset-swatch-input',
+          value: toHex(rgb),
+          'aria-label': `Farbe ${i + 1}`,
+          onInput: (e) => { presets[i] = fromHex(e.target.value); this._syncFooter(); },
         }),
-        this._miniBtn('mdi:close', 'Entfernen', false, () => { presets.splice(i, 1); renderColors(); }))),
-      h('button', { class: 'btn', type: 'button', onClick: () => { presets.push([255, 160, 60]); renderColors(); } }, icon('mdi:plus'), 'Farbe'));
+        this._miniBtn('mdi:close', 'Entfernen', false, () => { presets.splice(i, 1); this._markDirty(); renderColors(); }))),
+      h('button', { class: 'btn', type: 'button', onClick: () => { presets.push([255, 160, 60]); this._markDirty(); renderColors(); } }, icon('mdi:plus'), 'Farbe'));
     renderColors();
 
     return [
@@ -983,7 +1077,7 @@ export class Settings {
             { value: 'wlan', label: 'WLAN', icon: 'mdi:wifi' },
           ],
           value: this.hybridPreferredProtocol || 'zigbee',
-          onChange: (val) => { this.hybridPreferredProtocol = val || 'zigbee'; },
+          onChange: (val) => { this.hybridPreferredProtocol = val || 'zigbee'; this._markDirty(); },
         })).el)),
 
       this._title('Untere Navigationsleiste'),

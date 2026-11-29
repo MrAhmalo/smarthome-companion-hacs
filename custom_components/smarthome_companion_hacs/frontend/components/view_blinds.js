@@ -283,10 +283,24 @@ export class BlindsView {
     const blocks = [];
     if (uncfgList.length) {
       blocks.push(h('div', { class: 'log-list' },
-        h('div', { class: 'section-label' }, 'Noch nicht eingerichtet'),
-        ...uncfgList.slice(0, 12).map((b) => h('div', { class: 'log-row' },
-          h('span', { class: 'log-row-main' }, b.name || b.entity_id || String(b)),
-          h('span', { class: 'log-row-time' }, 'Offen')))));
+        h('div', { class: 'section-label' }, `Noch nicht eingerichtet (${uncfgList.length})`),
+        ...uncfgList.slice(0, 12).map((b) => {
+          const eid = b.entity_id || '';
+          return h('div', {
+            class: 'log-row',
+            style: eid ? { cursor: 'pointer' } : {},
+            onClick: (e) => {
+              if (!eid) return;
+              e.stopPropagation();
+              moreInfo(this.el, eid);
+            },
+          },
+            h('span', { class: 'log-row-main' }, b.name || eid || String(b)),
+            h('span', { class: 'log-row-time' }, 'Offen'));
+        }),
+        uncfgList.length > 12
+          ? h('div', { class: 'hint', style: { padding: '4px 6px' } }, `… und ${uncfgList.length - 12} weitere ohne Zeitplan`)
+          : null));
     }
     this._setupLists.replaceChildren(...blocks);
   }

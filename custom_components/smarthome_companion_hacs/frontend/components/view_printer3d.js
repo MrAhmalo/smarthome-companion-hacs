@@ -2,6 +2,7 @@
 import {
   h, icon, isUnavailable, numeric, moreInfo, formatState, showConfirmDialog,
 } from '../lib/util.js';
+import { CustomDropdown } from './custom_dropdown.js';
 
 const _P3D_KNOWN_SUFFIXES = {
   step: '_aktueller_arbeitsschritt',
@@ -27,6 +28,7 @@ export class Printer3DView {
     this.ctx = ctx || null;
     this._destroyed = false;
     this._lastSig = '';
+    this._dropdowns = [];
 
     this.el = h('div', { class: 'subview-page', style: { '--view-color': '#10b981' } });
     this._buildShell();
@@ -35,6 +37,12 @@ export class Printer3DView {
 
   destroy() {
     this._destroyed = true;
+    this._clearDropdowns();
+  }
+
+  _clearDropdowns() {
+    for (const dd of (this._dropdowns || [])) dd?.destroy?.();
+    this._dropdowns = [];
   }
 
   _lightId() {
@@ -71,10 +79,14 @@ export class Printer3DView {
         this._lightBtn));
 
     // Print Status Hero
-    this._jobTitleEl = h('div', { style: { fontSize: '16px', fontWeight: '700' } }, 'Standby');
+    this._jobTitleEl = h('div', { style: { fontSize: '16px', fontWeight: '700', minWidth: '0', flex: '1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Standby');
     this._stepBadgeEl = h('span', { class: 'badge-chip' }, 'Bereit');
-    this._progressValEl = h('span', { style: { fontSize: '20px', fontWeight: '800', fontVariantNumeric: 'tabular-nums' } }, '0 %');
+    this._progressValEl = h('span', { style: { fontSize: '20px', fontWeight: '800', fontVariantNumeric: 'tabular-nums', flex: 'none' } }, '0 %');
     this._progressFillEl = h('div', { class: 'progress-bar-fill', style: { width: '0%', background: '#10b981' } });
+    this._progressTrackEl = h('div', { class: 'progress-bar-track' }, this._progressFillEl);
+    this._jobHeaderRowEl = h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', minWidth: '0' } },
+      this._jobTitleEl,
+      this._progressValEl);
     this._heroKpiGrid = h('div', { class: 'kpi-grid' });
 
     this._statusSec = h('section', {
@@ -84,10 +96,8 @@ export class Printer3DView {
       h('div', { class: 'subview-section-head' },
         h('div', { class: 'subview-section-title' }, icon('mdi:cube-scan'), 'Druckstatus'),
         this._stepBadgeEl),
-      h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' } },
-        this._jobTitleEl,
-        this._progressValEl),
-      h('div', { class: 'progress-bar-track' }, this._progressFillEl),
+      this._jobHeaderRowEl,
+      this._progressTrackEl,
       this._heroKpiGrid);
 
     // Controls Section (Fan, Speed, Nozzle & Bed Target Temps, Action buttons)
@@ -186,6 +196,24 @@ export class Printer3DView {
     const nozzleSize = this._knownState(states, 'nozzleSize');
     const nozzleType = this._knownState(states, 'nozzleType');
 
+    if (!ids.length) {
+      this._subEl.textContent = 'Kein 3D-Drucker konfiguriert';
+      this._stepBadgeEl.textContent = 'Nicht eingerichtet';
+      this._stepBadgeEl.style.color = 'var(--cd-secondary)';
+      this._jobHeaderRowEl.hidden = true;
+      this._progressTrackEl.hidden = true;
+      this._heroKpiGrid.replaceChildren(h('div', { class: 'empty-hint', style: { gridColumn: '1 / -1' } },
+        '• Kein 3D-Drucker konfiguriert\n• In Einstellungen → Navigation & Design → 3D-Drucker einrichten'));
+      this._ctrlSec.hidden = true;
+      this._detailsSec.hidden = true;
+      return;
+    }
+
+    this._jobHeaderRowEl.hidden = false;
+    this._progressTrackEl.hidden = false;
+    this._ctrlSec.hidden = false;
+    this._detailsSec.hidden = false;
+
     const stepRaw = stepSt ? String(stepSt.state) : 'offline';
     const isOffline = !stepSt || isUnavailable(stepSt) || stepRaw === 'offline';
     const pct = Math.max(0, Math.min(100, numeric(progSt) ?? 0));
@@ -228,15 +256,16 @@ export class Printer3DView {
   }
 
   _renderControls(states, ids) {
+    this._clearDropdowns();
     const rows = [];
 
     const fan = this._knownState(states, 'fan');
     if (fan) {
       const isOn = fan.state === 'on';
-      rows.push(h('div', { class: 'log-row', style: { padding: '10px 12px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
+      rows.push(h('div', { class: 'log-row', style: { padding: '10px 12px', flexWrap: 'wrap', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '140px', flex: '1 1 160px' } },
           icon('mdi:fan'),
-          h('span', { class: 'log-row-main' }, 'Druckkopflüfter')),
+          h('span', { class: 'log-row-main', style: { whiteSpace: 'normal', lineHeight: '1.25' } }, 'Druckkopflüfter')),
         h('button', {
           type: 'button', class: `btn sm${isOn ? ' primary' : ''}`,
           disabled: isUnavailable(fan),
@@ -246,26 +275,27 @@ export class Printer3DView {
 
     const speed = this._knownState(states, 'speedSelect');
     if (speed && Array.isArray(speed.attributes?.options)) {
-      const sel = h('select', {
-        class: 'text-input',
-        style: { width: 'auto', minWidth: '130px' },
-        disabled: isUnavailable(speed),
-        onChange: (e) => {
+      const dd = new CustomDropdown({
+        options: speed.attributes.options.map((opt) => ({ value: opt, label: opt })),
+        value: speed.state || speed.attributes.options[0] || '',
+        placeholder: 'Geschwindigkeit',
+        onChange: (val) => {
+          if (isUnavailable(speed)) return;
           this.hass?.callService('select', 'select_option', {
             entity_id: speed.entity_id,
-            option: e.target.value,
+            option: val,
           });
         },
-      }, ...speed.attributes.options.map((opt) => {
-        const o = h('option', { value: opt }, opt);
-        if (opt === speed.state) o.selected = true;
-        return o;
-      }));
-      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
+      });
+      dd.el.setAttribute('data-p3d-speed', '');
+      dd.el.style.minWidth = '150px';
+      dd.el.style.flex = '0 1 180px';
+      this._dropdowns.push(dd);
+      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px', flexWrap: 'wrap', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '140px', flex: '1 1 160px' } },
           icon('mdi:speedometer'),
-          h('span', { class: 'log-row-main' }, 'Druckgeschwindigkeit')),
-        sel));
+          h('span', { class: 'log-row-main', style: { whiteSpace: 'normal', lineHeight: '1.25' } }, 'Druckgeschwindigkeit')),
+        dd.el));
     }
 
     for (const [key, label, ic] of [
@@ -284,14 +314,14 @@ export class Printer3DView {
         const clamped = Math.max(min, Math.min(max, v));
         this.hass?.callService('number', 'set_value', { entity_id: id, value: clamped });
       };
-      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px' } },
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
+      rows.push(h('div', { class: 'log-row', style: { padding: '8px 12px', flexWrap: 'wrap', gap: '8px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '140px', flex: '1 1 160px' } },
           icon(ic),
-          h('span', { class: 'log-row-main' }, label)),
-        h('div', { class: 'tile-btns' },
-          h('button', { type: 'button', class: 'mini-btn', disabled: isUnavailable(st), onClick: () => setVal(cur - step) }, icon('mdi:minus')),
+          h('span', { class: 'log-row-main', style: { whiteSpace: 'normal', lineHeight: '1.25' } }, label)),
+        h('div', { class: 'tile-btns', style: { alignItems: 'center', marginLeft: 'auto' } },
+          h('button', { type: 'button', class: 'mini-btn', 'aria-label': `${label} verringern`, disabled: isUnavailable(st), onClick: () => setVal(cur - step) }, icon('mdi:minus')),
           h('span', { style: { minWidth: '52px', textAlign: 'center', fontWeight: '700', fontSize: '12px' } }, `${cur} ${unit}`),
-          h('button', { type: 'button', class: 'mini-btn', disabled: isUnavailable(st), onClick: () => setVal(cur + step) }, icon('mdi:plus')))));
+          h('button', { type: 'button', class: 'mini-btn', 'aria-label': `${label} erhöhen`, disabled: isUnavailable(st), onClick: () => setVal(cur + step) }, icon('mdi:plus')))));
     }
 
     // Discovered printer button controls (Pause/Resume/Stop)

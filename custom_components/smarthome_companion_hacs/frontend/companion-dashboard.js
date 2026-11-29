@@ -474,9 +474,9 @@ class CompanionDashboardPanel extends HTMLElement {
             title: label,
             'aria-label': label,
             style: {
-              width: '40px',
-              height: '40px',
-              minWidth: '40px',
+              width: '44px',
+              height: '44px',
+              minWidth: '44px',
               borderRadius: '50%',
               border: '0',
               background: 'transparent',
@@ -485,7 +485,10 @@ class CompanionDashboardPanel extends HTMLElement {
               display: 'inline-grid',
               placeItems: 'center',
               padding: '0',
+              transition: 'background .15s, transform .12s',
             },
+            onPointerenter: (e) => { if (e.pointerType !== 'touch' && !btn.hasAttribute('data-active')) btn.style.background = 'rgba(128,128,128,.16)'; },
+            onPointerleave: () => { if (!btn.hasAttribute('data-active')) btn.style.background = 'transparent'; },
             onClick,
           }, icon(ic));
           return btn;
@@ -522,9 +525,9 @@ class CompanionDashboardPanel extends HTMLElement {
           h('button', {
             type: 'button',
             style: {
-              padding: '4px 12px',
-              minHeight: '26px',
-              borderRadius: '14px',
+              padding: '6px 14px',
+              minHeight: '32px',
+              borderRadius: '16px',
               border: '0',
               background: 'var(--primary-color, #03a9f4)',
               color: '#fff',
@@ -1003,7 +1006,7 @@ class CompanionDashboardPanel extends HTMLElement {
 
     // Greeting + badges
     this._greeting = h('h1', {});
-    this._badges = new Badges(config.badges, user, (target) => this._navigate(target), { layout, config });
+    this._badges = new Badges(config.badges, user, (target) => this._navigate(target), { layout, config, presets: ctx.presets });
 
     // Smoke alert banner right under status badges (configured smoke detectors only)
     this._smoke = new SmokeAlerts({
@@ -1075,7 +1078,7 @@ class CompanionDashboardPanel extends HTMLElement {
     const isAdmin = !!this._data?.user?.is_admin;
     return h('div', { class: 'card empty' },
       icon('mdi:devices'),
-      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--primary-text-color)' } }, 'Keine Geräte eingerichtet'),
+      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--cd-text)' } }, 'Keine Geräte eingerichtet'),
       h('div', { class: 'hint' }, '• Einrichtung über + oben rechts\n• Räume aus Home Assistant\n• Zusatz-Kacheln in Einstellungen'),
       isAdmin ? h('div', { style: { marginTop: '16px' } },
         h('button', { class: 'btn primary', onClick: () => this._openWizard() }, icon('mdi:plus-circle-outline'), 'Gerät einrichten')) : null);
@@ -1085,11 +1088,11 @@ class CompanionDashboardPanel extends HTMLElement {
     const missing = /unknown_command|not found|unknown command/i.test(String(err?.code || err?.message || err));
     this._content.replaceChildren(h('div', { class: 'card empty' },
       icon('mdi:alert-circle-outline'),
-      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--primary-text-color)' } }, 'Dashboard nicht verfügbar'),
+      h('div', { style: { fontWeight: '600', margin: '8px 0 4px', color: 'var(--cd-text)' } }, 'Dashboard nicht verfügbar'),
       h('div', { class: 'hint' }, missing
         ? '• Companion-Backend aktualisieren\n• Home Assistant neu starten'
         : `• ${err?.message || 'Unbekannter Fehler'}\n• Verbindung prüfen`),
-      h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => this._load() }, 'Erneut versuchen'))));
+      h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => this._load() }, icon('mdi:refresh'), 'Erneut versuchen'))));
   }
 
   // ── state updates (coalesced to one per frame) ──

@@ -71,6 +71,13 @@ export class Tile {
           this.ctx.onOpenDevice?.(targetId);
           return;
         }
+        const lockInfo = evaluatePowerLockClient(this.hass, this.spec);
+        if (lockInfo.blocked) {
+          showPowerLockDialog(this.el, this.hass, this.spec, lockInfo, () => {
+            this._applyOptimistic(false, Date.now() + 3000);
+          });
+          return;
+        }
         moreInfo(this.el, this.entityId);
       },
     }, this.nameEl, this.stateEl);
@@ -339,9 +346,12 @@ export class Tile {
     if (color) this.el.style.setProperty('--tile-color', color); else this.el.style.removeProperty('--tile-color');
 
     // State text
-    this.stateEl.textContent = this._optimisticOn !== null
+    const baseStateTxt = this._optimisticOn !== null
       ? (this._optimisticOn ? 'An' : 'Aus')
       : this._stateText(hass, st, pw, active);
+    this.stateEl.textContent = (this.spec.show_area_in_state && this.spec.area_name)
+      ? `${this.spec.area_name} · ${baseStateTxt}`
+      : baseStateTxt;
 
     // Kind specifics
     if (this.kind === 'cover') this._updateCover(st, unavailable);

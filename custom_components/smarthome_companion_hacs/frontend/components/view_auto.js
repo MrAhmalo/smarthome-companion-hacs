@@ -74,8 +74,8 @@ export class AutoView {
     this._bmwKpiGrid = h('div', { class: 'kpi-grid' });
     this._bmwControls = h('div', { class: 'alarm-modes' });
     this._bmwOther = h('div', { class: 'log-list' });
-    this._bmwDetails = h('details', {},
-      h('summary', { style: { cursor: 'pointer', fontSize: '12px', fontWeight: '600', color: 'var(--cd-secondary)', padding: '4px 0' } }, 'Alle Fahrzeugsensoren'),
+    this._bmwDetails = h('details', { class: 'adv-options' },
+      h('summary', {}, icon('mdi:format-list-bulleted'), 'Alle Fahrzeugsensoren'),
       this._bmwOther);
 
     this._bmwSec = h('section', {
@@ -166,8 +166,9 @@ export class AutoView {
     if (!ids.length) {
       this._bmwKpiGrid.replaceChildren(h('div', {
         class: 'empty-hint',
-        ...(editMode ? { 'data-edit-mode': '', onClick: () => this.ctx?.onOpenSettings?.() } : {}),
-      }, 'Keine Fahrzeug-Entitäten konfiguriert.'));
+        style: { gridColumn: '1 / -1' },
+        ...(editMode ? { 'data-edit-mode': '', onClick: (e) => { e.stopPropagation(); this.ctx?.onOpenSettings?.('auto'); } } : {}),
+      }, '• Keine Fahrzeug-Entitäten konfiguriert\n• In Einstellungen → Navigation & Design → Auto hinterlegen'));
       this._bmwControls.replaceChildren();
       this._bmwDetails.hidden = true;
       return;
@@ -177,25 +178,31 @@ export class AutoView {
     const primary = [...kpis, ...trackers].slice(0, 8);
     if (!primary.length) primary.push(...other.slice(0, 4).map((s) => s));
 
-    this._bmwKpiGrid.replaceChildren(...primary.map((st) => h('div', {
-      class: 'kpi-card',
-      ...(editMode ? { 'data-edit-mode': '' } : {}),
-      style: { '--kpi-color': isUnavailable(st) ? '#64748b' : '#3b82f6' },
-      onClick: () => {
-        if (editMode) {
-          const did = e2d[st.entity_id];
-          if (did) this.ctx?.onOpenDevice?.(did);
-          else this.ctx?.onOpenSettings?.();
-          return;
-        }
-        moreInfo(this.el, st.entity_id);
+    this._bmwKpiGrid.replaceChildren(...primary.map((st) => {
+      const subTxt = isUnavailable(st)
+        ? 'Nicht verfügbar'
+        : (st.attributes?.device_class ? formatState(st) : 'Live');
+      return h('div', {
+        class: 'kpi-card',
+        ...(editMode ? { 'data-edit-mode': '' } : {}),
+        style: { '--kpi-color': isUnavailable(st) ? '#64748b' : '#3b82f6' },
+        onClick: (e) => {
+          if (editMode) {
+            e.stopPropagation();
+            const did = e2d[st.entity_id];
+            if (did) this.ctx?.onOpenDevice?.(did);
+            else this.ctx?.onOpenSettings?.('auto');
+            return;
+          }
+          moreInfo(this.el, st.entity_id);
+        },
       },
-    },
-      h('div', { class: 'kpi-top' },
-        icon(st.attributes?.icon || 'mdi:car-info'),
-        h('span', {}, st.attributes?.friendly_name || st.entity_id)),
-      h('div', { class: 'kpi-val' }, formatState(st)),
-      h('div', { class: 'kpi-sub' }, st.entity_id))));
+        h('div', { class: 'kpi-top' },
+          icon(st.attributes?.icon || 'mdi:car-info'),
+          h('span', {}, st.attributes?.friendly_name || st.entity_id)),
+        h('div', { class: 'kpi-val' }, formatState(st)),
+        h('div', { class: 'kpi-sub' }, subTxt));
+    }));
 
     this._bmwControls.replaceChildren(...controls.map((st) => {
       const dom = st.entity_id.split('.')[0];

@@ -170,8 +170,8 @@ export class MoreView {
       },
         h('div', { class: 'more-tile-icon' }, icon('mdi:cog-outline')),
         h('div', { style: { minWidth: '0', flex: '1' } },
-          h('div', { style: { fontSize: '14px', fontWeight: '700' } }, 'Einstellungen'),
-          h('div', { style: { fontSize: '11.5px', color: 'var(--cd-secondary)' } }, 'Räume, Kacheln & Menü')),
+          h('div', { style: { fontSize: '14px', fontWeight: '700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Einstellungen'),
+          h('div', { style: { fontSize: '11.5px', color: 'var(--cd-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, 'Räume, Kacheln & Menü')),
         icon('mdi:chevron-right')));
     }
 
@@ -284,7 +284,7 @@ export class MoreView {
     const wst = wId ? states[wId] : null;
     if (wst) {
       const wTemp = wst.attributes?.temperature;
-      const cond = _WEATHER_DE[wst.state] || wst.state;
+      const cond = _WEATHER_DE[wst.state] || (isUnavailable(wst) ? 'Nicht verfügbar' : wst.state);
       const unit = this.hass?.config?.unit_system?.temperature || '°C';
       cards.push(h('div', {
         class: 'kpi-card', style: { '--kpi-color': '#38bdf8' },
@@ -484,10 +484,11 @@ export class MoreView {
       const btn = h('button', {
         type: 'button',
         class: 'filter-chip',
-        onClick: () => {
+        onClick: (e) => {
+          e.stopPropagation();
           this._batFilter = k;
           this._lastSig = '';
-          this.update(this.hass, this.config, this.user, this.isAdmin);
+          this.update(this.hass, this.layout, this.config, this.ctx);
         },
       }, lbl);
       if (this._batFilter === k) btn.setAttribute('data-active', '');
@@ -504,6 +505,7 @@ export class MoreView {
       return;
     }
 
+    const editMode = Boolean(this.ctx?.isEditMode?.());
     this._batList.replaceChildren(...filtered.map((b) => {
       const pct = b.pct;
       const col = _moreBatColor(pct);
@@ -517,7 +519,11 @@ export class MoreView {
                 : 'mdi:battery';
       return h('div', {
         class: 'log-row', style: { cursor: 'pointer' },
-        onClick: () => moreInfo(this.el, b.id),
+        onClick: (e) => {
+          if (editMode) return;
+          e.stopPropagation();
+          moreInfo(this.el, b.id);
+        },
       },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: '0', flex: '1' } },
           h('span', { style: { color: col, display: 'inline-flex', flex: 'none' } }, icon(batIcon)),

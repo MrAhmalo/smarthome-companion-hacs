@@ -260,7 +260,14 @@ export class EntityPicker {
         tabindex: '0', role: 'option', 'aria-selected': String(isSel),
         onClick: (e) => { e.stopPropagation(); this._setValue(entityId); },
         onKeydown: (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this._setValue(entityId); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this._setValue(entityId); }
+          else if (e.key === 'Escape') { e.stopPropagation(); this._close(); this.box.focus(); }
+          else if (e.key === 'ArrowDown' && e.currentTarget.nextElementSibling) { e.preventDefault(); e.currentTarget.nextElementSibling.focus(); }
+          else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (e.currentTarget.previousElementSibling) e.currentTarget.previousElementSibling.focus();
+            else this.searchInput.focus();
+          }
         },
       },
       icon(ic),
@@ -287,6 +294,10 @@ export class EntityPicker {
       nodes.push(...filtered.slice(0, 80).map(renderItem));
     }
 
+    const shownCount = nodes.filter((n) => n.classList?.contains('ep-item')).length;
+    if (filtered.length > shownCount) {
+      nodes.push(h('div', { class: 'ep-trunc-hint' }, `Zeige ${shownCount} von ${filtered.length} Treffern – Suche eingrenzen`));
+    }
     this.listEl.replaceChildren(...nodes);
   }
 

@@ -32,10 +32,20 @@ export class ColorPicker {
     this.box = h('button', {
       type: 'button',
       class: 'cp-box',
+      role: 'combobox',
+      'aria-expanded': 'false',
       onClick: (e) => { e.stopPropagation(); this._toggle(); },
+      onKeydown: (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); this._close(); }
+        else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (!this.isOpen) this._open();
+          this.optionsList.querySelector('.cp-item')?.focus();
+        }
+      },
     }, this.swatchDot, this.labelEl, this.chevron);
 
-    this.optionsList = h('div', { class: 'cp-list' });
+    this.optionsList = h('div', { class: 'cp-list', role: 'listbox' });
     this.dropdown = h('div', { class: 'cp-dropdown', hidden: true }, this.optionsList);
 
     this.el = h('div', { class: 'color-picker' }, this.box, this.dropdown);
@@ -72,6 +82,7 @@ export class ColorPicker {
     this.isOpen = true;
     this.dropdown.hidden = false;
     this.box.dataset.open = '';
+    this.box.setAttribute('aria-expanded', 'true');
     this._renderOptions();
     this._portalCleanup?.();
     this._portalCleanup = positionFloatingMenu(this.box, this.dropdown, {
@@ -102,6 +113,7 @@ export class ColorPicker {
     this._portalCleanup = null;
     this.dropdown.hidden = true;
     delete this.box.dataset.open;
+    this.box.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', this._onDocClick);
   }
 
@@ -125,15 +137,25 @@ export class ColorPicker {
       list.push([name, COLOR_LABELS_DE[name] || name, COLORS[name]]);
     }
 
-    this.optionsList.replaceChildren(...list.map(([val, label, hex]) => {
+    const items = list.map(([val, label, hex]) => {
       const isSel = (this.value || '') === val;
       const dot = h('span', { class: 'cp-dot', style: { background: hex } });
-      const name = h('span', { class: 'cp-opt-name' }, label);
+      const name = h('span', { class: 'cp-opt-name', title: label }, label);
       const chk = isSel ? icon('mdi:check', 'cp-check') : null;
       return h('div', {
         class: 'cp-item', ...(isSel ? { 'data-active': '' } : {}),
+        role: 'option',
+        tabindex: '0',
+        'aria-selected': String(isSel),
         onClick: (e) => { e.stopPropagation(); this._setValue(val); },
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this._setValue(val); }
+          else if (e.key === 'Escape') { e.stopPropagation(); this._close(); this.box.focus(); }
+          else if (e.key === 'ArrowDown' && e.currentTarget.nextElementSibling) { e.preventDefault(); e.currentTarget.nextElementSibling.focus(); }
+          else if (e.key === 'ArrowUp' && e.currentTarget.previousElementSibling) { e.preventDefault(); e.currentTarget.previousElementSibling.focus(); }
+        },
       }, dot, name, chk);
-    }));
+    });
+    this.optionsList.replaceChildren(...items);
   }
 }

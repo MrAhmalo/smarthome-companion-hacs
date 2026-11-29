@@ -3,6 +3,7 @@ import {
   h, icon, domainOf, entityIcon, isUnavailable, stateLabel, numeric, moreInfo, navigate, resolveColor, renderTrashBin,
   resolveInternalView, isActive, toggleEntity, safeCssUrl,
 } from '../lib/util.js';
+import { Tile } from './tile.js';
 
 const allowed = (users, userId) => !users || users.length === 0 || users.includes(userId);
 
@@ -25,12 +26,14 @@ function bindPress(el, onTap, onHold) {
 
 // ═══════════════ Header badges ═══════════════
 export class Badges {
-  constructor(badges, user, onNavigate = null, { layout = null, config = null } = {}) {
+  constructor(badges, user, onNavigate = null, { layout = null, config = null, presets = null } = {}) {
     this.user = user;
     this.onNavigate = onNavigate;
     this._layout = layout;
     this._config = config;
+    this._presets = presets || config?.color_presets || [];
     this._lightCounterKey = null;
+    this._activeLightsPopup = null;
     // Filter out legacy external sensor.lichter_zahler when built-in counter is active
     const lightCounterEnabled = config?.light_counter?.enabled !== false;
     this.items = (badges || [])
@@ -46,69 +49,87 @@ export class Badges {
   }
 
   _getConfiguredLights() {
+    const roomSpecs = new Map();
+    const walk = (tiles, areaName) => {
+      for (const t of (tiles || [])) {
+        if (t.children?.length) walk(t.children, areaName);
+        if (t.entity_id && !t.is_group && !roomSpecs.has(t.entity_id)) {
+          roomSpecs.set(t.entity_id, { ...t, area_name: t.area_name || areaName || '' });
+        }
+      }
+    };
+    for (const r of (this._layout?.rooms || [])) walk(r.tiles, r.name);
+
     const map = new Map();
     for (const item of (this._layout?.configured?.lights || [])) {
       if (item?.entity_id && !map.has(item.entity_id)) {
+        const base = roomSpecs.get(item.entity_id) || {};
         map.set(item.entity_id, {
+          ...base,
+          ...item,
+          key: base.key || item.key || `light_${item.entity_id}`,
           entity_id: item.entity_id,
-          name: item.name || item.entity_id,
-          area_name: item.area_name || '',
+          name: item.name || base.name || item.entity_id,
+          category: item.category || base.category || 'leuchte',
+          area_name: item.area_name || base.area_name || '',
         });
       }
     }
     if (map.size === 0) {
-      const walk = (tiles, areaName) => {
-        for (const t of (tiles || [])) {
-          if (t.children?.length) walk(t.children, areaName);
-          if ((t.category === 'leuchte' || t.category === 'light') && t.entity_id && !t.is_group && !map.has(t.entity_id)) {
-            map.set(t.entity_id, {
-              entity_id: t.entity_id,
-              name: t.name || t.entity_id,
-              area_name: areaName || '',
-            });
-          }
+      for (const [eid, t] of roomSpecs.entries()) {
+        if ((t.category === 'leuchte' || t.category === 'light') && !map.has(eid)) {
+          map.set(eid, t);
         }
-      };
-      for (const r of (this._layout?.rooms || [])) walk(r.tiles, r.name);
+      }
     }
     return Array.from(map.values());
   }
 
   _openActiveLightsPopup() {
     if (!this.hass) return;
+    if (this._activeLightsPopup) this._activeLightsPopup.close();
     const lights = this._getConfiguredLights();
     const active = lights.filter((l) => isActive(this.hass.states[l.entity_id]));
     const root = this.el.getRootNode();
     const host = root instanceof ShadowRoot ? root : document.body;
 
-    const close = () => overlay.remove();
-    const listEl = h('div', { style: { display: 'grid', gap: '8px', maxHeight: '55vh', overflowY: 'auto' } });
+    let mountedTiles = [];
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    };
+    const close = () => {
+      if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
+      mountedTiles = [];
+      this._activeLightsPopup = null;
+      overlay.remove();
+    };
+    const listEl = h('div', { style: { display: 'grid', gap: '8px', maxHeight: '58vh', overflowY: 'auto' } });
+    const titleEl = h('h2', {}, `Aktive Lichter (${active.length})`);
+    const tileCtx = { presets: this._presets || [], isEditMode: () => false };
 
     const renderList = () => {
       const curActive = lights.filter((l) => isActive(this.hass.states[l.entity_id]));
+      titleEl.textContent = `Aktive Lichter (${curActive.length})`;
       if (!curActive.length) {
+        mountedTiles = [];
         listEl.replaceChildren(
-          h('div', { class: 'hint', style: { padding: '12px 4px', textAlign: 'center' } }, 'Alle eingerichteten Lichter sind aus.'),
+          h('div', { class: 'empty-hint', style: { margin: '4px 0' } }, 'Alle eingerichteten Lichter sind aus.'),
         );
         allOffBtn.hidden = true;
         return;
       }
       allOffBtn.hidden = false;
-      listEl.replaceChildren(...curActive.map((l) => h('div', {
-        class: 'row-card',
-        style: { padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' },
-      },
-      h('div', { style: { minWidth: '0', flex: '1' } },
-        h('div', { style: { fontWeight: '600', fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.name),
-        l.area_name ? h('div', { class: 'hint', style: { fontSize: '11px' } }, l.area_name) : null),
-      h('button', {
-        type: 'button',
-        class: 'btn secondary small',
-        onClick: async () => {
-          await toggleEntity(this.hass, l.entity_id);
-          setTimeout(() => { this.update(this.hass); renderList(); }, 180);
-        },
-      }, icon('mdi:power'), ' Aus'))));
+      mountedTiles = curActive.map((l) => {
+        const spec = {
+          ...l,
+          wide: true,
+          show_area_in_state: true,
+        };
+        const tile = new Tile(spec, tileCtx);
+        tile.update(this.hass);
+        return tile;
+      });
+      listEl.replaceChildren(...mountedTiles.map((t) => t.el));
     };
 
     const allOffBtn = h('button', {
@@ -127,14 +148,17 @@ export class Badges {
     }, icon('mdi:lightbulb-off-outline'), ' Alle ausschalten');
 
     const dlg = h('div', {
-      class: 'dialog',
-      style: { maxWidth: '400px', width: '92vw' },
+      class: 'dialog compact-modal-dialog',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'Aktive Lichter',
       onClick: (e) => e.stopPropagation(),
     },
     h('div', { class: 'dialog-head' },
-      h('div', { class: 'dialog-title', style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-        icon('mdi:lightbulb-on-outline'), `Aktive Lichter (${active.length})`),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', onClick: close }, icon('mdi:close'))),
+      h('div', { class: 'dialog-head-icon', style: { color: resolveColor('amber'), background: 'color-mix(in srgb, #f59e0b 16%, transparent)' } },
+        icon('mdi:lightbulb-on-outline')),
+      titleEl,
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', title: 'Schließen', onClick: close }, icon('mdi:close'))),
     h('div', { class: 'dialog-body' }, listEl),
     h('div', { class: 'dialog-foot', style: { justifyContent: 'space-between' } },
       allOffBtn,
@@ -145,6 +169,21 @@ export class Badges {
       onClick: (e) => { if (e.target === overlay) close(); },
     }, dlg);
     renderList();
+    if (typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
+    this._activeLightsPopup = {
+      close,
+      sync: () => {
+        const curActive = lights.filter((l) => isActive(this.hass.states[l.entity_id]));
+        const curIds = curActive.map((l) => l.entity_id).join('|');
+        const oldIds = mountedTiles.map((t) => t.entityId).join('|');
+        if (curIds !== oldIds) {
+          renderList();
+        } else {
+          titleEl.textContent = `Aktive Lichter (${curActive.length})`;
+          for (const t of mountedTiles) t.update(this.hass);
+        }
+      },
+    };
     host.append(overlay);
   }
 
@@ -220,6 +259,7 @@ export class Badges {
       el.style.setProperty('--badge-color', color);
       el.replaceChildren(icon(ic), ...parts);
     }
+    this._activeLightsPopup?.sync();
   }
 }
 
@@ -339,12 +379,18 @@ export class WarningCard {
     this.cfg = cfg || {};
     this.onOpen = onOpen;
     this.title = h('div', { class: 'a-title' });
+    const trigger = () => {
+      if (this.onOpen) this.onOpen();
+      else if (this.cfg.path) navigate(this.cfg.path);
+    };
     this.el = h('div', {
       class: 'alert-card alert-warn',
+      role: 'button',
+      tabindex: '0',
       hidden: true,
-      onClick: () => {
-        if (this.onOpen) this.onOpen();
-        else if (this.cfg.path) navigate(this.cfg.path);
+      onClick: trigger,
+      onKeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trigger(); }
       },
     },
       h('div', { class: 'a-icon' }, icon('mdi:alert')),
@@ -488,7 +534,16 @@ export class PersonCards {
     this.items = this.persons.map((p) => ({
       cfg: p,
       key: null,
-      el: h('div', { class: 'person', hidden: true, onClick: () => moreInfo(this.el, p.entity_id) }),
+      el: h('div', {
+        class: 'person',
+        role: 'button',
+        tabindex: '0',
+        hidden: true,
+        onClick: () => moreInfo(this.el, p.entity_id),
+        onKeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); moreInfo(this.el, p.entity_id); }
+        },
+      }),
     }));
     this.itemsWrap.append(...this.items.map((i) => i.el));
   }
