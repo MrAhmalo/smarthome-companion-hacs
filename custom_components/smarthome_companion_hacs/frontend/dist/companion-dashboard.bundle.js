@@ -329,6 +329,15 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   color: #fff;
   font-weight: 700;
 }
+.room-status-item.unavailable {
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--cd-muted, #94a3b8);
+  opacity: 0.62;
+}
+.room-status-item.unavailable .room-status-badge,
+.room-status-item.unavailable .room-status-val {
+  color: var(--cd-muted, #94a3b8);
+}
 @container cdpage (max-width: 340px) {
   .tile-grid, .group-sub-grid { grid-template-columns: minmax(0, 1fr); }
   .tile.wide { grid-column: span 1; }
@@ -2571,6 +2580,64 @@ details.adv-options summary {
 .announce-row { padding: calc(12px * var(--cd-pad-scale)) calc(14px * var(--cd-pad-scale)); gap: calc(12px * var(--cd-pad-scale)); }
 .announce-name { font-size: calc(14px * var(--cd-scale)); }
 .trash-card .bin { padding: calc(10px * var(--cd-pad-scale)) calc(14px * var(--cd-pad-scale)); gap: calc(12px * var(--cd-pad-scale)); }
+
+.tile-lock-badge {
+  --mdc-icon-size: 13px;
+  color: var(--cd-muted, #94a3b8);
+  opacity: 0.78;
+  margin-left: 5px;
+  vertical-align: -1px;
+  flex: none;
+}
+.power-lock-force-link {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font-size: 12px;
+  color: var(--cd-muted, #94a3b8);
+  opacity: 0.68;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.power-lock-force-link:hover { opacity: 0.95; }
+
+.wizard-section-card {
+  border: 1px solid var(--cd-border, rgba(255,255,255,0.1));
+  background: var(--cd-card-bg, rgba(255,255,255,0.03));
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wizard-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cd-border, rgba(255,255,255,0.08));
+}
+.wizard-section-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--cd-accent) 18%, transparent);
+  color: var(--cd-accent);
+  flex: none;
+}
+.wizard-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cd-text);
+}
+.wizard-section-sub {
+  font-size: 11px;
+  color: var(--cd-muted, #94a3b8);
+}
 .bin-label { font-size: calc(13px * var(--cd-scale)); }
 .bin .when { font-size: calc(11.5px * var(--cd-scale)); }
 .subview-head { padding: calc(14px * var(--cd-pad-scale)) calc(16px * var(--cd-pad-scale)); }
@@ -3033,6 +3100,112 @@ function toggleEntity(hass, entityId) {
 const isToggleable = (entityId) =>
   ['light', 'switch', 'input_boolean', 'fan', 'automation', 'cover', 'valve', 'script', 'button', 'lock', 'media_player', 'climate']
     .includes(domainOf(entityId));
+
+/** Evaluate whether turning off an outlet/relay tile is currently blocked by a Watt power lock. */
+function evaluatePowerLockClient(hass, spec) {
+  const lock = spec?.power_lock;
+  if (!hass || !spec || !lock || !lock.enabled) return { blocked: false };
+  const cat = String(spec.category || '').toLowerCase();
+  if (!['steckdose', 'schalter', 'outlet'].includes(cat)) return { blocked: false };
+  const threshold = Number(lock.watts);
+  if (!Number.isFinite(threshold) || threshold <= 0) return { blocked: false };
+  const targetSt = hass.states?.[spec.entity_id];
+  if (!isActive(targetSt)) return { blocked: false, threshold };
+  const powerEid = lock.power_entity_id || spec.power;
+  const pSt = powerEid ? hass.states?.[powerEid] : null;
+  const name = spec.name || targetSt?.attributes?.friendly_name || spec.entity_id;
+  if (isUnavailable(pSt)) {
+    return { blocked: true, reason: 'sensor_unavailable', threshold, watts: null, powerEntityId: powerEid, name };
+  }
+  let watts = Number(pSt.state);
+  if (!Number.isFinite(watts)) {
+    return { blocked: true, reason: 'sensor_unavailable', threshold, watts: null, powerEntityId: powerEid, name };
+  }
+  const unit = String(pSt.attributes?.unit_of_measurement || 'W').trim().toLowerCase();
+  if (unit === 'kw') watts *= 1000;
+  else if (unit === 'mw') watts /= 1000;
+  if (watts >= threshold) {
+    return { blocked: true, reason: 'threshold_exceeded', threshold, watts: Math.round(watts * 10) / 10, powerEntityId: powerEid, name };
+  }
+  return { blocked: false, threshold, watts: Math.round(watts * 10) / 10, powerEntityId: powerEid, name };
+}
+
+/** Modal notice when Watt power lock prevents accidental turn-off, with subtle emergency override. */
+function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForcedOff = null) {
+  const root = anchorOrRoot?.getRootNode?.() || anchorOrRoot;
+  if (!root || !root.appendChild) return Promise.resolve(false);
+
+  const name = lockInfo?.name || spec?.name || spec?.entity_id || 'Gerät';
+  const threshold = lockInfo?.threshold ?? spec?.power_lock?.watts ?? '';
+  const msg = lockInfo?.reason === 'sensor_unavailable'
+    ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (n. V.).`
+    : `„${name}“ verbraucht aktuell ${lockInfo?.watts ?? '?'} W und überschreitet das Limit von ${threshold} W. Das Ausschalten ist gesperrt.`;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let overlayEl = null;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); finish(false); }
+    };
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
+      overlayEl?.remove();
+      resolve(val);
+    };
+
+    const forceLink = h('button', {
+      type: 'button',
+      class: 'power-lock-force-link',
+      onClick: async () => {
+        try {
+          if (typeof hass?.callWS === 'function') {
+            await hass.callWS({ type: 'smarthome_companion/devices/safe_turn_off', entity_id: spec.entity_id, force: true });
+          } else {
+            const dom = domainOf(spec.entity_id);
+            await hass?.callService?.(['light', 'switch', 'input_boolean', 'fan'].includes(dom) ? dom : 'homeassistant', 'turn_off', { entity_id: spec.entity_id });
+          }
+          onForcedOff?.();
+        } catch (err) {
+          console.warn('[power_lock] force turn_off failed', err);
+        }
+        finish(true);
+      },
+    }, 'Trotzdem ausschalten');
+
+    const closeBtn = h('button', {
+      type: 'button',
+      class: 'btn primary',
+      onClick: () => finish(false),
+    }, 'Verstanden');
+
+    const dialogEl = h('div', {
+      class: 'dialog confirm-modal-dialog',
+      role: 'alertdialog',
+      'aria-modal': 'true',
+      'aria-label': 'Ausschalten gesperrt',
+    },
+      h('div', { class: 'dialog-head' },
+        icon('mdi:shield-lock-outline'),
+        h('h2', {}, 'Ausschalten gesperrt'),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', onClick: () => finish(false) }, icon('mdi:close'))),
+      h('div', { class: 'dialog-body' },
+        h('div', { class: 'confirm-modal-msg' }, msg)),
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'space-between', alignItems: 'center' } },
+        forceLink,
+        closeBtn));
+
+    overlayEl = h('div', {
+      class: 'overlay',
+      onClick: (e) => { if (e.target === overlayEl) finish(false); },
+    }, dialogEl);
+    dialogEl.addEventListener('click', (e) => e.stopPropagation());
+    if (typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
+    root.appendChild(overlayEl);
+    requestAnimationFrame(() => closeBtn.focus());
+  });
+}
 function debounce(fn, ms) {
   let t;
   return (...args) => {
@@ -5543,7 +5716,11 @@ class Tile {
       class: 'tile-icon', 'aria-label': 'Schalten',
       onClick: (e) => { e.stopPropagation(); this._onIcon(); },
     }, this.iconEl);
-    this.nameEl = h('div', { class: 'tile-name' });
+    this.lockBadge = icon('mdi:shield-lock-outline', 'tile-lock-badge');
+    this.lockBadge.setAttribute('title', 'Ausschaltsperre aktiv');
+    this.lockBadge.hidden = !this.spec?.power_lock?.enabled;
+    this.nameTextEl = h('span', {});
+    this.nameEl = h('div', { class: 'tile-name' }, this.nameTextEl, this.lockBadge);
     this.stateEl = h('div', { class: 'tile-state' });
     this.info = h('div', {
       class: 'tile-info',
@@ -5741,6 +5918,13 @@ class Tile {
     if (this.kind === 'sensor' || this.kind === 'binary_sensor' || this.kind === 'smoke' || this.domain === 'sensor' || this.domain === 'motion' || this.domain === 'rauchmelder' || !isToggleable(this.entityId)) {
       moreInfo(this.el, this.entityId);
     } else {
+      const lockInfo = evaluatePowerLockClient(this.hass, this.spec);
+      if (lockInfo.blocked) {
+        showPowerLockDialog(this.el, this.hass, this.spec, lockInfo, () => {
+          this._applyOptimistic(false, Date.now() + 3000);
+        });
+        return;
+      }
       toggleEntity(this.hass, this.entityId);
     }
   }
@@ -5799,7 +5983,8 @@ class Tile {
     this.el.toggleAttribute('data-alarm', isSmoke && active);
 
     // Name
-    this.nameEl.textContent = this.spec.name || attrs.friendly_name || this.entityId;
+    this.nameTextEl.textContent = this.spec.name || attrs.friendly_name || this.entityId;
+    this.lockBadge.hidden = !this.spec?.power_lock?.enabled;
 
     // Icon + colour
     const effectiveSt = this._optimisticOn !== null && st
@@ -6184,12 +6369,21 @@ class GroupTile {
     const anyOn = hasActiveLock ? this._optimisticOn : states.some((s) => s.state === 'on');
     const desiredOn = !anyOn;
     const service = desiredOn ? 'turn_on' : 'turn_off';
+    const targetIds = desiredOn
+      ? this.entityIds
+      : this.entityIds.filter((eid) => {
+        const child = (this.children || []).find((c) => c.entityId === eid);
+        return !evaluatePowerLockClient(this.hass, child?.spec || { entity_id: eid }).blocked;
+      });
+    if (!targetIds.length) return;
     const until = Date.now() + 4000;
 
-    this._applyOptimistic(desiredOn, until);
+    if (targetIds.length === this.entityIds.length) {
+      this._applyOptimistic(desiredOn, until);
+    }
 
-    const lightIds = this.entityIds.filter((eid) => domainOf(eid) === 'light');
-    const otherIds = this.entityIds.filter((eid) => domainOf(eid) !== 'light');
+    const lightIds = targetIds.filter((eid) => domainOf(eid) === 'light');
+    const otherIds = targetIds.filter((eid) => domainOf(eid) !== 'light');
     if (this.spec.entity_id && !otherIds.length && this.spec.entity_id.startsWith('light.')) {
       this.hass.callService('light', service, { entity_id: this.spec.entity_id });
     } else {
@@ -6864,10 +7058,18 @@ class Room {
     } else {
       const anyOn = states.some((s) => isActive(s));
       const targetService = anyOn ? 'turn_off' : 'turn_on';
+      const targetIds = targetService === 'turn_off'
+        ? group.ids.filter((id) => {
+          const tileSpec = (this.spec.tiles || []).find((t) => t.entity_id === id)
+            || (this.spec.tiles || []).flatMap((t) => t.children || []).find((c) => c.entity_id === id);
+          return !evaluatePowerLockClient(this.hass, tileSpec).blocked;
+        })
+        : group.ids;
+      if (!targetIds.length) return;
       const lightIds = [];
       const valveIds = [];
       const genericIds = [];
-      for (const id of group.ids) {
+      for (const id of targetIds) {
         const dom = domainOf(id);
         if (dom === 'light') lightIds.push(id);
         else if (dom === 'valve') valveIds.push(id);
@@ -6900,16 +7102,21 @@ class Room {
     }
 
     // Bottom compact status bar (configured room sensors + smoke/motion alerts)
-    const { sensors } = this.spec;
+    const { sensors = {}, sensor_meta: sensorMeta = {} } = this.spec;
+    const isStateUnavail = (id) => {
+      const st = hass.states[id];
+      if (isUnavailable(st)) return true;
+      return String(st?.state ?? '').trim() === '';
+    };
     const isSensorOn = (id) => {
       const st = hass.states[id];
-      if (!st) return false;
+      if (isStateUnavail(id)) return false;
       const v = String(st.state || '').toLowerCase();
       return isActive(st) || ['on', 'home', 'detected', 'occupied', 'true'].includes(v);
     };
     const isSmokeTriggered = (id) => {
       const st = hass.states[id];
-      if (!st) return false;
+      if (isStateUnavail(id)) return false;
       const v = String(st.state || '').toLowerCase();
       return ['on', 'detected', 'smoke', 'alarm', 'true'].includes(v);
     };
@@ -6923,14 +7130,14 @@ class Room {
     this.el.toggleAttribute('data-smoke-alarm', smokeTriggered);
 
     const statusEntries = [];
-    const pushStatus = ({ ic, val, color, alert = false, entityId = null, title = '' }) => {
+    const pushStatus = ({ ic, val, color, alert = false, unavailable = false, entityId = null, title = '' }) => {
       statusEntries.push({
-        key: `${ic}|${val}|${alert ? 1 : 0}|${color || ''}`,
+        key: `${ic}|${val}|${alert ? 1 : 0}|${unavailable ? 1 : 0}|${color || ''}`,
         node: h('button', {
           type: 'button',
-          class: `room-status-item${alert ? ' alert' : ''}`,
+          class: `room-status-item${alert ? ' alert' : ''}${unavailable ? ' unavailable' : ''}`,
           title: title || undefined,
-          style: color ? { '--status-color': color } : undefined,
+          style: (!unavailable && color) ? { '--status-color': color } : undefined,
           onClick: (e) => {
             e.stopPropagation();
             if (this.ctx?.isEditMode?.()) {
@@ -6946,75 +7153,191 @@ class Room {
     };
 
     if (barSmokeIds.length > 0) {
-      const barSmokeAlarm = barSmokeIds.some(isSmokeTriggered);
-      pushStatus({
-        ic: barSmokeAlarm ? 'mdi:smoke-detector-alert' : 'mdi:smoke-detector',
-        val: barSmokeAlarm ? 'Alarm!' : 'OK',
-        color: barSmokeAlarm ? '#ef4444' : '#22c55e',
-        alert: barSmokeAlarm,
-        entityId: barSmokeIds[0],
-        title: barSmokeAlarm ? 'Rauchalarm!' : 'Rauchmelder OK',
-      });
+      const availSmoke = barSmokeIds.filter((id) => !isStateUnavail(id));
+      if (!availSmoke.length) {
+        pushStatus({
+          ic: 'mdi:smoke-detector-off',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: barSmokeIds[0],
+          title: 'Rauchmelder · Nicht verfügbar',
+        });
+      } else {
+        const barSmokeAlarm = availSmoke.some(isSmokeTriggered);
+        pushStatus({
+          ic: barSmokeAlarm ? 'mdi:smoke-detector-alert' : 'mdi:smoke-detector',
+          val: barSmokeAlarm ? 'Alarm!' : 'OK',
+          color: barSmokeAlarm ? '#ef4444' : '#22c55e',
+          alert: barSmokeAlarm,
+          entityId: availSmoke[0],
+          title: barSmokeAlarm ? 'Rauchalarm!' : 'Rauchmelder OK',
+        });
+      }
     }
 
-    const temp = sensors.temperature?.length ? average(hass, sensors.temperature) : null;
-    if (temp) {
-      pushStatus({
-        ic: 'mdi:thermometer',
-        val: temp,
-        color: '#ff7043',
-        entityId: sensors.temperature[0],
-        title: 'Temperatur',
-      });
+    const tempIds = Array.isArray(sensors.temperature) ? sensors.temperature : [];
+    if (tempIds.length > 0) {
+      const availTemp = tempIds.filter((id) => !isStateUnavail(id));
+      const temp = availTemp.length ? average(hass, availTemp) : null;
+      if (temp) {
+        pushStatus({
+          ic: 'mdi:thermometer',
+          val: temp,
+          color: '#ff7043',
+          entityId: availTemp[0],
+          title: 'Temperatur',
+        });
+      } else {
+        pushStatus({
+          ic: 'mdi:thermometer',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: tempIds[0],
+          title: 'Temperatur · Nicht verfügbar',
+        });
+      }
     }
 
-    const hum = sensors.humidity?.length ? average(hass, sensors.humidity) : null;
-    if (hum) {
-      pushStatus({
-        ic: 'mdi:water-percent',
-        val: hum,
-        color: '#29b6f6',
-        entityId: sensors.humidity[0],
-        title: 'Luftfeuchtigkeit',
-      });
+    const humIds = Array.isArray(sensors.humidity) ? sensors.humidity : [];
+    if (humIds.length > 0) {
+      const availHum = humIds.filter((id) => !isStateUnavail(id));
+      const hum = availHum.length ? average(hass, availHum) : null;
+      if (hum) {
+        pushStatus({
+          ic: 'mdi:water-percent',
+          val: hum,
+          color: '#29b6f6',
+          entityId: availHum[0],
+          title: 'Luftfeuchtigkeit',
+        });
+      } else {
+        pushStatus({
+          ic: 'mdi:water-percent',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: humIds[0],
+          title: 'Luftfeuchtigkeit · Nicht verfügbar',
+        });
+      }
     }
 
-    const moistIds = sensors.moisture || [];
-    const numericMoistIds = moistIds.filter((id) => numeric(hass.states[id]) !== null);
-    const binaryMoistIds = moistIds.filter((id) => numeric(hass.states[id]) === null);
-    const moistAvg = numericMoistIds.length ? average(hass, numericMoistIds) : null;
-    if (moistAvg) {
-      pushStatus({
-        ic: 'mdi:sprout',
-        val: moistAvg,
-        color: '#4caf50',
-        entityId: numericMoistIds[0],
-        title: 'Bodenfeuchtigkeit',
-      });
+    const moistIds = Array.isArray(sensors.moisture) ? sensors.moisture : [];
+    const isNumericMoisture = (id) => {
+      if (sensorMeta[id]?.is_numeric) return true;
+      const st = hass.states[id];
+      if (numeric(st) !== null) return true;
+      return domainOf(id) === 'sensor';
+    };
+    const numericMoistIds = moistIds.filter(isNumericMoisture);
+    const binaryMoistIds = moistIds.filter((id) => !isNumericMoisture(id));
+    if (numericMoistIds.length > 0) {
+      const availNumMoist = numericMoistIds.filter((id) => !isStateUnavail(id));
+      const moistAvg = availNumMoist.length ? average(hass, availNumMoist) : null;
+      if (moistAvg) {
+        pushStatus({
+          ic: 'mdi:sprout',
+          val: moistAvg,
+          color: '#4caf50',
+          entityId: availNumMoist[0],
+          title: 'Bodenfeuchtigkeit',
+        });
+      } else {
+        pushStatus({
+          ic: 'mdi:sprout',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: numericMoistIds[0],
+          title: 'Bodenfeuchtigkeit · Nicht verfügbar',
+        });
+      }
     }
     if (binaryMoistIds.length > 0) {
-      const wet = binaryMoistIds.some(isSensorOn);
-      pushStatus({
-        ic: 'mdi:water-alert',
-        val: wet ? 'Feucht' : 'Trocken',
-        color: wet ? '#ef4444' : '#26c6da',
-        alert: wet,
-        entityId: binaryMoistIds[0],
-        title: 'Feuchtigkeitsmelder',
-      });
+      const availBinMoist = binaryMoistIds.filter((id) => !isStateUnavail(id));
+      if (!availBinMoist.length) {
+        pushStatus({
+          ic: 'mdi:water-alert',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: binaryMoistIds[0],
+          title: 'Feuchtigkeitsmelder · Nicht verfügbar',
+        });
+      } else {
+        const wet = availBinMoist.some(isSensorOn);
+        pushStatus({
+          ic: 'mdi:water-alert',
+          val: wet ? 'Feucht' : 'Trocken',
+          color: wet ? '#ef4444' : '#26c6da',
+          alert: wet,
+          entityId: availBinMoist[0],
+          title: 'Feuchtigkeitsmelder',
+        });
+      }
     }
 
-    const motionIds = sensors.motion || [];
+    const motionIds = Array.isArray(sensors.motion) ? sensors.motion : [];
     if (motionIds.length > 0) {
-      const motionActive = motionIds.some(isSensorOn);
-      pushStatus({
-        ic: motionActive ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off',
-        val: motionActive ? 'Bewegung' : 'Ruhig',
-        color: motionActive ? '#e91e63' : '#9b9b9b',
-        alert: motionActive,
-        entityId: motionIds[0],
-        title: 'Bewegung / Anwesenheit',
-      });
+      const availMotion = motionIds.filter((id) => !isStateUnavail(id));
+      if (!availMotion.length) {
+        pushStatus({
+          ic: 'mdi:motion-sensor-off',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: motionIds[0],
+          title: 'Bewegung / Anwesenheit · Nicht verfügbar',
+        });
+      } else {
+        const motionActive = availMotion.some(isSensorOn);
+        pushStatus({
+          ic: motionActive ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off',
+          val: motionActive ? 'Bewegung' : 'Ruhig',
+          color: motionActive ? '#e91e63' : '#9b9b9b',
+          alert: motionActive,
+          entityId: availMotion[0],
+          title: 'Bewegung / Anwesenheit',
+        });
+      }
+    }
+
+    for (const [bKey, bIconOn, bIconOff, bLabelOn, bLabelOff, bTitle, bColor] of [
+      ['window', 'mdi:window-open', 'mdi:window-closed', 'Offen', 'Geschlossen', 'Fenster', '#ff9800'],
+      ['door', 'mdi:door-open', 'mdi:door-closed', 'Offen', 'Geschlossen', 'Türen', '#ff9800'],
+      ['water', 'mdi:water-alert', 'mdi:water-check', 'Wasser!', 'OK', 'Wassermelder', '#ef4444'],
+    ]) {
+      const bIds = Array.isArray(sensors[bKey]) ? sensors[bKey] : [];
+      if (!bIds.length) continue;
+      const availB = bIds.filter((id) => !isStateUnavail(id));
+      if (!availB.length) {
+        pushStatus({ ic: bIconOff, val: 'n. V.', unavailable: true, entityId: bIds[0], title: `${bTitle} · Nicht verfügbar` });
+      } else {
+        const isTrig = availB.some(isSensorOn);
+        pushStatus({
+          ic: isTrig ? bIconOn : bIconOff,
+          val: isTrig ? bLabelOn : bLabelOff,
+          color: isTrig ? bColor : '#22c55e',
+          alert: isTrig && bKey === 'water',
+          entityId: availB[0],
+          title: bTitle,
+        });
+      }
+    }
+
+    const batIds = Array.isArray(sensors.battery) ? sensors.battery : [];
+    if (batIds.length > 0) {
+      const availBat = batIds.filter((id) => !isStateUnavail(id));
+      const batVals = availBat.map((id) => numeric(hass.states[id])).filter((v) => v !== null);
+      if (!batVals.length) {
+        pushStatus({ ic: 'mdi:battery-unknown', val: 'n. V.', unavailable: true, entityId: batIds[0], title: 'Batterie · Nicht verfügbar' });
+      } else {
+        const minBat = Math.min(...batVals);
+        pushStatus({
+          ic: minBat <= 20 ? 'mdi:battery-alert' : 'mdi:battery',
+          val: `${Math.round(minBat)}%`,
+          color: minBat <= 20 ? '#ef4444' : '#22c55e',
+          alert: minBat <= 20,
+          entityId: availBat[0],
+          title: 'Batterie',
+        });
+      }
     }
 
     const key = `${statusEntries.map((x) => x.key).join('||')}|${smokeTriggered ? 1 : 0}`;
@@ -7300,8 +7623,16 @@ class RoomDetailView {
     } else {
       const anyOn = states.some((s) => isActive(s));
       const targetService = anyOn ? 'turn_off' : 'turn_on';
+      const targetIds = targetService === 'turn_off'
+        ? group.ids.filter((id) => {
+          const tileSpec = (this.spec.tiles || []).find((t) => t.entity_id === id)
+            || (this.spec.tiles || []).flatMap((t) => t.children || []).find((c) => c.entity_id === id);
+          return !evaluatePowerLockClient(this.hass, tileSpec).blocked;
+        })
+        : group.ids;
+      if (!targetIds.length) return;
       const byDomain = {};
-      for (const id of group.ids) {
+      for (const id of targetIds) {
         const dom = domainOf(id);
         (byDomain[dom] ||= []).push(id);
       }
@@ -10241,8 +10572,8 @@ class DeviceWizard {
     this.onClose = onClose;
     this.onSaved = onSaved;
 
-    this.step = 0; // 0=Gerät, 1=Details, 2=Kanäle, 3=Prüfen
-    this.steps = ['Gerät', 'Details', 'Kanäle', 'Prüfen'];
+    this.step = 0; // 0=Gerät, 1=Einrichtung (4 Sektionen)
+    this.steps = ['Gerät', 'Einrichtung'];
 
     this.devices = [];
     this.entities = [];
@@ -12204,8 +12535,15 @@ class DeviceWizard {
         _wasDisabledByUser: reenableIds.has(e.entity_id),
         presence_simulation: !!(sub.presence_simulation || (idx === 0 && existing?.entities?.presence_simulation)),
         force_own_row: sub.force_own_row !== undefined ? !!sub.force_own_row : !!existing?.options?.force_own_row,
+        power_lock_enabled: sub.power_lock_enabled !== undefined ? !!sub.power_lock_enabled : !!existing?.options?.power_lock_enabled,
+        power_lock_watts: Number(sub.power_lock_watts || existing?.options?.power_lock_watts) > 0
+          ? Number(sub.power_lock_watts || existing?.options?.power_lock_watts)
+          : 50,
       };
     });
+
+    this.powerLockEnabled = !!existing?.options?.power_lock_enabled;
+    this.powerLockWatts = Number(existing?.options?.power_lock_watts) > 0 ? Number(existing.options.power_lock_watts) : 50;
 
     this.smokeEntityId = smokeEntities[0]?.entity_id || devEntities.find((e) => domainOf(e.entity_id) === 'binary_sensor')?.entity_id || '';
     const savedPrimary = existing?.entities?.primary || '';
@@ -12221,9 +12559,25 @@ class DeviceWizard {
     this.energyEntityId = existing?.entities?.energy || energySensor;
   }
 
-  // ═══════════════ STEP 1: Details (Name, Kategorie, Raum) ═══════════════
+  // ═══════════════ STEP 1: Einheitliches 4-Sektionen-Einrichtungsmenü ═══════════════
   _renderStep1() {
     this._cleanupDropdowns();
+    const isMulti = this.channels.length > 1;
+    const sensorSection = this._buildSensorSection({ hidePlacement: true });
+
+    const mkSectionCard = (num, title, subtitle, ...content) => {
+      const items = content.flat().filter(Boolean);
+      if (!items.length) return null;
+      return h('div', { class: 'wizard-section-card' },
+        h('div', { class: 'wizard-section-head' },
+          h('div', { class: 'wizard-section-num' }, String(num)),
+          h('div', { style: { minWidth: '0' } },
+            h('div', { class: 'wizard-section-title' }, title),
+            subtitle ? h('div', { class: 'wizard-section-sub' }, subtitle) : null)),
+        ...items);
+    };
+
+    // ─── SEKTION 1: Basis und Typ ───────────────────────────────────────
     const areaOptions = [
       { value: '', label: 'Kein Raum', icon: 'mdi:map-marker-off' },
       ...this.areas.map((a) => ({ value: a.area_id, label: a.name, icon: this._getRoomIcon(a) })),
@@ -12235,25 +12589,18 @@ class DeviceWizard {
       placeholder: 'Raum',
       onChange: (val) => {
         this.selectedAreaId = val;
-        if (this._isNewRoomForDevice(val)) {
-          this.roomIcon = this._getRoomIcon(val);
-        } else {
-          this.roomIcon = '';
-        }
+        this.roomIcon = this._isNewRoomForDevice(val) ? this._getRoomIcon(val) : '';
         if (this.customName) {
           const stripped = this._stripRoomName(this.customName, val);
-          if (stripped && stripped !== this.customName) {
-            this.customName = stripped;
-          }
+          if (stripped && stripped !== this.customName) this.customName = stripped;
         }
         preserveScroll(this.body, () => this._renderStep1());
       },
     });
     this._dropdowns.push(areaDropdown);
 
-    const isNewRoom = this._isNewRoomForDevice(this.selectedAreaId);
     let roomIconField = null;
-    if (isNewRoom) {
+    if (this._isNewRoomForDevice(this.selectedAreaId)) {
       const roomIconPicker = new IconPicker({
         hass: this.hass,
         value: this.roomIcon || 'mdi:home-outline',
@@ -12285,71 +12632,42 @@ class DeviceWizard {
     this._dropdowns.push(devIconPicker);
 
     const catGrid = h('div', { class: 'cat-grid' },
-      ...DEVICE_CATEGORIES.map((c) => {
-        const card = h('div', {
-          class: 'cat-card', style: { '--cat-color': c.color },
-          ...(this.selectedCategory === c.id ? { 'data-selected': '' } : {}),
-          onClick: () => {
-            const prevCat = this.selectedCategory;
-            this.selectedCategory = c.id;
-            this.channels.forEach((ch) => {
-              if (!ch.category || ch.category === prevCat) {
-                ch.category = c.id;
-              }
-            });
-            if (c.id === 'rauchmelder' && !this.primaryEntityId && this.smokeEntityId) {
-              this.primaryEntityId = this.smokeEntityId;
-            }
-            if (!this.customIcon) {
-              devIconPicker._setValue(c.icon);
-            }
-            preserveScroll(this.body, () => this._render());
-          },
+      ...DEVICE_CATEGORIES.map((c) => h('div', {
+        class: 'cat-card', style: { '--cat-color': c.color },
+        ...(this.selectedCategory === c.id ? { 'data-selected': '' } : {}),
+        onClick: () => {
+          const prevCat = this.selectedCategory;
+          this.selectedCategory = c.id;
+          this.channels.forEach((ch) => {
+            if (!ch.category || ch.category === prevCat) ch.category = c.id;
+          });
+          if (c.id === 'rauchmelder' && !this.primaryEntityId && this.smokeEntityId) {
+            this.primaryEntityId = this.smokeEntityId;
+          }
+          if (!this.customIcon) devIconPicker._setValue(c.icon);
+          preserveScroll(this.body, () => this._render());
         },
-        icon(c.icon),
-        h('div', {}, c.name));
-        return card;
-      }));
+      }, icon(c.icon), h('div', {}, c.name))));
 
     const hero = h('div', { class: 'win11-hero-badge', style: { color: curCat.color, '--hero-color': curCat.color } }, heroIconEl);
 
-    const ownRowCard = h('div', {
-      class: `feature-card${this.forceOwnRow ? ' active' : ''}`,
-      style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer', marginTop: '10px' },
-      ...(this.forceOwnRow ? { 'data-active': '' } : {}),
-      onClick: () => {
-        this.forceOwnRow = !this.forceOwnRow;
-        this.channels.forEach((ch) => { ch.force_own_row = this.forceOwnRow; });
-        ownRowCard.toggleAttribute('data-active', this.forceOwnRow);
-        ownRowCard.classList.toggle('active', this.forceOwnRow);
-      },
-    },
-    h('div', { class: 'feature-icon' }, icon('mdi:view-agenda-outline')),
-    h('div', { class: 'feature-info' },
-      h('div', { class: 'feature-title' }, 'Eigene Zeile erzwingen'),
-      h('div', { class: 'feature-desc' }, 'Nicht kompakt gruppieren · Volle Breite')),
-    h('div', { class: 'switch-ui' }));
+    const section1 = mkSectionCard(
+      1,
+      'Basis und Typ',
+      'Name, Raum, Icon und Gerätetyp',
+      h('div', { class: 'fields' },
+        h('div', { class: 'field' }, 'Name', nameInput),
+        h('div', { class: 'field' }, 'Raum', areaDropdown.el),
+        roomIconField,
+        h('div', { class: 'field' }, 'Icon', devIconPicker.el)),
+      h('div', { class: 'field-label', style: { marginTop: '4px' } }, 'Gerätetyp'),
+      catGrid,
+    );
 
-    const pinCard = h('div', {
-      class: `feature-card${this.pinned ? ' active' : ''}`,
-      style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer', marginTop: '8px' },
-      ...(this.pinned ? { 'data-active': '' } : {}),
-      onClick: () => {
-        this.pinned = !this.pinned;
-        pinCard.toggleAttribute('data-active', this.pinned);
-        pinCard.classList.toggle('active', this.pinned);
-      },
-    },
-    h('div', { class: 'feature-icon' }, icon('mdi:pin-outline')),
-    h('div', { class: 'feature-info' },
-      h('div', { class: 'feature-title' }, 'Anpinnen'),
-      h('div', { class: 'feature-desc' }, 'Am Anfang der Kategorie anzeigen')),
-    h('div', { class: 'switch-ui' }));
-
-    let soilPlacementBlock = null;
+    // ─── SEKTION 2: Darstellung und Position ────────────────────────────
+    let placementBlock = null;
     if (['bodenmessgeraet', 'rauchmelder', 'raummessgeraet', 'bewegungsmelder'].includes(this.selectedCategory)) {
-      const catMeta = DEVICE_CATEGORIES.find((c) => c.id === this.selectedCategory);
-      const accent = catMeta?.color || 'var(--cd-accent)';
+      const accent = curCat?.color || 'var(--cd-accent)';
       const isSmoke = this.selectedCategory === 'rauchmelder';
       const mkPlaceOption = (val, ic, title, desc) => {
         const active = this.sensorPlacement === val;
@@ -12367,38 +12685,485 @@ class DeviceWizard {
           h('div', { style: { fontWeight: '600', fontSize: '13px' } }, title),
           h('div', { class: 'hint', style: { fontSize: '11px' } }, desc)));
       };
-      soilPlacementBlock = h('div', { style: { marginTop: '12px' } },
-        h('div', { class: 'section-title' }, 'Anzeige im Raum'),
+      placementBlock = h('div', {},
+        h('div', { class: 'field-label', style: { marginBottom: '6px' } }, 'Anzeige im Raum'),
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-          mkPlaceOption('tile', catMeta?.icon || 'mdi:card-outline', 'Eigene Gerätekachel', isSmoke ? 'Als Kachel oben im Raum' : 'Als reguläre Kachel im Raum'),
+          mkPlaceOption('tile', curCat?.icon || 'mdi:card-outline', 'Eigene Gerätekachel', isSmoke ? 'Als Kachel oben im Raum' : 'Als reguläre Kachel im Raum'),
           mkPlaceOption('room', 'mdi:dock-bottom', 'Raum-Statusleiste', isSmoke ? 'Unten in Raumkachel · Alarm färbt Raum rot' : 'Kompakt unten in der Raumkachel')));
     }
+
+    let displayModeBlock = null;
+    if (isMulti) {
+      const mkModeCard = (val, ic, title, desc) => {
+        const active = this.displayMode === val;
+        return h('div', {
+          class: `cat-card${active ? ' active' : ''}`,
+          style: { '--cat-color': 'var(--cd-accent, #29b6f6)', flex: '1 1 160px', minWidth: '0', textAlign: 'left', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: '10px' },
+          ...(active ? { 'data-selected': '' } : {}),
+          onClick: () => {
+            this.displayMode = val;
+            preserveScroll(this.body, () => this._renderStep1());
+          },
+        },
+        icon(ic),
+        h('div', { style: { minWidth: '0' } },
+          h('div', { style: { fontWeight: '600', fontSize: '13px' } }, title),
+          h('div', { class: 'hint', style: { fontSize: '11px' } }, desc)));
+      };
+      displayModeBlock = h('div', {},
+        h('div', { class: 'field-label', style: { marginBottom: '6px' } }, 'Mehrkanal-Darstellung'),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          mkModeCard('individual', 'mdi:view-grid-outline', 'Einzelne Kacheln', 'Eigener Name & optional eigener Raum'),
+          mkModeCard('bundled', 'mdi:view-sequential-outline', 'Gebündelt in Kachel', 'Alle Kanäle in einer Kachel')));
+    }
+
+    const pinCard = h('div', {
+      class: `feature-card${this.pinned ? ' active' : ''}`,
+      style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer' },
+      ...(this.pinned ? { 'data-active': '' } : {}),
+      onClick: () => {
+        this.pinned = !this.pinned;
+        pinCard.toggleAttribute('data-active', this.pinned);
+        pinCard.classList.toggle('active', this.pinned);
+      },
+    },
+    h('div', { class: 'feature-icon' }, icon('mdi:pin-outline')),
+    h('div', { class: 'feature-info' },
+      h('div', { class: 'feature-title' }, 'Anpinnen'),
+      h('div', { class: 'feature-desc' }, 'Am Anfang der Kategorie anzeigen')),
+    h('div', { class: 'switch-ui' }));
+
+    const ownRowCard = h('div', {
+      class: `feature-card${this.forceOwnRow ? ' active' : ''}`,
+      style: { '--feat-color': 'var(--cd-accent, #29b6f6)', cursor: 'pointer' },
+      ...(this.forceOwnRow ? { 'data-active': '' } : {}),
+      onClick: () => {
+        this.forceOwnRow = !this.forceOwnRow;
+        this.channels.forEach((ch) => { ch.force_own_row = this.forceOwnRow; });
+        ownRowCard.toggleAttribute('data-active', this.forceOwnRow);
+        ownRowCard.classList.toggle('active', this.forceOwnRow);
+      },
+    },
+    h('div', { class: 'feature-icon' }, icon('mdi:view-agenda-outline')),
+    h('div', { class: 'feature-info' },
+      h('div', { class: 'feature-title' }, 'Eigene Zeile erzwingen'),
+      h('div', { class: 'feature-desc' }, 'Nicht kompakt gruppieren · Volle Breite')),
+    h('div', { class: 'switch-ui' }));
+
+    const section2 = mkSectionCard(
+      2,
+      'Darstellung und Position',
+      'Kachel, Statusleiste und Reihenfolge im Raum',
+      placementBlock,
+      displayModeBlock,
+      pinCard,
+      ownRowCard,
+    );
+
+    // ─── SEKTION 3: Kanäle und Sensoren ─────────────────────────────────
+    const devEntityIds = new Set(
+      (this.entities || [])
+        .filter((e) => (this.selectedDevice?.isVirtualEntity ? e.entity_id === this.selectedDevice.entity_id : e.device_id === this.selectedDevice?.id))
+        .map((e) => e.entity_id),
+    );
+    const isPowerSensor = (_eid, st) => {
+      const dc = String(st?.attributes?.device_class || '').toLowerCase();
+      const u = String(st?.attributes?.unit_of_measurement || '').toLowerCase();
+      return dc === 'power' || ['w', 'kw', 'mw'].includes(u);
+    };
+    const isEnergySensor = (_eid, st) => {
+      const dc = String(st?.attributes?.device_class || '').toLowerCase();
+      const u = String(st?.attributes?.unit_of_measurement || '').toLowerCase();
+      return dc === 'energy' || ['kwh', 'wh', 'mwh'].includes(u);
+    };
+
+    const channelSectionItems = [];
+    if (this.channels.length === 1) {
+      const ch = this.channels[0];
+      const powerPicker = new EntityPicker({
+        hass: this.hass,
+        value: ch.power || '',
+        placeholder: 'Watt-Sensor (optional)',
+        domain: 'sensor',
+        priorityEntityIds: devEntityIds,
+        filter: isPowerSensor,
+        onChange: (val) => {
+          ch.power = val;
+          this.powerEntityId = val;
+          preserveScroll(this.body, () => this._renderStep1());
+        },
+      });
+      this._dropdowns.push(powerPicker);
+
+      const isAutoPower = ch.power && ch.power === this.powerEntityId;
+      const powerBadge = isAutoPower
+        ? h('span', { class: 'badge-tag ok auto-badge', style: { marginLeft: '8px' } }, icon('mdi:check-circle'), 'Auto')
+        : null;
+
+      const energyPicker = new EntityPicker({
+        hass: this.hass,
+        value: ch.energy || '',
+        placeholder: 'kWh-Sensor (optional)',
+        domain: 'sensor',
+        priorityEntityIds: devEntityIds,
+        filter: isEnergySensor,
+        onChange: (val) => {
+          ch.energy = val;
+          this.energyEntityId = val;
+        },
+      });
+      this._dropdowns.push(energyPicker);
+
+      const isAutoEnergy = ch.energy && ch.energy === this.energyEntityId;
+      const energyBadge = isAutoEnergy
+        ? h('span', { class: 'badge-tag ok auto-badge', style: { marginLeft: '8px' } }, icon('mdi:check-circle'), 'Auto')
+        : null;
+
+      channelSectionItems.push(
+        h('div', { class: 'row-card', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('span', { style: { fontWeight: '600', fontSize: '13px' } }, 'Hauptentität'),
+          h('span', { class: 'badge-tag' }, ch.entity_id)),
+        h('div', { class: 'fields' },
+          h('div', { class: 'field' },
+            h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Leistung (Watt)'), powerBadge),
+            powerPicker.el),
+          h('div', { class: 'field' },
+            h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Energie (kWh)'), energyBadge),
+            energyPicker.el)),
+      );
+    } else if (isMulti) {
+      const catOptions = DEVICE_CATEGORIES.map((c) => ({
+        value: c.id, label: c.name, icon: c.icon, color: c.color,
+      }));
+      const chAreaOptions = [
+        { value: '', label: 'Wie Gerät (Standard)', icon: 'mdi:home-outline' },
+        ...this.areas.map((a) => ({ value: a.area_id, label: a.name, icon: this._getRoomIcon(a) })),
+      ];
+      for (let idx = 0; idx < this.channels.length; idx++) {
+        const ch = this.channels[idx];
+        const nameInputCh = h('input', {
+          type: 'text', value: ch.name, placeholder: `Kanal ${idx + 1}`, disabled: !ch.enabled,
+          onInput: (e) => { ch.name = e.target.value; },
+        });
+        const catDropdown = new CustomDropdown({
+          options: catOptions,
+          value: ch.category,
+          disabled: !ch.enabled,
+          onChange: (val) => {
+            ch.category = val;
+            preserveScroll(this.body, () => this._renderStep1());
+          },
+        });
+        this._dropdowns.push(catDropdown);
+
+        let areaField = null;
+        if (this.displayMode !== 'bundled') {
+          const areaDd = new CustomDropdown({
+            options: chAreaOptions,
+            value: ch.area_id || '',
+            disabled: !ch.enabled,
+            onChange: (val) => { ch.area_id = val; },
+          });
+          this._dropdowns.push(areaDd);
+          areaField = h('div', { class: 'field' },
+            h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Raum (optional)')),
+            areaDd.el);
+        }
+
+        const powerPicker = new EntityPicker({
+          hass: this.hass,
+          value: ch.power || '',
+          placeholder: 'Watt-Sensor (optional)',
+          domain: 'sensor',
+          priorityEntityIds: devEntityIds,
+          filter: isPowerSensor,
+          onChange: (val) => {
+            ch.power = val;
+            preserveScroll(this.body, () => this._renderStep1());
+          },
+        });
+        this._dropdowns.push(powerPicker);
+
+        const energyPicker = new EntityPicker({
+          hass: this.hass,
+          value: ch.energy || '',
+          placeholder: 'kWh-Sensor (optional)',
+          domain: 'sensor',
+          priorityEntityIds: devEntityIds,
+          filter: isEnergySensor,
+          onChange: (val) => { ch.energy = val; },
+        });
+        this._dropdowns.push(energyPicker);
+
+        const enabledToggle = h('div', {
+          class: 'switch-ui',
+          ...(ch.enabled ? { 'data-active': '' } : {}),
+          style: { cursor: 'pointer' },
+          onClick: (e) => {
+            e.stopPropagation();
+            ch.enabled = !ch.enabled;
+            preserveScroll(this.body, () => this._renderStep1());
+          },
+        });
+        const pendingBadge = !ch.enabled || ch.wasPending
+          ? h('span', { class: 'badge-tag pending-channels' }, !ch.enabled ? 'Übersprungen' : 'Offen')
+          : null;
+
+        const headCard = h('div', {
+          class: 'channel-head',
+          ...(ch.enabled ? { 'data-active': '' } : {}),
+          style: { cursor: 'pointer' },
+          onClick: () => {
+            ch.enabled = !ch.enabled;
+            preserveScroll(this.body, () => this._renderStep1());
+          },
+        },
+        enabledToggle,
+        h('div', { class: 'ch-title' }, ch.name || ch.entity_id),
+        pendingBadge,
+        h('span', { class: 'badge-tag' }, ch.entity_id));
+
+        channelSectionItems.push(h('div', { class: 'channel-card', 'data-disabled': String(!ch.enabled) },
+          headCard,
+          h('div', { class: 'fields' },
+            h('div', { class: 'field' }, h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Kanalname')), nameInputCh),
+            h('div', { class: 'field' }, h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Kategorie')), catDropdown.el),
+            areaField,
+            h('div', { class: 'field' }, h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Leistung (Watt)')), powerPicker.el),
+            h('div', { class: 'field' }, h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Energie (kWh)')), energyPicker.el))));
+      }
+    }
+
+    const section3 = mkSectionCard(
+      3,
+      'Kanäle und Sensoren',
+      'Hauptentität, Leistung, Energie und Raumsensoren',
+      ...channelSectionItems,
+      sensorSection,
+    );
+
+    // ─── SEKTION 4: Schutz und Erweitert ────────────────────────────────
+    const section4Items = [];
+
+    // Ausschaltsperre bei Watt-Überschreitung (ausschließlich Steckdose & Relais mit Watt-Sensor)
+    const isPowerLockDeviceCat = ['steckdose', 'schalter'].includes(this.selectedCategory);
+    if (!isMulti && this.channels.length === 1 && isPowerLockDeviceCat && (this.channels[0].power || this.powerEntityId)) {
+      const lockCard = h('div', {
+        class: `feature-card${this.powerLockEnabled ? ' active' : ''}`,
+        style: { '--feat-color': '#f59e0b', cursor: 'pointer' },
+        ...(this.powerLockEnabled ? { 'data-active': '' } : {}),
+        onClick: () => {
+          this.powerLockEnabled = !this.powerLockEnabled;
+          preserveScroll(this.body, () => this._renderStep1());
+        },
+      },
+      h('div', { class: 'feature-icon' }, icon('mdi:shield-lock-outline')),
+      h('div', { class: 'feature-info' },
+        h('div', { class: 'feature-title' }, 'Ausschaltsperre (Watt-Schutz)'),
+        h('div', { class: 'feature-desc' }, '• Blockiert Ausschalten ab Limit\n• Schützt bei Gruppen & Service-Calls')),
+      h('div', { class: 'switch-ui' }));
+
+      const wattsInput = h('input', {
+        type: 'number',
+        min: '1',
+        step: '1',
+        value: String(this.powerLockWatts || 50),
+        placeholder: 'z. B. 50',
+        onInput: (e) => {
+          const v = Number(e.target.value);
+          if (Number.isFinite(v) && v > 0) this.powerLockWatts = v;
+        },
+      });
+      const wattsRow = this.powerLockEnabled
+        ? h('div', { class: 'field', style: { marginTop: '4px' } },
+          h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, 'Ausschalten sperren ab (Watt)')),
+          wattsInput)
+        : null;
+      section4Items.push(lockCard, wattsRow);
+    } else if (isMulti && isPowerLockDeviceCat) {
+      const lockableChs = this.channels.filter(
+        (ch) => ch.enabled && ch.power && ['steckdose', 'schalter'].includes(ch.category || this.selectedCategory),
+      );
+      for (const ch of lockableChs) {
+        const chLockCard = h('div', {
+          class: `feature-card${ch.power_lock_enabled ? ' active' : ''}`,
+          style: { '--feat-color': '#f59e0b', cursor: 'pointer' },
+          ...(ch.power_lock_enabled ? { 'data-active': '' } : {}),
+          onClick: () => {
+            ch.power_lock_enabled = !ch.power_lock_enabled;
+            preserveScroll(this.body, () => this._renderStep1());
+          },
+        },
+        h('div', { class: 'feature-icon' }, icon('mdi:shield-lock-outline')),
+        h('div', { class: 'feature-info' },
+          h('div', { class: 'feature-title' }, `Ausschaltsperre · ${ch.name || ch.entity_id}`),
+          h('div', { class: 'feature-desc' }, 'Schützt Verbraucher ab Watt-Limit')),
+        h('div', { class: 'switch-ui' }));
+
+        const chWattsInput = h('input', {
+          type: 'number',
+          min: '1',
+          step: '1',
+          value: String(ch.power_lock_watts || 50),
+          onInput: (e) => {
+            const v = Number(e.target.value);
+            if (Number.isFinite(v) && v > 0) ch.power_lock_watts = v;
+          },
+        });
+        section4Items.push(
+          chLockCard,
+          ch.power_lock_enabled
+            ? h('div', { class: 'field' },
+              h('div', { class: 'field-head' }, h('span', { class: 'field-label' }, `Sperrwert ${ch.name || ''} (Watt)`)),
+              chWattsInput)
+            : null,
+        );
+      }
+    }
+
+    // Anwesenheitssimulation
+    if (this.channels.length === 1) {
+      const ch = this.channels[0];
+      const simCard = h('div', {
+        class: `feature-card${ch.presence_simulation ? ' active' : ''}`,
+        style: { '--feat-color': '#ba68c8', cursor: 'pointer' },
+        ...(ch.presence_simulation ? { 'data-active': '' } : {}),
+        onClick: () => {
+          ch.presence_simulation = !ch.presence_simulation;
+          simCard.toggleAttribute('data-active', ch.presence_simulation);
+          simCard.classList.toggle('active', ch.presence_simulation);
+        },
+      },
+      h('div', { class: 'feature-icon' }, icon('mdi:home-clock')),
+      h('div', { class: 'feature-info' },
+        h('div', { class: 'feature-title' }, 'Anwesenheitssimulation'),
+        h('div', { class: 'feature-desc' }, 'Zufallsschalten bei Abwesenheit')),
+      h('div', { class: 'switch-ui' }));
+      section4Items.push(simCard);
+    } else if (isMulti) {
+      for (const ch of this.channels.filter((c) => c.enabled)) {
+        const chSim = h('div', {
+          class: `feature-card${ch.presence_simulation ? ' active' : ''}`,
+          style: { '--feat-color': '#ba68c8', cursor: 'pointer' },
+          ...(ch.presence_simulation ? { 'data-active': '' } : {}),
+          onClick: () => {
+            ch.presence_simulation = !ch.presence_simulation;
+            chSim.toggleAttribute('data-active', ch.presence_simulation);
+            chSim.classList.toggle('active', ch.presence_simulation);
+          },
+        },
+        h('div', { class: 'feature-icon' }, icon('mdi:home-clock')),
+        h('div', { class: 'feature-info' },
+          h('div', { class: 'feature-title' }, `Simulation · ${ch.name || ch.entity_id}`),
+          h('div', { class: 'feature-desc' }, 'Zufallsschalten bei Abwesenheit')),
+        h('div', { class: 'switch-ui' }));
+        section4Items.push(chSim);
+      }
+    }
+
+    // Hybrid-Optionen
+    const d = this.selectedDevice;
+    if (this._activeHybridCfg) {
+      const masterCh = (this._activeHybridCfg.channels || [])[0];
+      const masterEid = masterCh?.master_entity_id || this.channels[0]?.entity_id;
+      const activeProtoRaw = masterEid ? this.hass?.states?.[masterEid]?.attributes?.active_transport : null;
+      const activeProto = String(activeProtoRaw || '').trim().toLowerCase();
+      const protoTxt = activeProto === 'zigbee' ? 'Zigbee' : activeProto === 'matter' ? 'Matter' : activeProto === 'wlan' ? 'WLAN' : 'Automatisch';
+      const globalPref = this.hybridSettings?.preferred_protocol || 'zigbee';
+      const globalLabel = globalPref === 'zigbee' ? 'Zigbee' : globalPref === 'matter' ? 'Matter' : 'WLAN';
+
+      const prefDd = new CustomDropdown({
+        options: [
+          { value: '', label: `Global (${globalLabel})`, icon: 'mdi:earth' },
+          { value: 'zigbee', label: 'Zigbee', icon: 'mdi:zigbee' },
+          { value: 'matter', label: 'Matter', icon: 'mdi:hub' },
+          { value: 'wlan', label: 'WLAN', icon: 'mdi:wifi' },
+        ],
+        value: this._hybridPreferredProtocol || '',
+        onChange: (val) => { this._hybridPreferredProtocol = val || ''; },
+      });
+      this._dropdowns.push(prefDd);
+
+      section4Items.push(
+        h('div', { class: 'row-card', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+            icon('mdi:swap-horizontal-bold'),
+            h('span', { style: { fontWeight: '600', fontSize: '13px' } }, 'Aktiver Funkweg')),
+          h('span', { class: 'badge-tag hybrid' }, protoTxt)),
+        h('details', { class: 'adv-options' },
+          h('summary', {}, icon('mdi:tune'), 'Hybrid-Optionen: Funkweg & Trennung'),
+          h('div', { class: 'adv-content', style: { display: 'grid', gap: '10px' } },
+            h('div', { class: 'field' }, 'Bevorzugter Funkweg', prefDd.el),
+            h('button', {
+              type: 'button',
+              class: 'btn danger small',
+              onClick: () => this._unpairHybrid(this._activeHybridCfg),
+            }, icon('mdi:link-off'), 'Hybrid-Verknüpfung trennen'))),
+      );
+    } else if (d && !d.isVirtualEntity && !isHybridMasterDevice(d) && this.configuredDevices?.[d.id]) {
+      section4Items.push(
+        h('div', { class: 'row-card', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('div', {},
+            h('div', { style: { fontWeight: '600', fontSize: '13px' } }, 'Multi-Protokoll-Erweiterung'),
+            h('div', { class: 'hint' }, '• Zweiten Funkweg (Zigbee/WLAN/Matter) verknüpfen')),
+          h('button', {
+            type: 'button',
+            class: 'btn secondary small',
+            onClick: () => this._openHybridModal({ baseDevice: d, baseConfig: this.configuredDevices[d.id] }),
+          }, icon('mdi:swap-horizontal-bold'), 'Als Hybrid erweitern')),
+      );
+    }
+
+    // HA-Synchronisierung
+    const syncCard = h('div', {
+      class: `feature-card${this.renameInHA ? ' active' : ''}`,
+      style: { '--feat-color': '#2196f3', cursor: 'pointer' },
+      ...(this.renameInHA ? { 'data-active': '' } : {}),
+      onClick: () => {
+        this.renameInHA = !this.renameInHA;
+        syncCard.toggleAttribute('data-active', this.renameInHA);
+        syncCard.classList.toggle('active', this.renameInHA);
+      },
+    },
+    h('div', { class: 'feature-icon' }, icon('mdi:home-assistant')),
+    h('div', { class: 'feature-info' },
+      h('div', { class: 'feature-title' }, 'HA-Synchronisierung'),
+      h('div', { class: 'feature-desc' }, 'Name & Raum in HA übernehmen')),
+    h('div', { class: 'switch-ui' }));
+
+    section4Items.push(
+      h('details', { class: 'adv-options' },
+        h('summary', {}, icon('mdi:cog-outline'), 'Optionen: HA-Sync'),
+        h('div', { class: 'adv-content' }, syncCard)),
+    );
+
+    const section4 = mkSectionCard(
+      4,
+      'Schutz und Erweitert',
+      'Ausschaltsperre, Simulation, Hybrid & Synchronisierung',
+      ...section4Items,
+    );
 
     this.body.replaceChildren(
       ...[
         hero,
-        h('div', { class: 'section-title' }, 'Details'),
-        h('div', { class: 'fields' },
-          h('div', { class: 'field' }, 'Name', nameInput),
-          h('div', { class: 'field' }, 'Raum', areaDropdown.el),
-          roomIconField,
-          h('div', { class: 'field' }, 'Icon', devIconPicker.el)),
-        ownRowCard,
-        pinCard,
-        soilPlacementBlock,
-        h('div', { class: 'section-title', style: { marginTop: '12px' } }, 'Kategorie'),
-        catGrid,
-      ].filter(Boolean));
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+          section1,
+          section2,
+          section3,
+          section4),
+      ].filter(Boolean),
+    );
   }
 
-  _buildSensorSection() {
+  _buildSensorSection(opts = {}) {
     if (!this.sensorEntities || !this.sensorEntities.length) return null;
 
     const isSoil = this.selectedCategory === 'bodenmessgeraet';
     const isSensorCat = ['bodenmessgeraet', 'raummessgeraet', 'bewegungsmelder'].includes(this.selectedCategory);
     const sensorCatMeta = DEVICE_CATEGORIES.find((c) => c.id === this.selectedCategory);
     let soilPlacementRow = null;
-    if (isSensorCat) {
+    if (isSensorCat && !opts.hidePlacement) {
       const accent = sensorCatMeta?.color || '#4caf50';
       const mkSoilBtn = (val, ic, title, desc) => {
         const active = this.sensorPlacement === val;
@@ -12438,7 +13203,7 @@ class DeviceWizard {
         const isChecked = s.type !== 'ignore';
         const toggleSoilChannel = () => {
           s.type = s.type === 'ignore' ? preferredType : 'ignore';
-          preserveScroll(this.body, () => this._renderStep2());
+          preserveScroll(this.body, () => this._renderStep1());
         };
         const toggleUi = h('div', {
           class: 'switch-ui',
@@ -12980,9 +13745,10 @@ class DeviceWizard {
   _renderBody() {
     switch (this.step) {
       case 0: return this._renderStep0();
-      case 1: return this._renderStep1();
-      case 2: return this._renderStep2();
-      case 3: return this._renderStep3();
+      case 1:
+      case 2:
+      case 3:
+        return this._renderStep1();
       default: return null;
     }
   }
@@ -13075,6 +13841,7 @@ class DeviceWizard {
             firstId = ch.entity_id;
             firstUid = ch.unique_id;
           }
+          const chLockOk = ['steckdose', 'schalter'].includes(ch.category || this.selectedCategory) && !!ch.power && !!ch.power_lock_enabled;
           sub_entities[ch.entity_id] = {
             enabled: !!ch.enabled,
             category: ch.category,
@@ -13088,6 +13855,7 @@ class DeviceWizard {
             energy: ch.energy || undefined,
             presence_simulation: ch.presence_simulation || false,
             force_own_row: !!this.forceOwnRow,
+            ...(chLockOk ? { power_lock_enabled: true, power_lock_watts: Math.max(1, Number(ch.power_lock_watts) || 50) } : {}),
           };
         }
         entitiesConfig = {
@@ -13133,11 +13901,21 @@ class DeviceWizard {
       entitiesConfig.room_sensors = room_sensors;
 
       const existingOpts = this.configuredDevices?.[d.id]?.options || {};
+      const canSinglePowerLock = !isMultiDevice
+        && ['steckdose', 'schalter'].includes(this.selectedCategory)
+        && !!(this.channels[0]?.power || this.powerEntityId);
       const nextOptions = {
         ...existingOpts,
         force_own_row: !!this.forceOwnRow,
         pinned: !!this.pinned,
       };
+      if (canSinglePowerLock && this.powerLockEnabled) {
+        nextOptions.power_lock_enabled = true;
+        nextOptions.power_lock_watts = Math.max(1, Number(this.powerLockWatts) || 50);
+      } else {
+        delete nextOptions.power_lock_enabled;
+        delete nextOptions.power_lock_watts;
+      }
       if (this._activeHybridCfg) {
         nextOptions.hybrid_id = this._activeHybridCfg.id;
         nextOptions.preferred_protocol = this._hybridPreferredProtocol || null;

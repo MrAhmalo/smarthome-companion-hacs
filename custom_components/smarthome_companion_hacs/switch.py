@@ -474,8 +474,18 @@ class CompanionGroupSwitch(SwitchEntity):
         eids = self._get_child_entities()
         if not eids:
             return
-        by_domain: dict[str, list[str]] = {}
+        from .power_lock import evaluate_power_lock
+        allowed_eids = []
         for eid in eids:
+            chk = evaluate_power_lock(self.hass, self._store, eid)
+            if chk.get("blocked"):
+                _LOGGER.warning("Group %s skipping turn_off for power-locked entity %s (%s)", self._group_id, eid, chk.get("reason"))
+                continue
+            allowed_eids.append(eid)
+        if not allowed_eids:
+            return
+        by_domain: dict[str, list[str]] = {}
+        for eid in allowed_eids:
             by_domain.setdefault(eid.split(".", 1)[0], []).append(eid)
         calls = [
             self.hass.services.async_call(
@@ -613,6 +623,10 @@ class HybridSwitch(SwitchEntity):
         self._refresh_cb()
 
     async def async_turn_off(self, **kwargs) -> None:
+        from .power_lock import evaluate_power_lock
+        if self.entity_id and evaluate_power_lock(self.hass, self._store, self.entity_id).get("blocked"):
+            _LOGGER.warning("HybridSwitch %s blocked turn_off due to Watt power lock", self.entity_id)
+            return
         await self._ctrl.async_dispatch_command(
             "switch",
             "turn_off",

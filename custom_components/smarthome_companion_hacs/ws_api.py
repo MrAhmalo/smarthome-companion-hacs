@@ -48,6 +48,7 @@ def async_register_websockets(hass):
     websocket_api.async_register_command(hass, handle_configure_device)
     websocket_api.async_register_command(hass, handle_remove_device_config)
     websocket_api.async_register_command(hass, handle_dismiss_device)
+    websocket_api.async_register_command(hass, handle_safe_turn_off)
     websocket_api.async_register_command(hass, handle_get_categories)
     websocket_api.async_register_command(hass, handle_save_category)
     websocket_api.async_register_command(hass, handle_delete_category)
@@ -1257,3 +1258,28 @@ async def handle_hybrid_settings(hass, connection, msg):
             return
         safe_fire_event(hass, f"{DOMAIN}_hybrids_updated")
     connection.send_result(msg["id"], {"success": True, "hybrid_settings": cur})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/devices/safe_turn_off",
+    vol.Required("entity_id"): str,
+    vol.Optional("force", default=False): bool,
+})
+@websocket_api.async_response
+async def handle_safe_turn_off(hass, connection, msg):
+    """Turn off an entity unless blocked by Watt power lock (unless `force=True`)."""
+    from .power_lock import async_safe_turn_off
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    try:
+        res = await async_safe_turn_off(
+            hass,
+            store,
+            msg["entity_id"],
+            force=bool(msg.get("force", False)),
+        )
+        connection.send_result(msg["id"], res)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("safe_turn_off failed for %s: %s", msg.get("entity_id"), err)
+        connection.send_error(msg["id"], "turn_off_failed", str(err))

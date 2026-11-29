@@ -1,7 +1,7 @@
 // Room component: collapsible "expander" card with area header (sensors, alerts, group controls) and tiles.
 import {
-  h, icon, editBorder, domainOf, isActive, numeric, effectiveCategory, parseChannelKey,
-  enableGridPointerReorder, moreInfo,
+  h, icon, editBorder, domainOf, isActive, isUnavailable, numeric, effectiveCategory, parseChannelKey,
+  enableGridPointerReorder, moreInfo, evaluatePowerLockClient,
 } from '../lib/util.js';
 import { Tile, GroupTile } from './tile.js';
 
@@ -562,10 +562,18 @@ export class Room {
     } else {
       const anyOn = states.some((s) => isActive(s));
       const targetService = anyOn ? 'turn_off' : 'turn_on';
+      const targetIds = targetService === 'turn_off'
+        ? group.ids.filter((id) => {
+          const tileSpec = (this.spec.tiles || []).find((t) => t.entity_id === id)
+            || (this.spec.tiles || []).flatMap((t) => t.children || []).find((c) => c.entity_id === id);
+          return !evaluatePowerLockClient(this.hass, tileSpec).blocked;
+        })
+        : group.ids;
+      if (!targetIds.length) return;
       const lightIds = [];
       const valveIds = [];
       const genericIds = [];
-      for (const id of group.ids) {
+      for (const id of targetIds) {
         const dom = domainOf(id);
         if (dom === 'light') lightIds.push(id);
         else if (dom === 'valve') valveIds.push(id);
@@ -598,16 +606,21 @@ export class Room {
     }
 
     // Bottom compact status bar (configured room sensors + smoke/motion alerts)
-    const { sensors } = this.spec;
+    const { sensors = {}, sensor_meta: sensorMeta = {} } = this.spec;
+    const isStateUnavail = (id) => {
+      const st = hass.states[id];
+      if (isUnavailable(st)) return true;
+      return String(st?.state ?? '').trim() === '';
+    };
     const isSensorOn = (id) => {
       const st = hass.states[id];
-      if (!st) return false;
+      if (isStateUnavail(id)) return false;
       const v = String(st.state || '').toLowerCase();
       return isActive(st) || ['on', 'home', 'detected', 'occupied', 'true'].includes(v);
     };
     const isSmokeTriggered = (id) => {
       const st = hass.states[id];
-      if (!st) return false;
+      if (isStateUnavail(id)) return false;
       const v = String(st.state || '').toLowerCase();
       return ['on', 'detected', 'smoke', 'alarm', 'true'].includes(v);
     };
@@ -621,14 +634,14 @@ export class Room {
     this.el.toggleAttribute('data-smoke-alarm', smokeTriggered);
 
     const statusEntries = [];
-    const pushStatus = ({ ic, val, color, alert = false, entityId = null, title = '' }) => {
+    const pushStatus = ({ ic, val, color, alert = false, unavailable = false, entityId = null, title = '' }) => {
       statusEntries.push({
-        key: `${ic}|${val}|${alert ? 1 : 0}|${color || ''}`,
+        key: `${ic}|${val}|${alert ? 1 : 0}|${unavailable ? 1 : 0}|${color || ''}`,
         node: h('button', {
           type: 'button',
-          class: `room-status-item${alert ? ' alert' : ''}`,
+          class: `room-status-item${alert ? ' alert' : ''}${unavailable ? ' unavailable' : ''}`,
           title: title || undefined,
-          style: color ? { '--status-color': color } : undefined,
+          style: (!unavailable && color) ? { '--status-color': color } : undefined,
           onClick: (e) => {
             e.stopPropagation();
             if (this.ctx?.isEditMode?.()) {
@@ -644,75 +657,191 @@ export class Room {
     };
 
     if (barSmokeIds.length > 0) {
-      const barSmokeAlarm = barSmokeIds.some(isSmokeTriggered);
-      pushStatus({
-        ic: barSmokeAlarm ? 'mdi:smoke-detector-alert' : 'mdi:smoke-detector',
-        val: barSmokeAlarm ? 'Alarm!' : 'OK',
-        color: barSmokeAlarm ? '#ef4444' : '#22c55e',
-        alert: barSmokeAlarm,
-        entityId: barSmokeIds[0],
-        title: barSmokeAlarm ? 'Rauchalarm!' : 'Rauchmelder OK',
-      });
+      const availSmoke = barSmokeIds.filter((id) => !isStateUnavail(id));
+      if (!availSmoke.length) {
+        pushStatus({
+          ic: 'mdi:smoke-detector-off',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: barSmokeIds[0],
+          title: 'Rauchmelder · Nicht verfügbar',
+        });
+      } else {
+        const barSmokeAlarm = availSmoke.some(isSmokeTriggered);
+        pushStatus({
+          ic: barSmokeAlarm ? 'mdi:smoke-detector-alert' : 'mdi:smoke-detector',
+          val: barSmokeAlarm ? 'Alarm!' : 'OK',
+          color: barSmokeAlarm ? '#ef4444' : '#22c55e',
+          alert: barSmokeAlarm,
+          entityId: availSmoke[0],
+          title: barSmokeAlarm ? 'Rauchalarm!' : 'Rauchmelder OK',
+        });
+      }
     }
 
-    const temp = sensors.temperature?.length ? average(hass, sensors.temperature) : null;
-    if (temp) {
-      pushStatus({
-        ic: 'mdi:thermometer',
-        val: temp,
-        color: '#ff7043',
-        entityId: sensors.temperature[0],
-        title: 'Temperatur',
-      });
+    const tempIds = Array.isArray(sensors.temperature) ? sensors.temperature : [];
+    if (tempIds.length > 0) {
+      const availTemp = tempIds.filter((id) => !isStateUnavail(id));
+      const temp = availTemp.length ? average(hass, availTemp) : null;
+      if (temp) {
+        pushStatus({
+          ic: 'mdi:thermometer',
+          val: temp,
+          color: '#ff7043',
+          entityId: availTemp[0],
+          title: 'Temperatur',
+        });
+      } else {
+        pushStatus({
+          ic: 'mdi:thermometer',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: tempIds[0],
+          title: 'Temperatur · Nicht verfügbar',
+        });
+      }
     }
 
-    const hum = sensors.humidity?.length ? average(hass, sensors.humidity) : null;
-    if (hum) {
-      pushStatus({
-        ic: 'mdi:water-percent',
-        val: hum,
-        color: '#29b6f6',
-        entityId: sensors.humidity[0],
-        title: 'Luftfeuchtigkeit',
-      });
+    const humIds = Array.isArray(sensors.humidity) ? sensors.humidity : [];
+    if (humIds.length > 0) {
+      const availHum = humIds.filter((id) => !isStateUnavail(id));
+      const hum = availHum.length ? average(hass, availHum) : null;
+      if (hum) {
+        pushStatus({
+          ic: 'mdi:water-percent',
+          val: hum,
+          color: '#29b6f6',
+          entityId: availHum[0],
+          title: 'Luftfeuchtigkeit',
+        });
+      } else {
+        pushStatus({
+          ic: 'mdi:water-percent',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: humIds[0],
+          title: 'Luftfeuchtigkeit · Nicht verfügbar',
+        });
+      }
     }
 
-    const moistIds = sensors.moisture || [];
-    const numericMoistIds = moistIds.filter((id) => numeric(hass.states[id]) !== null);
-    const binaryMoistIds = moistIds.filter((id) => numeric(hass.states[id]) === null);
-    const moistAvg = numericMoistIds.length ? average(hass, numericMoistIds) : null;
-    if (moistAvg) {
-      pushStatus({
-        ic: 'mdi:sprout',
-        val: moistAvg,
-        color: '#4caf50',
-        entityId: numericMoistIds[0],
-        title: 'Bodenfeuchtigkeit',
-      });
+    const moistIds = Array.isArray(sensors.moisture) ? sensors.moisture : [];
+    const isNumericMoisture = (id) => {
+      if (sensorMeta[id]?.is_numeric) return true;
+      const st = hass.states[id];
+      if (numeric(st) !== null) return true;
+      return domainOf(id) === 'sensor';
+    };
+    const numericMoistIds = moistIds.filter(isNumericMoisture);
+    const binaryMoistIds = moistIds.filter((id) => !isNumericMoisture(id));
+    if (numericMoistIds.length > 0) {
+      const availNumMoist = numericMoistIds.filter((id) => !isStateUnavail(id));
+      const moistAvg = availNumMoist.length ? average(hass, availNumMoist) : null;
+      if (moistAvg) {
+        pushStatus({
+          ic: 'mdi:sprout',
+          val: moistAvg,
+          color: '#4caf50',
+          entityId: availNumMoist[0],
+          title: 'Bodenfeuchtigkeit',
+        });
+      } else {
+        pushStatus({
+          ic: 'mdi:sprout',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: numericMoistIds[0],
+          title: 'Bodenfeuchtigkeit · Nicht verfügbar',
+        });
+      }
     }
     if (binaryMoistIds.length > 0) {
-      const wet = binaryMoistIds.some(isSensorOn);
-      pushStatus({
-        ic: 'mdi:water-alert',
-        val: wet ? 'Feucht' : 'Trocken',
-        color: wet ? '#ef4444' : '#26c6da',
-        alert: wet,
-        entityId: binaryMoistIds[0],
-        title: 'Feuchtigkeitsmelder',
-      });
+      const availBinMoist = binaryMoistIds.filter((id) => !isStateUnavail(id));
+      if (!availBinMoist.length) {
+        pushStatus({
+          ic: 'mdi:water-alert',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: binaryMoistIds[0],
+          title: 'Feuchtigkeitsmelder · Nicht verfügbar',
+        });
+      } else {
+        const wet = availBinMoist.some(isSensorOn);
+        pushStatus({
+          ic: 'mdi:water-alert',
+          val: wet ? 'Feucht' : 'Trocken',
+          color: wet ? '#ef4444' : '#26c6da',
+          alert: wet,
+          entityId: availBinMoist[0],
+          title: 'Feuchtigkeitsmelder',
+        });
+      }
     }
 
-    const motionIds = sensors.motion || [];
+    const motionIds = Array.isArray(sensors.motion) ? sensors.motion : [];
     if (motionIds.length > 0) {
-      const motionActive = motionIds.some(isSensorOn);
-      pushStatus({
-        ic: motionActive ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off',
-        val: motionActive ? 'Bewegung' : 'Ruhig',
-        color: motionActive ? '#e91e63' : '#9b9b9b',
-        alert: motionActive,
-        entityId: motionIds[0],
-        title: 'Bewegung / Anwesenheit',
-      });
+      const availMotion = motionIds.filter((id) => !isStateUnavail(id));
+      if (!availMotion.length) {
+        pushStatus({
+          ic: 'mdi:motion-sensor-off',
+          val: 'n. V.',
+          unavailable: true,
+          entityId: motionIds[0],
+          title: 'Bewegung / Anwesenheit · Nicht verfügbar',
+        });
+      } else {
+        const motionActive = availMotion.some(isSensorOn);
+        pushStatus({
+          ic: motionActive ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off',
+          val: motionActive ? 'Bewegung' : 'Ruhig',
+          color: motionActive ? '#e91e63' : '#9b9b9b',
+          alert: motionActive,
+          entityId: availMotion[0],
+          title: 'Bewegung / Anwesenheit',
+        });
+      }
+    }
+
+    for (const [bKey, bIconOn, bIconOff, bLabelOn, bLabelOff, bTitle, bColor] of [
+      ['window', 'mdi:window-open', 'mdi:window-closed', 'Offen', 'Geschlossen', 'Fenster', '#ff9800'],
+      ['door', 'mdi:door-open', 'mdi:door-closed', 'Offen', 'Geschlossen', 'Türen', '#ff9800'],
+      ['water', 'mdi:water-alert', 'mdi:water-check', 'Wasser!', 'OK', 'Wassermelder', '#ef4444'],
+    ]) {
+      const bIds = Array.isArray(sensors[bKey]) ? sensors[bKey] : [];
+      if (!bIds.length) continue;
+      const availB = bIds.filter((id) => !isStateUnavail(id));
+      if (!availB.length) {
+        pushStatus({ ic: bIconOff, val: 'n. V.', unavailable: true, entityId: bIds[0], title: `${bTitle} · Nicht verfügbar` });
+      } else {
+        const isTrig = availB.some(isSensorOn);
+        pushStatus({
+          ic: isTrig ? bIconOn : bIconOff,
+          val: isTrig ? bLabelOn : bLabelOff,
+          color: isTrig ? bColor : '#22c55e',
+          alert: isTrig && bKey === 'water',
+          entityId: availB[0],
+          title: bTitle,
+        });
+      }
+    }
+
+    const batIds = Array.isArray(sensors.battery) ? sensors.battery : [];
+    if (batIds.length > 0) {
+      const availBat = batIds.filter((id) => !isStateUnavail(id));
+      const batVals = availBat.map((id) => numeric(hass.states[id])).filter((v) => v !== null);
+      if (!batVals.length) {
+        pushStatus({ ic: 'mdi:battery-unknown', val: 'n. V.', unavailable: true, entityId: batIds[0], title: 'Batterie · Nicht verfügbar' });
+      } else {
+        const minBat = Math.min(...batVals);
+        pushStatus({
+          ic: minBat <= 20 ? 'mdi:battery-alert' : 'mdi:battery',
+          val: `${Math.round(minBat)}%`,
+          color: minBat <= 20 ? '#ef4444' : '#22c55e',
+          alert: minBat <= 20,
+          entityId: availBat[0],
+          title: 'Batterie',
+        });
+      }
     }
 
     const key = `${statusEntries.map((x) => x.key).join('||')}|${smokeTriggered ? 1 : 0}`;

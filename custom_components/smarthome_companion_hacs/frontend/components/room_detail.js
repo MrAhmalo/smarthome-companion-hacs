@@ -1,6 +1,6 @@
 // Room detail subview: dedicated granular control page for a single room.
 import {
-  h, icon, isActive, domainOf,
+  h, icon, isActive, domainOf, evaluatePowerLockClient,
 } from '../lib/util.js';
 import { Tile, GroupTile } from './tile.js';
 import { effectiveCategory, applySmartTileLayout, GROUPS, average } from './room.js';
@@ -135,8 +135,16 @@ export class RoomDetailView {
     } else {
       const anyOn = states.some((s) => isActive(s));
       const targetService = anyOn ? 'turn_off' : 'turn_on';
+      const targetIds = targetService === 'turn_off'
+        ? group.ids.filter((id) => {
+          const tileSpec = (this.spec.tiles || []).find((t) => t.entity_id === id)
+            || (this.spec.tiles || []).flatMap((t) => t.children || []).find((c) => c.entity_id === id);
+          return !evaluatePowerLockClient(this.hass, tileSpec).blocked;
+        })
+        : group.ids;
+      if (!targetIds.length) return;
       const byDomain = {};
-      for (const id of group.ids) {
+      for (const id of targetIds) {
         const dom = domainOf(id);
         (byDomain[dom] ||= []).push(id);
       }

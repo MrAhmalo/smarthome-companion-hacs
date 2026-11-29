@@ -260,8 +260,18 @@ class CompanionGroupLight(LightEntity):
         eids = self._get_child_entities()
         if not eids:
             return
-        by_domain: dict[str, list[str]] = {}
+        from .power_lock import evaluate_power_lock
+        allowed_eids = []
         for eid in eids:
+            chk = evaluate_power_lock(self.hass, self._store, eid)
+            if chk.get("blocked"):
+                _LOGGER.warning("LightGroup %s skipping turn_off for power-locked entity %s (%s)", self._group_id, eid, chk.get("reason"))
+                continue
+            allowed_eids.append(eid)
+        if not allowed_eids:
+            return
+        by_domain: dict[str, list[str]] = {}
+        for eid in allowed_eids:
             dom = eid.split(".")[0]
             by_domain.setdefault(dom, []).append(eid)
 
@@ -471,6 +481,10 @@ class HybridLight(LightEntity):
         self._refresh_cb()
 
     async def async_turn_off(self, **kwargs) -> None:
+        from .power_lock import evaluate_power_lock
+        if self.entity_id and evaluate_power_lock(self.hass, self._store, self.entity_id).get("blocked"):
+            _LOGGER.warning("HybridLight %s blocked turn_off due to Watt power lock", self.entity_id)
+            return
         await self._ctrl.async_dispatch_command(
             "light",
             "turn_off",

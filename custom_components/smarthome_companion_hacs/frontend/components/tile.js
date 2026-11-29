@@ -2,6 +2,7 @@
 import {
   h, icon, editBorder, domainOf, entityIcon, isActive, isUnavailable, stateLabel, numeric, moreInfo, toggleEntity,
   isToggleable, resolveColor, effectiveCategory, getEntityColor, setSliderVal, parseChannelKey, safeCssUrl,
+  evaluatePowerLockClient, showPowerLockDialog,
 } from '../lib/util.js';
 
 const COLOR_MODES = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
@@ -56,7 +57,11 @@ export class Tile {
       class: 'tile-icon', 'aria-label': 'Schalten',
       onClick: (e) => { e.stopPropagation(); this._onIcon(); },
     }, this.iconEl);
-    this.nameEl = h('div', { class: 'tile-name' });
+    this.lockBadge = icon('mdi:shield-lock-outline', 'tile-lock-badge');
+    this.lockBadge.setAttribute('title', 'Ausschaltsperre aktiv');
+    this.lockBadge.hidden = !this.spec?.power_lock?.enabled;
+    this.nameTextEl = h('span', {});
+    this.nameEl = h('div', { class: 'tile-name' }, this.nameTextEl, this.lockBadge);
     this.stateEl = h('div', { class: 'tile-state' });
     this.info = h('div', {
       class: 'tile-info',
@@ -254,6 +259,13 @@ export class Tile {
     if (this.kind === 'sensor' || this.kind === 'binary_sensor' || this.kind === 'smoke' || this.domain === 'sensor' || this.domain === 'motion' || this.domain === 'rauchmelder' || !isToggleable(this.entityId)) {
       moreInfo(this.el, this.entityId);
     } else {
+      const lockInfo = evaluatePowerLockClient(this.hass, this.spec);
+      if (lockInfo.blocked) {
+        showPowerLockDialog(this.el, this.hass, this.spec, lockInfo, () => {
+          this._applyOptimistic(false, Date.now() + 3000);
+        });
+        return;
+      }
       toggleEntity(this.hass, this.entityId);
     }
   }
@@ -312,7 +324,8 @@ export class Tile {
     this.el.toggleAttribute('data-alarm', isSmoke && active);
 
     // Name
-    this.nameEl.textContent = this.spec.name || attrs.friendly_name || this.entityId;
+    this.nameTextEl.textContent = this.spec.name || attrs.friendly_name || this.entityId;
+    this.lockBadge.hidden = !this.spec?.power_lock?.enabled;
 
     // Icon + colour
     const effectiveSt = this._optimisticOn !== null && st
@@ -697,12 +710,21 @@ export class GroupTile {
     const anyOn = hasActiveLock ? this._optimisticOn : states.some((s) => s.state === 'on');
     const desiredOn = !anyOn;
     const service = desiredOn ? 'turn_on' : 'turn_off';
+    const targetIds = desiredOn
+      ? this.entityIds
+      : this.entityIds.filter((eid) => {
+        const child = (this.children || []).find((c) => c.entityId === eid);
+        return !evaluatePowerLockClient(this.hass, child?.spec || { entity_id: eid }).blocked;
+      });
+    if (!targetIds.length) return;
     const until = Date.now() + 4000;
 
-    this._applyOptimistic(desiredOn, until);
+    if (targetIds.length === this.entityIds.length) {
+      this._applyOptimistic(desiredOn, until);
+    }
 
-    const lightIds = this.entityIds.filter((eid) => domainOf(eid) === 'light');
-    const otherIds = this.entityIds.filter((eid) => domainOf(eid) !== 'light');
+    const lightIds = targetIds.filter((eid) => domainOf(eid) === 'light');
+    const otherIds = targetIds.filter((eid) => domainOf(eid) !== 'light');
     if (this.spec.entity_id && !otherIds.length && this.spec.entity_id.startsWith('light.')) {
       this.hass.callService('light', service, { entity_id: this.spec.entity_id });
     } else {

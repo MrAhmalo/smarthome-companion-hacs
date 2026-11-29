@@ -485,6 +485,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
     def make_tile(
         key, entry, entity_id, name, category, icon, device,
         power=None, energy=None, force_own_row=False, area_override=None, sub_sensors=None, hybrid_id=None,
+        power_lock=None,
     ):
         cat = categories.get(category, {}) if category else {}
         area_id = valid_area(area_override) or valid_area(
@@ -506,6 +507,8 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
             tile_obj["hybrid_id"] = hybrid_id
         if sub_sensors:
             tile_obj["sub_sensors"] = sub_sensors
+        if power_lock:
+            tile_obj["power_lock"] = power_lock
         return area_id, tile_obj
 
     def resolve_aux(entity_id):
@@ -565,13 +568,26 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                 if len(valid_subs) == 1 and not sub.get("custom_name"):
                     name = device_name or name
                 sub_force = bool(sub.get("force_own_row", options.get("force_own_row", False)))
+                sub_cat = sub.get("category") or category
+                sub_power_eid = resolve_aux(sub.get("power"))
+                sub_lock_enabled = sub.get("power_lock_enabled") if "power_lock_enabled" in sub else options.get("power_lock_enabled")
+                sub_lock_watts = sub.get("power_lock_watts") if sub.get("power_lock_watts") is not None else options.get("power_lock_watts")
+                sub_power_lock = None
+                if sub_cat in ("steckdose", "schalter") and sub_power_eid and sub_lock_enabled:
+                    try:
+                        w_val = float(sub_lock_watts)
+                        if w_val > 0:
+                            sub_power_lock = {"enabled": True, "watts": w_val, "power_entity_id": sub_power_eid}
+                    except (TypeError, ValueError):
+                        pass
                 area_id, tile = make_tile(
-                    f"{device_id}:{uid}", entry, entity_id, name, sub.get("category") or category,
+                    f"{device_id}:{uid}", entry, entity_id, name, sub_cat,
                     sub.get("icon") or cfg.get("icon"), device,
-                    resolve_aux(sub.get("power")), resolve_aux(sub.get("energy")),
+                    sub_power_eid, resolve_aux(sub.get("energy")),
                     force_own_row=sub_force,
                     area_override=sub.get("area_id"),
                     hybrid_id=cfg.get("hybrid_id"),
+                    power_lock=sub_power_lock,
                 )
                 child_pairs.append((area_id, tile))
 
@@ -666,14 +682,24 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                                 s_eid = s_entry.entity_id if (s_entry and not s_entry.disabled_by) else (s_key if s_entry is None and hass.states.get(s_key) else None)
                                 if s_eid:
                                     sub_sensors.append({"entity_id": s_eid, "type": s_cfg.get("type") or "other"})
+                    single_power_eid = resolve_aux(ents.get("power"))
+                    single_power_lock = None
+                    if category in ("steckdose", "schalter") and single_power_eid and options.get("power_lock_enabled"):
+                        try:
+                            w_val = float(options.get("power_lock_watts"))
+                            if w_val > 0:
+                                single_power_lock = {"enabled": True, "watts": w_val, "power_entity_id": single_power_eid}
+                        except (TypeError, ValueError):
+                            pass
                     area_id, tile = make_tile(
                         primary_tile_key, entry, entity_id, device_name or (entry.name or entry.original_name if entry else ""),
                         category, cfg.get("icon"), device,
-                        resolve_aux(ents.get("power")), resolve_aux(ents.get("energy")),
+                        single_power_eid, resolve_aux(ents.get("energy")),
                         force_own_row=dev_force,
                         sub_sensors=sub_sensors or None,
                         area_override=p_area,
                         hybrid_id=cfg.get("hybrid_id"),
+                        power_lock=single_power_lock,
                     )
                     tile["device_id"] = device_id
                     add_tile(area_id, tile)
@@ -1075,6 +1101,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
         area = areas.get(area_id)
         sensor_prefs = rcfg.get("sensor_prefs", {}) if isinstance(rcfg.get("sensor_prefs"), dict) else {}
         effective_sensors: dict[str, list[str]] = {}
+        sensor_meta: dict[str, dict[str, Any]] = {}
         for s_type, eids in all_room_sensors.items():
             pref = sensor_prefs.get(s_type)
             if isinstance(pref, dict) and isinstance(pref.get("entities"), list):
@@ -1085,6 +1112,31 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                     effective_sensors[s_type] = list(eids)
             else:
                 effective_sensors[s_type] = list(eids)
+            for s_eid in effective_sensors[s_type]:
+                if s_eid in sensor_meta:
+                    continue
+                st = hass.states.get(s_eid)
+                s_ent = ent_reg.async_get(s_eid)
+                raw_st = str(st.state).strip() if st is not None else ""
+                is_unavail = (st is None) or (raw_st.lower() in ("unavailable", "unknown", ""))
+                st_attrs = st.attributes if st is not None else {}
+                dc = str(
+                    st_attrs.get("device_class")
+                    or getattr(s_ent, "device_class", None)
+                    or getattr(s_ent, "original_device_class", None)
+                    or ""
+                ).lower()
+                uom = str(st_attrs.get("unit_of_measurement") or getattr(s_ent, "unit_of_measurement", None) or "")
+                dom = s_eid.split(".", 1)[0]
+                is_num = (dom == "sensor") and bool(
+                    uom or dc in ("temperature", "humidity", "moisture", "battery", "illuminance", "pressure", "power", "energy", "voltage", "current", "co2", "pm25", "pm10", "voc")
+                )
+                sensor_meta[s_eid] = {
+                    "available": not is_unavail,
+                    "is_numeric": is_num,
+                    "device_class": dc,
+                    "unit": uom,
+                }
 
         room_entry = {
             "area_id": area_id,
@@ -1096,6 +1148,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
             "always_open": mode == "always",
             "mode": mode,
             "sensors": effective_sensors,
+            "sensor_meta": sensor_meta,
             "all_sensors": all_room_sensors,
             "sensor_prefs": sensor_prefs,
         }

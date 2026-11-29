@@ -462,6 +462,112 @@ export const isToggleable = (entityId) =>
   ['light', 'switch', 'input_boolean', 'fan', 'automation', 'cover', 'valve', 'script', 'button', 'lock', 'media_player', 'climate']
     .includes(domainOf(entityId));
 
+/** Evaluate whether turning off an outlet/relay tile is currently blocked by a Watt power lock. */
+export function evaluatePowerLockClient(hass, spec) {
+  const lock = spec?.power_lock;
+  if (!hass || !spec || !lock || !lock.enabled) return { blocked: false };
+  const cat = String(spec.category || '').toLowerCase();
+  if (!['steckdose', 'schalter', 'outlet'].includes(cat)) return { blocked: false };
+  const threshold = Number(lock.watts);
+  if (!Number.isFinite(threshold) || threshold <= 0) return { blocked: false };
+  const targetSt = hass.states?.[spec.entity_id];
+  if (!isActive(targetSt)) return { blocked: false, threshold };
+  const powerEid = lock.power_entity_id || spec.power;
+  const pSt = powerEid ? hass.states?.[powerEid] : null;
+  const name = spec.name || targetSt?.attributes?.friendly_name || spec.entity_id;
+  if (isUnavailable(pSt)) {
+    return { blocked: true, reason: 'sensor_unavailable', threshold, watts: null, powerEntityId: powerEid, name };
+  }
+  let watts = Number(pSt.state);
+  if (!Number.isFinite(watts)) {
+    return { blocked: true, reason: 'sensor_unavailable', threshold, watts: null, powerEntityId: powerEid, name };
+  }
+  const unit = String(pSt.attributes?.unit_of_measurement || 'W').trim().toLowerCase();
+  if (unit === 'kw') watts *= 1000;
+  else if (unit === 'mw') watts /= 1000;
+  if (watts >= threshold) {
+    return { blocked: true, reason: 'threshold_exceeded', threshold, watts: Math.round(watts * 10) / 10, powerEntityId: powerEid, name };
+  }
+  return { blocked: false, threshold, watts: Math.round(watts * 10) / 10, powerEntityId: powerEid, name };
+}
+
+/** Modal notice when Watt power lock prevents accidental turn-off, with subtle emergency override. */
+export function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForcedOff = null) {
+  const root = anchorOrRoot?.getRootNode?.() || anchorOrRoot;
+  if (!root || !root.appendChild) return Promise.resolve(false);
+
+  const name = lockInfo?.name || spec?.name || spec?.entity_id || 'Gerät';
+  const threshold = lockInfo?.threshold ?? spec?.power_lock?.watts ?? '';
+  const msg = lockInfo?.reason === 'sensor_unavailable'
+    ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (n. V.).`
+    : `„${name}“ verbraucht aktuell ${lockInfo?.watts ?? '?'} W und überschreitet das Limit von ${threshold} W. Das Ausschalten ist gesperrt.`;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let overlayEl = null;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); finish(false); }
+    };
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeyDown, true);
+      overlayEl?.remove();
+      resolve(val);
+    };
+
+    const forceLink = h('button', {
+      type: 'button',
+      class: 'power-lock-force-link',
+      onClick: async () => {
+        try {
+          if (typeof hass?.callWS === 'function') {
+            await hass.callWS({ type: 'smarthome_companion/devices/safe_turn_off', entity_id: spec.entity_id, force: true });
+          } else {
+            const dom = domainOf(spec.entity_id);
+            await hass?.callService?.(['light', 'switch', 'input_boolean', 'fan'].includes(dom) ? dom : 'homeassistant', 'turn_off', { entity_id: spec.entity_id });
+          }
+          onForcedOff?.();
+        } catch (err) {
+          console.warn('[power_lock] force turn_off failed', err);
+        }
+        finish(true);
+      },
+    }, 'Trotzdem ausschalten');
+
+    const closeBtn = h('button', {
+      type: 'button',
+      class: 'btn primary',
+      onClick: () => finish(false),
+    }, 'Verstanden');
+
+    const dialogEl = h('div', {
+      class: 'dialog confirm-modal-dialog',
+      role: 'alertdialog',
+      'aria-modal': 'true',
+      'aria-label': 'Ausschalten gesperrt',
+    },
+      h('div', { class: 'dialog-head' },
+        icon('mdi:shield-lock-outline'),
+        h('h2', {}, 'Ausschalten gesperrt'),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Schließen', onClick: () => finish(false) }, icon('mdi:close'))),
+      h('div', { class: 'dialog-body' },
+        h('div', { class: 'confirm-modal-msg' }, msg)),
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'space-between', alignItems: 'center' } },
+        forceLink,
+        closeBtn));
+
+    overlayEl = h('div', {
+      class: 'overlay',
+      onClick: (e) => { if (e.target === overlayEl) finish(false); },
+    }, dialogEl);
+    dialogEl.addEventListener('click', (e) => e.stopPropagation());
+    if (typeof document !== 'undefined') document.addEventListener('keydown', onKeyDown, true);
+    root.appendChild(overlayEl);
+    requestAnimationFrame(() => closeBtn.focus());
+  });
+}
+
 export function debounce(fn, ms) {
   let t;
   return (...args) => {

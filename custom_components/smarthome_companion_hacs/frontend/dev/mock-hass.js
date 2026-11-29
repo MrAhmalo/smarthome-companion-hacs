@@ -50,6 +50,8 @@ export class MockHass {
         return Promise.resolve(() => {});
       },
     };
+    this.callWS = this.callWS.bind(this);
+    this.callService = this.callService.bind(this);
   }
 
   async callWS(msg) {
@@ -251,6 +253,26 @@ export class MockHass {
         }
       }
       return { success: true, hybrid_id: hid };
+    }
+    if (msg.type === 'smarthome_companion/devices/safe_turn_off') {
+      const eid = msg.entity_id;
+      const st = this.states[eid];
+      const allTiles = (this.layout?.rooms || []).flatMap((r) => r.tiles || []);
+      const tile = allTiles.find((t) => t.entity_id === eid);
+      if (!msg.force && tile?.power_lock?.enabled && st?.state === 'on') {
+        const pEid = tile.power_lock.power_entity_id || tile.power;
+        const pSt = pEid ? this.states[pEid] : null;
+        const pVal = pSt ? Number(pSt.state) : NaN;
+        if (!pSt || ['unavailable', 'unknown', ''].includes(String(pSt.state || '').toLowerCase()) || !Number.isFinite(pVal)) {
+          return { success: false, blocked: true, reason: 'sensor_unavailable', threshold_watts: tile.power_lock.watts };
+        }
+        if (pVal >= Number(tile.power_lock.watts)) {
+          return { success: false, blocked: true, reason: 'threshold_exceeded', current_watts: pVal, threshold_watts: tile.power_lock.watts };
+        }
+      }
+      if (st) st.state = 'off';
+      this._notify();
+      return { success: true, blocked: false, forced: !!msg.force };
     }
     if (msg.type === 'smarthome_companion/devices/configure') {
       const devId = msg.device_id;

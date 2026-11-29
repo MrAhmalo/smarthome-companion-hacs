@@ -324,6 +324,15 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   color: #fff;
   font-weight: 700;
 }
+.room-status-item.unavailable {
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--cd-muted, #94a3b8);
+  opacity: 0.62;
+}
+.room-status-item.unavailable .room-status-badge,
+.room-status-item.unavailable .room-status-val {
+  color: var(--cd-muted, #94a3b8);
+}
 @container cdpage (max-width: 340px) {
   .tile-grid, .group-sub-grid { grid-template-columns: minmax(0, 1fr); }
   .tile.wide { grid-column: span 1; }
@@ -2566,6 +2575,64 @@ details.adv-options summary {
 .announce-row { padding: calc(12px * var(--cd-pad-scale)) calc(14px * var(--cd-pad-scale)); gap: calc(12px * var(--cd-pad-scale)); }
 .announce-name { font-size: calc(14px * var(--cd-scale)); }
 .trash-card .bin { padding: calc(10px * var(--cd-pad-scale)) calc(14px * var(--cd-pad-scale)); gap: calc(12px * var(--cd-pad-scale)); }
+
+.tile-lock-badge {
+  --mdc-icon-size: 13px;
+  color: var(--cd-muted, #94a3b8);
+  opacity: 0.78;
+  margin-left: 5px;
+  vertical-align: -1px;
+  flex: none;
+}
+.power-lock-force-link {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font-size: 12px;
+  color: var(--cd-muted, #94a3b8);
+  opacity: 0.68;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.power-lock-force-link:hover { opacity: 0.95; }
+
+.wizard-section-card {
+  border: 1px solid var(--cd-border, rgba(255,255,255,0.1));
+  background: var(--cd-card-bg, rgba(255,255,255,0.03));
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wizard-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cd-border, rgba(255,255,255,0.08));
+}
+.wizard-section-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--cd-accent) 18%, transparent);
+  color: var(--cd-accent);
+  flex: none;
+}
+.wizard-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cd-text);
+}
+.wizard-section-sub {
+  font-size: 11px;
+  color: var(--cd-muted, #94a3b8);
+}
 .bin-label { font-size: calc(13px * var(--cd-scale)); }
 .bin .when { font-size: calc(11.5px * var(--cd-scale)); }
 .subview-head { padding: calc(14px * var(--cd-pad-scale)) calc(16px * var(--cd-pad-scale)); }

@@ -92,6 +92,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 hass.async_create_task(async_sync_renamed_entities(hass, store, {old_eid: new_eid}))
 
         hass.data[DOMAIN]["_unsub_er_listener"] = hass.bus.async_listen("entity_registry_updated", _on_entity_registry_updated)
+        from .power_lock import async_safe_turn_off, register_power_lock_guard
+        register_power_lock_guard(hass, store)
+
+        async def _svc_safe_turn_off(call):
+            eid = call.data.get("entity_id")
+            force = bool(call.data.get("force", False))
+            if isinstance(eid, str) and eid:
+                await async_safe_turn_off(hass, store, eid, force=force)
+
+        if not hass.services.has_service(DOMAIN, "safe_turn_off"):
+            hass.services.async_register(DOMAIN, "safe_turn_off", _svc_safe_turn_off)
+
         await sun_manager.async_setup()
         try:
             await async_register_dashboard_panel(hass)
