@@ -191,7 +191,7 @@ export class RoomDetailView {
       }
     }
 
-    // Header sensor chips (interactive buttons matching Room status bar, unified n. V. handling)
+    // Header sensor chips (interactive buttons matching Room status bar, unified N. v. handling)
     const { sensors } = this.spec;
     const temp = sensors.temperature?.length ? average(hass, sensors.temperature) : null;
     const hum = sensors.humidity?.length ? average(hass, sensors.humidity) : null;
@@ -224,13 +224,13 @@ export class RoomDetailView {
         if (smokeTriggered) {
           chips.push(mkChip(allSmokeIds[0], { style: { color: '#fff', background: '#dc2626', fontWeight: '700' } }, icon('mdi:smoke-detector-alert'), 'Rauch!'));
         } else if (smokeAllUnav) {
-          chips.push(mkChip(allSmokeIds[0], { 'data-unavail': '', title: 'Rauchmelder n. V.' }, icon('mdi:smoke-detector'), 'n. V.'));
+          chips.push(mkChip(allSmokeIds[0], { 'data-unavail': '', title: 'Rauchmelder N. v.' }, icon('mdi:smoke-detector'), 'N. v.'));
         } else {
           chips.push(mkChip(allSmokeIds[0], { title: 'Rauchmelder OK' }, icon('mdi:smoke-detector'), 'OK'));
         }
       }
-      if (temp || tempUnav) chips.push(mkChip(sensors.temperature?.[0], tempUnav ? { 'data-unavail': '' } : {}, icon('mdi:thermometer'), temp || 'n. V.'));
-      if (hum || humUnav) chips.push(mkChip(sensors.humidity?.[0], humUnav ? { 'data-unavail': '' } : {}, icon('mdi:water-percent'), hum || 'n. V.'));
+      if (temp || tempUnav) chips.push(mkChip(sensors.temperature?.[0], tempUnav ? { 'data-unavail': '' } : {}, icon('mdi:thermometer'), temp || 'N. v.'));
+      if (hum || humUnav) chips.push(mkChip(sensors.humidity?.[0], humUnav ? { 'data-unavail': '' } : {}, icon('mdi:water-percent'), hum || 'N. v.'));
       if (mot) chips.push(mkChip(sensors.motion?.[0], { style: { color: '#fb8c00' } }, icon('mdi:motion-sensor'), 'Bewegung'));
       if (moi) chips.push(mkChip(sensors.moisture?.[0], { style: { color: '#ef4444' } }, icon('mdi:water-alert'), 'Feuchtigkeit'));
       this.metaEl.replaceChildren(...chips);

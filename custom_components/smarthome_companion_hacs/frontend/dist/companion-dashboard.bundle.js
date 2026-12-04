@@ -3185,7 +3185,7 @@ function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForcedOff = n
     ? `${Math.round(Number(energySt.state) * 100) / 100} ${energySt.attributes?.unit_of_measurement || 'kWh'}`
     : null;
   const baseMsg = lockInfo?.reason === 'sensor_unavailable'
-    ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (n. V.).`
+    ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (N. v.).`
     : `„${name}“ verbraucht aktuell ${lockInfo?.watts ?? '?'} W und überschreitet das Limit von ${threshold} W. Das Ausschalten ist gesperrt.`;
   const msg = energyVal ? `${baseMsg}\nGesamtverbrauch: ${energyVal}` : baseMsg;
 
@@ -7333,7 +7333,7 @@ class Room {
       if (!availSmoke.length) {
         pushStatus({
           ic: 'mdi:smoke-detector-off',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: barSmokeIds[0],
           title: 'Rauchmelder · Nicht verfügbar',
@@ -7366,7 +7366,7 @@ class Room {
       } else {
         pushStatus({
           ic: 'mdi:thermometer',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: tempIds[0],
           title: 'Temperatur · Nicht verfügbar',
@@ -7389,7 +7389,7 @@ class Room {
       } else {
         pushStatus({
           ic: 'mdi:water-percent',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: humIds[0],
           title: 'Luftfeuchtigkeit · Nicht verfügbar',
@@ -7420,7 +7420,7 @@ class Room {
       } else {
         pushStatus({
           ic: 'mdi:sprout',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: numericMoistIds[0],
           title: 'Bodenfeuchtigkeit · Nicht verfügbar',
@@ -7432,7 +7432,7 @@ class Room {
       if (!availBinMoist.length) {
         pushStatus({
           ic: 'mdi:water-alert',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: binaryMoistIds[0],
           title: 'Feuchtigkeitsmelder · Nicht verfügbar',
@@ -7456,7 +7456,7 @@ class Room {
       if (!availMotion.length) {
         pushStatus({
           ic: 'mdi:motion-sensor-off',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: motionIds[0],
           title: 'Bewegung / Anwesenheit · Nicht verfügbar',
@@ -7483,7 +7483,7 @@ class Room {
       if (!bIds.length) continue;
       const availB = bIds.filter((id) => !isStateUnavail(id));
       if (!availB.length) {
-        pushStatus({ ic: bIconOff, val: 'n. V.', unavailable: true, entityId: bIds[0], title: `${bTitle} · Nicht verfügbar` });
+        pushStatus({ ic: bIconOff, val: 'N. v.', unavailable: true, entityId: bIds[0], title: `${bTitle} · Nicht verfügbar` });
       } else {
         const isTrig = availB.some(isSensorOn);
         pushStatus({
@@ -7502,7 +7502,7 @@ class Room {
       const availBat = batIds.filter((id) => !isStateUnavail(id));
       const batVals = availBat.map((id) => numeric(hass.states[id])).filter((v) => v !== null);
       if (!batVals.length) {
-        pushStatus({ ic: 'mdi:battery-unknown', val: 'n. V.', unavailable: true, entityId: batIds[0], title: 'Batterie · Nicht verfügbar' });
+        pushStatus({ ic: 'mdi:battery-unknown', val: 'N. v.', unavailable: true, entityId: batIds[0], title: 'Batterie · Nicht verfügbar' });
       } else {
         const minBat = Math.min(...batVals);
         pushStatus({
@@ -7863,7 +7863,7 @@ class RoomDetailView {
       }
     }
 
-    // Header sensor chips (interactive buttons matching Room status bar, unified n. V. handling)
+    // Header sensor chips (interactive buttons matching Room status bar, unified N. v. handling)
     const { sensors } = this.spec;
     const temp = sensors.temperature?.length ? average(hass, sensors.temperature) : null;
     const hum = sensors.humidity?.length ? average(hass, sensors.humidity) : null;
@@ -7896,13 +7896,13 @@ class RoomDetailView {
         if (smokeTriggered) {
           chips.push(mkChip(allSmokeIds[0], { style: { color: '#fff', background: '#dc2626', fontWeight: '700' } }, icon('mdi:smoke-detector-alert'), 'Rauch!'));
         } else if (smokeAllUnav) {
-          chips.push(mkChip(allSmokeIds[0], { 'data-unavail': '', title: 'Rauchmelder n. V.' }, icon('mdi:smoke-detector'), 'n. V.'));
+          chips.push(mkChip(allSmokeIds[0], { 'data-unavail': '', title: 'Rauchmelder N. v.' }, icon('mdi:smoke-detector'), 'N. v.'));
         } else {
           chips.push(mkChip(allSmokeIds[0], { title: 'Rauchmelder OK' }, icon('mdi:smoke-detector'), 'OK'));
         }
       }
-      if (temp || tempUnav) chips.push(mkChip(sensors.temperature?.[0], tempUnav ? { 'data-unavail': '' } : {}, icon('mdi:thermometer'), temp || 'n. V.'));
-      if (hum || humUnav) chips.push(mkChip(sensors.humidity?.[0], humUnav ? { 'data-unavail': '' } : {}, icon('mdi:water-percent'), hum || 'n. V.'));
+      if (temp || tempUnav) chips.push(mkChip(sensors.temperature?.[0], tempUnav ? { 'data-unavail': '' } : {}, icon('mdi:thermometer'), temp || 'N. v.'));
+      if (hum || humUnav) chips.push(mkChip(sensors.humidity?.[0], humUnav ? { 'data-unavail': '' } : {}, icon('mdi:water-percent'), hum || 'N. v.'));
       if (mot) chips.push(mkChip(sensors.motion?.[0], { style: { color: '#fb8c00' } }, icon('mdi:motion-sensor'), 'Bewegung'));
       if (moi) chips.push(mkChip(sensors.moisture?.[0], { style: { color: '#ef4444' } }, icon('mdi:water-alert'), 'Feuchtigkeit'));
       this.metaEl.replaceChildren(...chips);

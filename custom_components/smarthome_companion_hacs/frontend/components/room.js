@@ -661,7 +661,7 @@ export class Room {
       if (!availSmoke.length) {
         pushStatus({
           ic: 'mdi:smoke-detector-off',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: barSmokeIds[0],
           title: 'Rauchmelder · Nicht verfügbar',
@@ -694,7 +694,7 @@ export class Room {
       } else {
         pushStatus({
           ic: 'mdi:thermometer',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: tempIds[0],
           title: 'Temperatur · Nicht verfügbar',
@@ -717,7 +717,7 @@ export class Room {
       } else {
         pushStatus({
           ic: 'mdi:water-percent',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: humIds[0],
           title: 'Luftfeuchtigkeit · Nicht verfügbar',
@@ -748,7 +748,7 @@ export class Room {
       } else {
         pushStatus({
           ic: 'mdi:sprout',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: numericMoistIds[0],
           title: 'Bodenfeuchtigkeit · Nicht verfügbar',
@@ -760,7 +760,7 @@ export class Room {
       if (!availBinMoist.length) {
         pushStatus({
           ic: 'mdi:water-alert',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: binaryMoistIds[0],
           title: 'Feuchtigkeitsmelder · Nicht verfügbar',
@@ -784,7 +784,7 @@ export class Room {
       if (!availMotion.length) {
         pushStatus({
           ic: 'mdi:motion-sensor-off',
-          val: 'n. V.',
+          val: 'N. v.',
           unavailable: true,
           entityId: motionIds[0],
           title: 'Bewegung / Anwesenheit · Nicht verfügbar',
@@ -811,7 +811,7 @@ export class Room {
       if (!bIds.length) continue;
       const availB = bIds.filter((id) => !isStateUnavail(id));
       if (!availB.length) {
-        pushStatus({ ic: bIconOff, val: 'n. V.', unavailable: true, entityId: bIds[0], title: `${bTitle} · Nicht verfügbar` });
+        pushStatus({ ic: bIconOff, val: 'N. v.', unavailable: true, entityId: bIds[0], title: `${bTitle} · Nicht verfügbar` });
       } else {
         const isTrig = availB.some(isSensorOn);
         pushStatus({
@@ -830,7 +830,7 @@ export class Room {
       const availBat = batIds.filter((id) => !isStateUnavail(id));
       const batVals = availBat.map((id) => numeric(hass.states[id])).filter((v) => v !== null);
       if (!batVals.length) {
-        pushStatus({ ic: 'mdi:battery-unknown', val: 'n. V.', unavailable: true, entityId: batIds[0], title: 'Batterie · Nicht verfügbar' });
+        pushStatus({ ic: 'mdi:battery-unknown', val: 'N. v.', unavailable: true, entityId: batIds[0], title: 'Batterie · Nicht verfügbar' });
       } else {
         const minBat = Math.min(...batVals);
         pushStatus({

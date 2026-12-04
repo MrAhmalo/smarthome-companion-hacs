@@ -505,7 +505,7 @@ export function showPowerLockDialog(anchorOrRoot, hass, spec, lockInfo, onForced
     ? `${Math.round(Number(energySt.state) * 100) / 100} ${energySt.attributes?.unit_of_measurement || 'kWh'}`
     : null;
   const baseMsg = lockInfo?.reason === 'sensor_unavailable'
-    ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (n. V.).`
+    ? `„${name}“ bleibt aus Sicherheitsgründen eingeschaltet, da der Leistungssensor aktuell nicht verfügbar ist (N. v.).`
     : `„${name}“ verbraucht aktuell ${lockInfo?.watts ?? '?'} W und überschreitet das Limit von ${threshold} W. Das Ausschalten ist gesperrt.`;
   const msg = energyVal ? `${baseMsg}\nGesamtverbrauch: ${energyVal}` : baseMsg;
 
