@@ -84,6 +84,21 @@ DEFAULT_CATEGORIES = {
         "color": "#F59E0B",
         "display_name": "Solar",
     },
+    "wetter": {
+        "icon": "mdi:weather-partly-cloudy",
+        "color": "#38BDF8",
+        "display_name": "Wetter",
+    },
+    "kalender": {
+        "icon": "mdi:calendar",
+        "color": "#FB7185",
+        "display_name": "Kalender",
+    },
+    "szene": {
+        "icon": "mdi:auto-fix",
+        "color": "#A78BFA",
+        "display_name": "Szene / Skript",
+    },
 }
 
 # Maps HA domains to suggested categories
@@ -96,4 +111,8 @@ DOMAIN_CATEGORY_MAP = {
     "fan": "schalter",
     "camera": "kamera",
     "alarm_control_panel": "alarmanlage",
+    "weather": "wetter",
+    "calendar": "kalender",
+    "scene": "szene",
+    "script": "szene",
 }

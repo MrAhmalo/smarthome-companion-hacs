@@ -80,9 +80,21 @@ _CATEGORY_WEIGHT = {
     "kamera": 11,
     "alarmanlage": 12,
     "solar": 13,
+    "wetter": 14,
+    "kalender": 15,
+    "szene": 16,
 }
 
 NO_AREA_ID = "__none__"
+
+_CALENDAR_PLATFORMS = frozenset({
+    "caldav",
+    "local_calendar",
+    "ical",
+    "ics_calendar",
+    "waste_collection_schedule",
+    "garbage_collection",
+})
 
 _UTILITY_ENTITY_PATTERNS = (
     "overcharge",
@@ -122,14 +134,26 @@ _IGNORED_PLATFORMS = frozenset({
 })
 
 
-def _is_utility_entity(hass, entry, entity_id: str, custom_name: str = "") -> bool:
+def _is_utility_entity(
+    hass,
+    entry,
+    entity_id: str,
+    custom_name: str = "",
+    *,
+    category: str | None = None,
+) -> bool:
     """Return True for disabled, config/diagnostic, ignored-platform, or plug protection utility entities."""
+    eid_lower = (entity_id or "").lower()
+    is_explicit_calendar = category == "kalender" or (
+        category is None and eid_lower.startswith("calendar.")
+    )
     if entry is not None:
         if entry.disabled_by or getattr(entry, "entity_category", None) in ("config", "diagnostic"):
             return True
-        if str(getattr(entry, "platform", "") or "").lower() in _IGNORED_PLATFORMS:
-            return True
-    eid_lower = (entity_id or "").lower()
+        plat = str(getattr(entry, "platform", "") or "").lower()
+        if plat in _IGNORED_PLATFORMS:
+            if not (is_explicit_calendar and plat in _CALENDAR_PLATFORMS):
+                return True
     st = hass.states.get(entity_id) if entity_id else None
     friendly = (st.attributes.get("friendly_name") if st else "") or ""
     entry_name = ((getattr(entry, "name", None) or getattr(entry, "original_name", None) or "") if entry else "")
@@ -369,6 +393,14 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
     seen_cover_ids: set[str] = set()
     configured_light_entries: list[dict] = []
     seen_light_ids: set[str] = set()
+    configured_weather_entries: list[dict] = []
+    seen_weather_ids: set[str] = set()
+    configured_calendar_entries: list[dict] = []
+    seen_calendar_ids: set[str] = set()
+    configured_scene_entries: list[dict] = []
+    seen_scene_ids: set[str] = set()
+    configured_media_entries: list[dict] = []
+    seen_media_ids: set[str] = set()
 
     def _area_meta(aid: str | None) -> tuple[str, str, str]:
         va = valid_area(aid) or NO_AREA_ID
@@ -458,6 +490,42 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
         elif category in ("leuchte", "light") and entity_id not in seen_light_ids:
             seen_light_ids.add(entity_id)
             configured_light_entries.append({
+                "entity_id": entity_id,
+                "device_id": device_id,
+                "name": name or entity_id,
+                "area_id": va,
+                "area_name": a_name,
+            })
+        elif (category == "wetter" or entity_id.startswith("weather.")) and entity_id not in seen_weather_ids:
+            seen_weather_ids.add(entity_id)
+            configured_weather_entries.append({
+                "entity_id": entity_id,
+                "device_id": device_id,
+                "name": name or entity_id,
+                "area_id": va,
+                "area_name": a_name,
+            })
+        elif (category == "kalender" or entity_id.startswith("calendar.")) and entity_id not in seen_calendar_ids:
+            seen_calendar_ids.add(entity_id)
+            configured_calendar_entries.append({
+                "entity_id": entity_id,
+                "device_id": device_id,
+                "name": name or entity_id,
+                "area_id": va,
+                "area_name": a_name,
+            })
+        elif (category == "szene" or entity_id.startswith(("scene.", "script."))) and entity_id not in seen_scene_ids:
+            seen_scene_ids.add(entity_id)
+            configured_scene_entries.append({
+                "entity_id": entity_id,
+                "device_id": device_id,
+                "name": name or entity_id,
+                "area_id": va,
+                "area_name": a_name,
+            })
+        elif (category in ("medien", "fernseher") or entity_id.startswith("media_player.")) and entity_id not in seen_media_ids:
+            seen_media_ids.add(entity_id)
+            configured_media_entries.append({
                 "entity_id": entity_id,
                 "device_id": device_id,
                 "name": name or entity_id,
@@ -626,24 +694,24 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                         tile.get("name"), area_id, tile_key=tile.get("key"),
                     )
                     emitted_primary_tile = True
-        elif ents.get("primary"):
-            primary = ents.get("primary")
+        elif ents.get("primary") or is_virtual:
+            primary = ents.get("primary") or (str(device_id)[len("entity:"):] if is_virtual else None)
             entry = _resolve_entry(ent_reg, by_uid, primary, ents.get("primary_unique_id"))
             if entry is not None and not entry.disabled_by:
                 entity_id = entry.entity_id
-            elif entry is None and hass.states.get(primary):
+            elif hass.states.get(primary):
                 entity_id = primary
             else:
                 entity_id = None
-            if entity_id and _is_utility_entity(hass, entry, entity_id, device_name):
+            if entity_id and _is_utility_entity(hass, entry, entity_id, device_name, category=category):
                 entity_id = None
                 fallback_entry = next(
                     (
                         e for e in ent_reg.entities.values()
                         if getattr(e, "device_id", None) == device_id
-                        and (getattr(e, "domain", None) or e.entity_id.split(".", 1)[0]) in ("switch", "light", "cover", "valve", "climate", "media_player", "fan", "camera", "alarm_control_panel")
+                        and (getattr(e, "domain", None) or e.entity_id.split(".", 1)[0]) in ("switch", "light", "cover", "valve", "climate", "media_player", "fan", "camera", "alarm_control_panel", "weather", "calendar", "scene", "script")
                         and not getattr(e, "disabled_by", None)
-                        and not _is_utility_entity(hass, e, e.entity_id, device_name)
+                        and not _is_utility_entity(hass, e, e.entity_id, device_name, category=category)
                     ),
                     None,
                 )
@@ -654,7 +722,10 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                 p_area = valid_area((entry.area_id if entry else None) or dev_area)
                 uid = ents.get("primary_unique_id") or entity_id
                 primary_tile_key = f"{device_id}:{uid}"
-                skip_tile = category in ("bodenmessgeraet", "rauchmelder", "raummessgeraet", "bewegungsmelder") and sensor_placement == "room"
+                skip_tile = (
+                    category in ("wetter", "kalender", "szene")
+                    or (category in ("bodenmessgeraet", "rauchmelder", "raummessgeraet", "bewegungsmelder") and sensor_placement == "room")
+                )
                 _record_configured_entity(
                     entity_id, device_id, category,
                     device_name or (entry.name or entry.original_name if entry else entity_id),
@@ -1178,6 +1249,10 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
             "lights": configured_light_entries,
             "alarms": configured_alarm_entries,
             "covers": configured_cover_entries,
+            "weather": configured_weather_entries,
+            "calendars": configured_calendar_entries,
+            "scenes": configured_scene_entries,
+            "media": configured_media_entries,
         },
     }
 

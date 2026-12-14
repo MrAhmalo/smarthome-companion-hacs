@@ -282,6 +282,7 @@ async def _handle_configure_device_impl(hass, connection, msg, store):
         "category": category,
         "configured_at": datetime.now().isoformat(),
         "custom_name": custom_name,
+        **({"area_id": area_id} if area_id else {}),
         "entities": entities,
         "options": options,
         "icon": custom_icon,
@@ -409,6 +410,8 @@ async def _handle_configure_device_impl(hass, connection, msg, store):
                     _LOGGER.warning("Could not update area for channel %s: %s", sub_eid, e)
 
     rename_in_ha = bool(msg.get("rename_in_ha", True))
+    if is_virtual_entity and category in ("wetter", "kalender", "szene"):
+        rename_in_ha = False
     renamed_map = {}
     if rename_in_ha:
         sync_device_friendly_names(hass, device_id, devices[device_id], area_id=area_id)
