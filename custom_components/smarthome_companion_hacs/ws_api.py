@@ -70,6 +70,9 @@ def async_register_websockets(hass):
     websocket_api.async_register_command(hass, handle_dismiss_hybrid_pair)
     websocket_api.async_register_command(hass, handle_restore_hybrid_pair)
     websocket_api.async_register_command(hass, handle_hybrid_settings)
+    # Walldisplay SSOT Config Sync
+    websocket_api.async_register_command(hass, handle_get_walldisplay_config)
+    websocket_api.async_register_command(hass, handle_save_walldisplay_config)
 
 # ── Helpers ──
 
@@ -1304,3 +1307,87 @@ async def handle_safe_turn_off(hass, connection, msg):
     except Exception as err:  # noqa: BLE001
         _LOGGER.exception("safe_turn_off failed for %s: %s", msg.get("entity_id"), err)
         connection.send_error(msg["id"], "turn_off_failed", str(err))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/walldisplay_config/get",
+})
+@websocket_api.async_response
+async def handle_get_walldisplay_config(hass, connection, msg):
+    """Return the centralized Flutter walldisplay configuration bundle."""
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    bundle = store.get_walldisplay_config()
+    if not isinstance(bundle, dict) or not isinstance(bundle.get("config"), dict):
+        connection.send_result(msg["id"], {
+            "initialized": False,
+            "version": 0,
+            "updated_at": None,
+            "source_device": None,
+            "config": None,
+        })
+        return
+    connection.send_result(msg["id"], {
+        "initialized": True,
+        "version": int(bundle.get("version", 1)),
+        "updated_at": bundle.get("updated_at"),
+        "source_device": bundle.get("source_device"),
+        "config": bundle.get("config"),
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/walldisplay_config/save",
+    vol.Required("config"): dict,
+    vol.Optional("source_device", default="unknown"): str,
+    vol.Optional("force_master", default=False): bool,
+})
+@websocket_api.async_response
+async def handle_save_walldisplay_config(hass, connection, msg):
+    """Save the centralized Flutter walldisplay configuration bundle.
+
+    Safety guard: if no master has been uploaded yet (`walldisplay_config` is None)
+    and `force_master` is False, reject auto-saves so secondary/dev devices cannot
+    overwrite the primary Raspberry Pi before the user explicitly promotes it.
+    """
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    existing = store.get_walldisplay_config()
+    is_initialized = isinstance(existing, dict) and isinstance(existing.get("config"), dict)
+    force_master = bool(msg.get("force_master", False))
+
+    if not is_initialized and not force_master:
+        connection.send_result(msg["id"], {
+            "saved": False,
+            "initialized": False,
+            "reason": "awaiting_master",
+        })
+        return
+
+    next_version = int(existing.get("version", 0)) + 1 if is_initialized else 1
+    now_iso = datetime.now().astimezone().isoformat()
+    source_device = str(msg.get("source_device") or "unknown")[:80]
+    payload = {
+        "version": next_version,
+        "updated_at": now_iso,
+        "source_device": source_device,
+        "config": msg["config"],
+    }
+    if not await store.save_walldisplay_config(payload):
+        connection.send_error(msg["id"], "save_failed", "Failed to save walldisplay config.")
+        return
+
+    safe_fire_event(hass, f"{DOMAIN}_walldisplay_config_updated", {
+        "version": next_version,
+        "updated_at": now_iso,
+        "source_device": source_device,
+    })
+    connection.send_result(msg["id"], {
+        "saved": True,
+        "initialized": True,
+        "version": next_version,
+        "updated_at": now_iso,
+        "source_device": source_device,
+    })

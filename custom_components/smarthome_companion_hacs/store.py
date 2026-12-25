@@ -30,6 +30,7 @@ class CompanionStore:
             },
             "dismissed_hybrid_pairs": [],
             "dashboard": None,
+            "walldisplay_config": None,
             "migrations": {},
         }
 
@@ -57,6 +58,7 @@ class CompanionStore:
             )
             self.data.setdefault("dismissed_hybrid_pairs", [])
             self.data.setdefault("dashboard", None)
+            self.data.setdefault("walldisplay_config", None)
             self.data.setdefault("migrations", {})
 
             # Migrate / sanitize zone IDs in irrigation store if they contain invalid characters
@@ -291,6 +293,15 @@ class CompanionStore:
 
     async def save_dashboard_config(self, config: dict):
         return await self._async_set_and_save("dashboard", config)
+
+    # ── Walldisplay Config (Flutter SSOT Sync) ──
+
+    def get_walldisplay_config(self):
+        """Returns the stored walldisplay SSOT bundle or None if awaiting master."""
+        return self.data.get("walldisplay_config")
+
+    async def save_walldisplay_config(self, payload: dict):
+        return await self._async_set_and_save("walldisplay_config", payload)
 
     # ── Migrations ──
 
