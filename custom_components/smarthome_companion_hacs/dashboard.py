@@ -1363,6 +1363,7 @@ def async_register_dashboard_websockets(hass):
     websocket_api.async_register_command(hass, handle_dashboard_get)
     websocket_api.async_register_command(hass, handle_dashboard_sidebar_pref)
     websocket_api.async_register_command(hass, handle_dashboard_save)
+    websocket_api.async_register_command(hass, handle_dashboard_room_create)
     websocket_api.async_register_command(hass, handle_dashboard_room_update)
     websocket_api.async_register_command(hass, handle_dashboard_room_delete)
     websocket_api.async_register_command(hass, handle_dashboard_set_room_expanded)
@@ -1429,6 +1430,60 @@ async def handle_dashboard_save(hass, connection, msg):
         return
     hass.bus.async_fire(UPDATE_EVENT)
     connection.send_result(msg["id"], {"success": True, "config": config})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/dashboard/room_create",
+    vol.Required("name"): str,
+    vol.Optional("icon"): vol.Any(str, None),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_dashboard_room_create(hass, connection, msg):
+    """Create a new Home Assistant area/room (idempotent by case-insensitive name)."""
+    store = _get_dash_store(hass, connection, msg)
+    if store is None:
+        return
+    raw_name = str(msg["name"] or "").strip()
+    if not raw_name:
+        connection.send_error(msg["id"], "invalid_name", "Room name must not be empty.")
+        return
+    icon = msg.get("icon")
+    area_reg = ar.async_get(hass)
+
+    existing = None
+    target_lower = raw_name.lower()
+    for a in area_reg.async_list_areas():
+        if a.name and a.name.strip().lower() == target_lower:
+            existing = a
+            break
+
+    if existing is not None:
+        connection.send_result(msg["id"], {
+            "success": True,
+            "created": False,
+            "area_id": existing.id,
+            "name": existing.name,
+            "icon": getattr(existing, "icon", None),
+        })
+        return
+
+    try:
+        created = area_reg.async_create(raw_name, icon=icon)
+    except TypeError:
+        created = area_reg.async_create(raw_name)
+    except Exception as err:  # noqa: BLE001
+        connection.send_error(msg["id"], "create_failed", str(err))
+        return
+
+    safe_fire_event(hass, f"{DOMAIN}_dashboard_updated")
+    connection.send_result(msg["id"], {
+        "success": True,
+        "created": True,
+        "area_id": created.id,
+        "name": created.name,
+        "icon": getattr(created, "icon", None),
+    })
 
 
 @websocket_api.websocket_command({

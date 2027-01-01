@@ -7,6 +7,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import DOMAIN
+from .entity_resolver import filter_visible_entities, get_configured_entity_ids
 from .util import safe_fire_event, safe_create_task
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,11 +110,11 @@ class SimulationManager:
         config = self.store.data.get("simulation", {})
         actions = config.get("actions", [])
         
-        _raw_hidden = (
-            self.store.get_hidden_hybrid_ids() if hasattr(self.store, "get_hidden_hybrid_ids") else (set(), set())
-        )
-        _, hidden_ent_ids = (
-            _raw_hidden if isinstance(_raw_hidden, tuple) and len(_raw_hidden) == 2 else (set(), set())
+        configured_lights = get_configured_entity_ids(
+            self.store,
+            domains={"light"},
+            include_groups=True,
+            exclude_hidden_hybrids=True,
         )
         light_entities = []
         for action in actions:
@@ -122,35 +123,44 @@ class SimulationManager:
                 ids = action.get("blindIds", [])
 
                 if mode == "all":
-                    for state in self.hass.states.async_all("light"):
-                        if state.entity_id not in hidden_ent_ids:
-                            light_entities.append(state.entity_id)
+                    light_entities.extend(configured_lights)
                 elif mode == "all_except":
-                    for state in self.hass.states.async_all("light"):
-                        if state.entity_id not in ids and state.entity_id not in hidden_ent_ids:
-                            light_entities.append(state.entity_id)
+                    excluded = set(filter_visible_entities(self.store, ids))
+                    light_entities.extend(e for e in configured_lights if e not in excluded)
                 else:
-                    light_entities.extend(e for e in ids if e not in hidden_ent_ids)
-                
+                    light_entities.extend(filter_visible_entities(self.store, ids))
+        # Deduplicate while preserving order
+        light_entities = list(dict.fromkeys(light_entities))
+
         if active and not was_active:
             _LOGGER.info("Presence simulation ACTIVATED (Active triggers: %s)", self._active_triggers)
             if light_entities:
-                _LOGGER.info("Starting presence_simulation for %s", light_entities)
-                safe_create_task(
-                    self.hass,
-                    self.hass.services.async_call(
-                        "presence_simulation", "start",
-                        {"entity_id": light_entities}
+                if self.hass.services.has_service("presence_simulation", "start"):
+                    _LOGGER.info("Starting presence_simulation for %s", light_entities)
+                    safe_create_task(
+                        self.hass,
+                        self.hass.services.async_call(
+                            "presence_simulation", "start",
+                            {"entity_id": light_entities}
+                        )
                     )
-                )
+                else:
+                    _LOGGER.warning(
+                        "Presence simulation service 'presence_simulation.start' not installed; skipping light simulation."
+                    )
         elif not active and was_active:
             _LOGGER.info("Presence simulation DEACTIVATED")
             if light_entities:
-                _LOGGER.info("Stopping presence_simulation")
-                safe_create_task(
-                    self.hass,
-                    self.hass.services.async_call("presence_simulation", "stop")
-                )
+                if self.hass.services.has_service("presence_simulation", "stop"):
+                    _LOGGER.info("Stopping presence_simulation")
+                    safe_create_task(
+                        self.hass,
+                        self.hass.services.async_call("presence_simulation", "stop")
+                    )
+                else:
+                    _LOGGER.warning(
+                        "Presence simulation service 'presence_simulation.stop' not installed; skipping stop."
+                    )
 
         # Notify Home Assistant & Blinds Manager about simulation state update safely
         safe_fire_event(self.hass, "smarthome_companion_simulation_updated")

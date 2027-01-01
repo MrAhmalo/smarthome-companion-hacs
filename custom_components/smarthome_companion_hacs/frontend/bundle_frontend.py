@@ -27,6 +27,7 @@ FILES_IN_ORDER = [
     "components/warning_detail.js",
     "components/specials.js",
     "components/room_settings_form.js",
+    "components/managed_automations_modal.js",
     "components/settings.js",
     "components/room_modals.js",
     "components/whats_new_modal.js",

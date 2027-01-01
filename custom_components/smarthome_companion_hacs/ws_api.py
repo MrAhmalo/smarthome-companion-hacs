@@ -74,6 +74,23 @@ def async_register_websockets(hass):
     # Walldisplay SSOT Config Sync
     websocket_api.async_register_command(hass, handle_get_walldisplay_config)
     websocket_api.async_register_command(hass, handle_save_walldisplay_config)
+    # Config Backup Export / Import
+    websocket_api.async_register_command(hass, handle_export_config)
+    websocket_api.async_register_command(hass, handle_import_config)
+    # Observability, Notifications & Health Watchdog
+    websocket_api.async_register_command(hass, handle_get_blinds_traces)
+    websocket_api.async_register_command(hass, handle_get_irrigation_status)
+    websocket_api.async_register_command(hass, handle_get_simulation_status)
+    websocket_api.async_register_command(hass, handle_get_notifications)
+    websocket_api.async_register_command(hass, handle_save_notifications)
+    websocket_api.async_register_command(hass, handle_test_notification)
+    websocket_api.async_register_command(hass, handle_get_health_status)
+    websocket_api.async_register_command(hass, handle_save_health_config)
+    # Managed Native HA Automations
+    websocket_api.async_register_command(hass, handle_list_managed_automations)
+    websocket_api.async_register_command(hass, handle_save_managed_automation)
+    websocket_api.async_register_command(hass, handle_reset_managed_automation)
+    websocket_api.async_register_command(hass, handle_delete_managed_automation)
 
 # ── Helpers ──
 
@@ -1066,7 +1083,7 @@ async def handle_save_adaptive_light_config(hass, connection, msg):
         connection.send_error(msg["id"], "save_failed", "Failed to save adaptive light config.")
         return
 
-    # Restart manager so new config takes effect immediately
+    # Restart manager so new config and scoped listeners take effect immediately
     mgr = (hass.data.get(DOMAIN) or {}).get("adaptive_light_manager")
     if mgr is not None:
         await mgr.stop()
@@ -1074,6 +1091,8 @@ async def handle_save_adaptive_light_config(hass, connection, msg):
             await mgr.start()
             # Apply immediately
             mgr.apply_immediately()
+        elif hasattr(mgr, "reload_listeners"):
+            mgr.reload_listeners()
 
     connection.send_result(msg["id"], {"success": True})
 
@@ -1348,6 +1367,7 @@ async def handle_get_walldisplay_config(hass, connection, msg):
     vol.Optional("source_device", default="unknown"): str,
     vol.Optional("force_master", default=False): bool,
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_save_walldisplay_config(hass, connection, msg):
     """Save the centralized Flutter walldisplay configuration bundle.
@@ -1396,3 +1416,371 @@ async def handle_save_walldisplay_config(hass, connection, msg):
         "updated_at": now_iso,
         "source_device": source_device,
     })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/config/export",
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_export_config(hass, connection, msg):
+    """Export full CompanionStore configuration as a portable JSON backup."""
+    import copy
+    from .const import VERSION
+
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    connection.send_result(msg["id"], {
+        "version": VERSION,
+        "exported_at": datetime.now().astimezone().isoformat(),
+        "data": copy.deepcopy(store.data),
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/config/import",
+    vol.Required("data"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_import_config(hass, connection, msg):
+    """Import a CompanionStore backup dictionary and persist it safely."""
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    incoming = msg["data"]
+    if not isinstance(incoming, dict):
+        connection.send_error(msg["id"], "invalid_format", "Backup data must be a dict.")
+        return
+
+    allowed_keys = {
+        "blinds",
+        "irrigation",
+        "settings",
+        "devices",
+        "categories",
+        "dismissed_devices",
+        "adaptive_light",
+        "simulation",
+        "notifications",
+        "health_watchdog",
+        "managed_automations",
+        "groups",
+        "hybrids",
+        "hybrid_settings",
+        "dismissed_hybrid_pairs",
+        "dashboard",
+        "walldisplay_config",
+        "migrations",
+    }
+    merged = dict(store.data)
+    for k, v in incoming.items():
+        if k in allowed_keys:
+            merged[k] = v
+
+    if not await store.async_save(merged):
+        connection.send_error(msg["id"], "save_failed", "Failed to persist imported config.")
+        return
+
+    safe_fire_event(hass, f"{DOMAIN}_dashboard_updated")
+    safe_fire_event(hass, f"{DOMAIN}_hybrids_updated")
+    alm = (hass.data.get(DOMAIN) or {}).get("adaptive_light_manager")
+    if alm is not None and hasattr(alm, "reload_listeners"):
+        alm.reload_listeners()
+
+    connection.send_result(msg["id"], {
+        "success": True,
+        "imported_keys": sorted(k for k in incoming.keys() if k in allowed_keys),
+    })
+
+
+# ═══════════════════════════════════════════════
+# OBSERVABILITY, NOTIFICATIONS & HEALTH WATCHDOG
+# ═══════════════════════════════════════════════
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/blinds/traces",
+    vol.Optional("entity_id"): vol.Any(str, None),
+})
+@websocket_api.async_response
+async def handle_get_blinds_traces(hass, connection, msg):
+    """Return in-memory action traces from BlindsManager."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    blinds_mgr = domain_data.get("blinds_manager")
+    store = domain_data.get("store")
+    if blinds_mgr is None:
+        connection.send_result(msg["id"], {"traces": {}})
+        return
+    eid = msg.get("entity_id")
+    if eid:
+        connection.send_result(msg["id"], {"entity_id": eid, "traces": blinds_mgr.get_traces(eid)})
+        return
+    all_traces = {}
+    for b_id in (store.get_blinds() if store else {}):
+        t = blinds_mgr.get_traces(b_id)
+        if t:
+            all_traces[b_id] = t
+    connection.send_result(msg["id"], {"traces": all_traces})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/irrigation/status",
+})
+@websocket_api.async_response
+async def handle_get_irrigation_status(hass, connection, msg):
+    """Return runtime status from IrrigationManager."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    irr_mgr = domain_data.get("irrigation_manager")
+    store = domain_data.get("store")
+    irr_cfg = (store.get_irrigation() if store else {}) or {}
+    zones = irr_cfg.get("zones", []) if isinstance(irr_cfg, dict) else []
+    if irr_mgr is None:
+        connection.send_result(msg["id"], {
+            "active": False,
+            "running_zones": {},
+            "zone_count": len(zones),
+        })
+        return
+    running = {}
+    for z_id, info in (getattr(irr_mgr, "running_zones", {}) or {}).items():
+        running[str(z_id)] = {
+            k: (v.isoformat() if hasattr(v, "isoformat") else v)
+            for k, v in (info.items() if isinstance(info, dict) else [])
+        } if isinstance(info, dict) else str(info)
+    connection.send_result(msg["id"], {
+        "active": bool(running),
+        "running_zones": running,
+        "heat_override_today": bool(getattr(irr_mgr, "_heat_override_active_today", False)),
+        "heat_override_yesterday": bool(getattr(irr_mgr, "_heat_override_active_yesterday", False)),
+        "last_forecast_temperature": getattr(irr_mgr, "_last_forecast_temperature", None),
+        "zone_count": len(zones),
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/simulation/status",
+})
+@websocket_api.async_response
+async def handle_get_simulation_status(hass, connection, msg):
+    """Return runtime status from SimulationManager."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    sim_mgr = domain_data.get("simulation_manager")
+    store = domain_data.get("store")
+    sim_cfg = (store.data.get("simulation") if store else {}) or {}
+    connection.send_result(msg["id"], {
+        "enabled": bool(sim_cfg.get("enabled", False)),
+        "active": bool(getattr(sim_mgr, "is_active", False)) if sim_mgr else False,
+        "active_triggers": list(getattr(sim_mgr, "active_triggers", [])) if sim_mgr else [],
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/notifications/get",
+})
+@websocket_api.async_response
+async def handle_get_notifications(hass, connection, msg):
+    """Return notification dispatcher config and recent notification history."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    dispatcher = domain_data.get("notification_dispatcher")
+    store = domain_data.get("store")
+    if dispatcher is None:
+        connection.send_result(msg["id"], {
+            "config": store.get_notification_config() if store else {},
+            "recent": [],
+        })
+        return
+    connection.send_result(msg["id"], {
+        "config": dispatcher.get_config(),
+        "recent": dispatcher.get_recent_notifications(50),
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/notifications/save",
+    vol.Required("config"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_save_notifications(hass, connection, msg):
+    """Save notification dispatcher config."""
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    if not await store.save_notification_config(msg["config"]):
+        connection.send_error(msg["id"], "save_failed", "Failed to save notification config.")
+        return
+    dispatcher = (hass.data.get(DOMAIN) or {}).get("notification_dispatcher")
+    connection.send_result(msg["id"], {
+        "success": True,
+        "config": dispatcher.get_config() if dispatcher else msg["config"],
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/notifications/test",
+    vol.Optional("title", default="SmartHome Companion Test"): str,
+    vol.Optional("message", default="Benachrichtigungen funktionieren."): str,
+    vol.Optional("severity", default="info"): vol.In(["info", "warning", "critical"]),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_test_notification(hass, connection, msg):
+    """Send a test notification via NotificationDispatcher (bypasses cooldown)."""
+    dispatcher = (hass.data.get(DOMAIN) or {}).get("notification_dispatcher")
+    if dispatcher is None:
+        connection.send_error(msg["id"], "not_ready", "NotificationDispatcher is not initialized.")
+        return
+    sent = await dispatcher.async_send(
+        key="manual_test",
+        title=msg["title"],
+        message=msg["message"],
+        severity=msg["severity"],
+        cooldown_s=0,
+    )
+    connection.send_result(msg["id"], {"success": True, "dispatched": sent})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/health/status",
+})
+@websocket_api.async_response
+async def handle_get_health_status(hass, connection, msg):
+    """Return active device health issues and watchdog config."""
+    watchdog = (hass.data.get(DOMAIN) or {}).get("health_watchdog")
+    if watchdog is None:
+        connection.send_result(msg["id"], {
+            "enabled": False,
+            "active_issues": {"low_battery": [], "offline": [], "safety_alarm": []},
+            "counts": {"low_battery": 0, "offline": 0, "safety_alarm": 0, "total": 0},
+        })
+        return
+    connection.send_result(msg["id"], watchdog.get_status())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/health/config/save",
+    vol.Required("config"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_save_health_config(hass, connection, msg):
+    """Save health watchdog config and reload watchdog listeners."""
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    if not await store.save_health_watchdog_config(msg["config"]):
+        connection.send_error(msg["id"], "save_failed", "Failed to save health watchdog config.")
+        return
+    watchdog = (hass.data.get(DOMAIN) or {}).get("health_watchdog")
+    if watchdog is not None:
+        await watchdog.async_reload()
+    connection.send_result(msg["id"], {
+        "success": True,
+        "status": watchdog.get_status() if watchdog else None,
+    })
+
+
+# ═══════════════════════════════════════════════
+# MANAGED NATIVE HA AUTOMATIONS
+# ═══════════════════════════════════════════════
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/managed_automations/list",
+})
+@websocket_api.async_response
+async def handle_list_managed_automations(hass, connection, msg):
+    """List managed native HA automations with live SHA-256 drift status."""
+    from .managed_automations import (
+        async_list_managed_automations,
+        get_configured_automation_entity_sets,
+    )
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    try:
+        items = await async_list_managed_automations(hass, store)
+        entity_sets = get_configured_automation_entity_sets(hass, store)
+        connection.send_result(msg["id"], {
+            "automations": items,
+            **entity_sets,
+        })
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("Failed listing managed automations: %s", err)
+        connection.send_error(msg["id"], "list_failed", str(err))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/managed_automations/save",
+    vol.Required("automation"): dict,
+    vol.Optional("force_overwrite", default=False): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_save_managed_automation(hass, connection, msg):
+    """Create or update a managed native HA automation in automations.yaml."""
+    from .managed_automations import async_upsert_managed_automation
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    try:
+        res = await async_upsert_managed_automation(
+            hass,
+            store,
+            msg["automation"],
+            force_overwrite=bool(msg.get("force_overwrite", False)),
+        )
+        connection.send_result(msg["id"], res)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("Failed saving managed automation: %s", err)
+        connection.send_error(msg["id"], "save_failed", str(err))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/managed_automations/reset",
+    vol.Required("id"): str,
+    vol.Optional("force_overwrite", default=False): bool,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_reset_managed_automation(hass, connection, msg):
+    """Regenerate a managed HA automation from its stored spec."""
+    from .managed_automations import async_reset_managed_automation
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    try:
+        res = await async_reset_managed_automation(
+            hass,
+            store,
+            msg["id"],
+            force_overwrite=bool(msg.get("force_overwrite", False)),
+        )
+        connection.send_result(msg["id"], res)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("Failed resetting managed automation: %s", err)
+        connection.send_error(msg["id"], "reset_failed", str(err))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/managed_automations/delete",
+    vol.Required("id"): str,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_delete_managed_automation(hass, connection, msg):
+    """Delete a managed HA automation from automations.yaml and store."""
+    from .managed_automations import async_delete_managed_automation
+    store = _get_store(hass, connection, msg)
+    if store is None:
+        return
+    try:
+        res = await async_delete_managed_automation(hass, store, msg["id"])
+        connection.send_result(msg["id"], res)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.exception("Failed deleting managed automation: %s", err)
+        connection.send_error(msg["id"], "delete_failed", str(err))

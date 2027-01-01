@@ -16,3 +16,24 @@ set_sleep_in:
       required: false
       selector:
         boolean: {}
+
+safe_turn_off:
+  name: "Safe Turn Off"
+  description: "Turns off an outlet or relay only if its power draw is below the configured Watt power-off lock threshold (unless force is True)."
+  fields:
+    entity_id:
+      name: "Entity"
+      description: "Target switch or light entity ID."
+      required: true
+      selector:
+        entity:
+          domain:
+            - switch
+            - light
+    force:
+      name: "Force"
+      description: "Bypass the Watt power-off lock protection and turn off immediately."
+      required: false
+      default: false
+      selector:
+        boolean: {}

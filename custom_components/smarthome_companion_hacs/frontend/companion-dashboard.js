@@ -3,7 +3,7 @@
 // so renamed entities / re-configured devices never leave dead tiles behind.
 import { STYLES } from './lib/styles.js';
 import {
-  h, icon, debounce, showToast, navigate, resolveInternalView, parseChannelKey,
+  h, icon, debounce, showToast, navigate, resolveInternalView, parseChannelKey, positionFloatingMenu,
 } from './lib/util.js';
 import { Room } from './components/room.js';
 import { RoomDetailView } from './components/room_detail.js';
@@ -17,6 +17,7 @@ import {
   WhatsNewModal, shouldShowWhatsNew, recordWhatsNewShown, recordWhatsNewDismissed,
 } from './components/whats_new_modal.js';
 import { DeviceWizard } from './components/device_wizard.js';
+import { ManagedAutomationsModal } from './components/managed_automations_modal.js';
 import { SecurityView } from './components/view_security.js';
 import { SolarView } from './components/view_solar.js';
 import { BlindsView } from './components/view_blinds.js';
@@ -131,6 +132,9 @@ class CompanionDashboardPanel extends HTMLElement {
     }
     this._wizard?.destroy?.();
     this._wizard = null;
+    this._closePlusMenu();
+    this._autoModal?.destroy?.();
+    this._autoModal = null;
     this._settings?.destroy?.();
     this._settings = null;
     this._initialised = false;
@@ -158,8 +162,8 @@ class CompanionDashboardPanel extends HTMLElement {
       },
     }, icon('mdi:arrow-left'));
     this._wizardBtn = h('button', {
-      class: 'icon-btn', 'aria-label': 'Gerät einrichten', title: 'Gerät einrichten', hidden: true,
-      onClick: () => this._openWizard(),
+      class: 'icon-btn', 'aria-label': 'Hinzufügen', title: 'Hinzufügen', hidden: true,
+      onClick: (e) => this._openPlusMenu(e.currentTarget),
     }, icon('mdi:plus-circle-outline'));
     this._editBtn = h('button', {
       class: 'icon-btn', 'aria-label': 'Bearbeitungsmodus', title: 'Bearbeitungsmodus (Gerät direkt anklicken)', hidden: true,
@@ -493,7 +497,7 @@ class CompanionDashboardPanel extends HTMLElement {
           }, icon(ic));
           return btn;
         };
-        const pWizard = mkPortalBtn('mdi:plus-circle-outline', 'Gerät einrichten', () => this._openWizard());
+        const pWizard = mkPortalBtn('mdi:plus-circle-outline', 'Hinzufügen', (e) => this._openPlusMenu(e.currentTarget));
         const pEdit = mkPortalBtn('mdi:pencil', 'Bearbeitungsmodus', () => this._toggleEditMode());
         const pSettings = mkPortalBtn('mdi:cog-outline', 'Dashboard einrichten', () => this._openSettings());
         actionHost.append(pWizard, pEdit, pSettings);
@@ -1230,6 +1234,93 @@ class CompanionDashboardPanel extends HTMLElement {
       },
     });
     this.shadowRoot.append(this._roomModal.el);
+  }
+
+  // ── plus menu ──
+  _closePlusMenu() {
+    this._plusMenuPortalCleanup?.();
+    this._plusMenuPortalCleanup = null;
+    if (this._plusMenuDocClick) {
+      document.removeEventListener('pointerdown', this._plusMenuDocClick);
+      this._plusMenuDocClick = null;
+    }
+    if (this._plusMenuKeyDown) {
+      document.removeEventListener('keydown', this._plusMenuKeyDown);
+      this._plusMenuKeyDown = null;
+    }
+    this._plusMenuEl?.remove();
+    this._plusMenuEl = null;
+    this._plusMenuAnchor = null;
+  }
+
+  _openPlusMenu(anchorEl) {
+    if (!this._isAdmin()) return;
+    if (this._plusMenuEl && this._plusMenuAnchor === anchorEl) {
+      this._closePlusMenu();
+      return;
+    }
+    this._closePlusMenu();
+
+    const makeItem = (ic, title, sub, onSelect) => h('button', {
+      type: 'button',
+      class: 'plus-menu-item',
+      role: 'menuitem',
+      onClick: () => {
+        this._closePlusMenu();
+        onSelect();
+      },
+    },
+    h('span', { class: 'plus-menu-icon' }, icon(ic)),
+    h('span', { class: 'plus-menu-text' },
+      h('span', { class: 'plus-menu-title' }, title),
+      h('span', { class: 'plus-menu-sub' }, sub)));
+
+    const menuEl = h('div', { class: 'plus-menu', role: 'menu', 'aria-label': 'Hinzufügen' },
+      makeItem('mdi:devices', 'Gerät einrichten', 'Geräte, Gruppen & Hybride', () => this._openWizard()),
+      makeItem('mdi:gesture-tap-button', 'Neue Automatisierung', 'Schalter & Taster ohne Blueprints', () => this._openAutomations('create')),
+      makeItem('mdi:tune-variant', 'Automatisierungen verwalten', 'Bestehende Taster bearbeiten', () => this._openAutomations('list')));
+
+    this.shadowRoot.append(menuEl);
+    this._plusMenuEl = menuEl;
+    this._plusMenuAnchor = anchorEl;
+    this._plusMenuPortalCleanup = positionFloatingMenu(anchorEl, menuEl, {
+      minWidth: 268,
+      maxHeight: 280,
+      matchWidth: false,
+      alignRight: true,
+    });
+
+    this._plusMenuDocClick = (e) => {
+      const path = e.composedPath?.() || [];
+      if (!path.includes(menuEl) && !path.includes(anchorEl)) {
+        this._closePlusMenu();
+      }
+    };
+    this._plusMenuKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        this._closePlusMenu();
+      }
+    };
+    document.addEventListener('pointerdown', this._plusMenuDocClick);
+    document.addEventListener('keydown', this._plusMenuKeyDown);
+  }
+
+  _openAutomations(initialView = 'list', initialId = null) {
+    if (!this._isAdmin()) return;
+    this._saveCurrentScroll();
+    this._autoModal?.destroy?.();
+    this._autoModal = new ManagedAutomationsModal({
+      hass: this._hass,
+      initialView,
+      initialId,
+      onClose: () => {
+        this._autoModal?.destroy?.();
+        this._autoModal = null;
+        this._restoreScroll(this._currentScrollKey(), 0);
+      },
+    });
+    this.shadowRoot.append(this._autoModal.el);
   }
 
   // ── device wizard ──

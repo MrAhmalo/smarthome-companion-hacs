@@ -21,6 +21,8 @@ from homeassistant.util.dt import now as ha_now
 from homeassistant.const import STATE_ON, STATE_OFF
 from datetime import timedelta
 
+from .entity_resolver import filter_visible_entities, get_configured_entity_ids
+
 _LOGGER = logging.getLogger(__name__)
 
 # Wie oft wird die Helligkeit angepasst
@@ -53,14 +55,29 @@ class AdaptiveLightManager:
         return cfg.get("enabled", False)
 
     async def start(self) -> None:
-        """Startet den Intervall-Timer und State-Listener."""
+        """Startet den Intervall-Timer und scoped State-Listener."""
+        if self._unsub_interval:
+            self._unsub_interval()
         self._unsub_interval = async_track_time_interval(
             self.hass, self._async_adjust_lights, ADJUST_INTERVAL
         )
-        self._unsub_state_change = self.hass.bus.async_listen(
-            "state_changed", self._async_state_changed
-        )
+        self.reload_listeners()
         _LOGGER.info("Adaptive Light Manager gestartet.")
+
+    def reload_listeners(self) -> None:
+        """Aktualisiert scoped State-Listener auf Basis der Companion-Konfiguration."""
+        if self._unsub_state_change:
+            self._unsub_state_change()
+            self._unsub_state_change = None
+        if not self.is_enabled():
+            return
+        cfg = self.get_config()
+        tracked = self._get_adaptive_entities(cfg)
+        if not tracked:
+            return
+        self._unsub_state_change = async_track_state_change_event(
+            self.hass, tracked, self._async_state_changed
+        )
 
     async def stop(self) -> None:
         if self._unsub_interval:
@@ -130,25 +147,39 @@ class AdaptiveLightManager:
     async def _set_brightness(
         self, entity_id: str, brightness_pct: int, cfg: dict, is_turn_on: bool = False
     ) -> None:
-        """Setzt die Helligkeit eines Lichts über HA service call."""
+        """Setzt Helligkeit (und optional Farbtemperatur in Kelvin) über HA service call."""
         brightness_byte = max(1, min(255, round(brightness_pct * 2.55)))
         transition = 1 if is_turn_on else cfg.get("transition_seconds", 30)
+        service_data: dict[str, Any] = {
+            "entity_id": entity_id,
+            "brightness": brightness_byte,
+            "transition": transition,
+        }
+
+        target_kelvin = self._calculate_target_kelvin(cfg)
+        if target_kelvin is not None:
+            st = self.hass.states.get(entity_id)
+            attrs = getattr(st, "attributes", None) or {}
+            supported_modes = attrs.get("supported_color_modes") or []
+            if "color_temp" in supported_modes:
+                min_k = int(attrs.get("min_color_temp_kelvin") or 2000)
+                max_k = int(attrs.get("max_color_temp_kelvin") or 6500)
+                service_data["color_temp_kelvin"] = max(min_k, min(max_k, target_kelvin))
 
         try:
             await self.hass.services.async_call(
                 "light",
                 "turn_on",
-                {
-                    "entity_id": entity_id,
-                    "brightness": brightness_byte,
-                    "transition": transition,
-                },
+                service_data,
                 blocking=False,
             )
             self._last_set_brightness[entity_id] = brightness_pct
             _LOGGER.debug(
-                "Adaptive light: %s → %d%% (transition=%ds)",
-                entity_id, brightness_pct, transition
+                "Adaptive light: %s → %d%% (kelvin=%s, transition=%ds)",
+                entity_id,
+                brightness_pct,
+                service_data.get("color_temp_kelvin"),
+                transition,
             )
         except Exception as e:
             _LOGGER.warning("Fehler beim Setzen von %s: %s", entity_id, e)
@@ -184,36 +215,71 @@ class AdaptiveLightManager:
                 await self._set_brightness(eid, target, cfg, is_turn_on=is_turn_on)
 
     def _get_adaptive_entities(self, cfg: dict) -> list[str]:
-        """Gibt alle Licht-Entitäten zurück, die adaptiv gesteuert werden sollen."""
+        """Gibt alle konfigurierten Companion-Licht-Entitäten zurück (ohne versteckte Hybride)."""
         mode = cfg.get("entity_mode", "label")  # 'label' oder 'specific'
-        _raw_hidden = (
-            self.store.get_hidden_hybrid_ids() if hasattr(self.store, "get_hidden_hybrid_ids") else (set(), set())
-        )
-        _, hidden_ent_ids = (
-            _raw_hidden if isinstance(_raw_hidden, tuple) and len(_raw_hidden) == 2 else (set(), set())
-        )
 
         if mode == "specific":
-            return [e for e in cfg.get("entities", []) if e not in hidden_ent_ids]
+            return filter_visible_entities(self.store, cfg.get("entities", []))
 
-        # Label-Modus: alle Lichter mit Label 'adaptiv' oder alle Lichter
+        # SSOT: ausschließlich im Companion eingerichtete Lichter (inkl. Hybrid-Master & Gruppen)
+        candidates = get_configured_entity_ids(
+            self.store,
+            domains={"light"},
+            include_groups=True,
+            exclude_hidden_hybrids=True,
+        )
+
         label_filter = cfg.get("label_filter", "")
-        all_light_states = [
-            s for s in self.hass.states.async_all("light")
-            if s.entity_id not in hidden_ent_ids
-        ]
-
         if label_filter:
             from homeassistant.helpers import entity_registry as er
             ent_reg = er.async_get(self.hass)
             result = []
-            for state in all_light_states:
-                entry = ent_reg.async_get(state.entity_id)
+            for eid in candidates:
+                entry = ent_reg.async_get(eid)
                 if entry and label_filter in (entry.labels or []):
-                    result.append(state.entity_id)
+                    result.append(eid)
             return result
 
-        return [s.entity_id for s in all_light_states]
+        return candidates
+
+    def _calculate_target_kelvin(self, cfg: dict) -> int | None:
+        """Optional cosine-interpolated color temperature in Kelvin.
+
+        Reads either `cfg["kelvin_curve"]` (`[{"time": "HH:MM", "kelvin": 2700}]`)
+        or `"kelvin"` fields inside `cfg["brightness_curve"]`. Returns None if
+        no Kelvin points are configured (preserving brightness-only behavior).
+        """
+        raw_curve = cfg.get("kelvin_curve")
+        if not raw_curve:
+            raw_curve = cfg.get("brightness_curve") or []
+        points = sorted(
+            (_time_str_to_minutes(p["time"]), int(p["kelvin"]))
+            for p in raw_curve
+            if isinstance(p, dict) and "time" in p and p.get("kelvin") is not None
+        )
+        if not points:
+            return None
+        if len(points) == 1:
+            return max(1500, min(9000, points[0][1]))
+
+        now = ha_now()
+        current_minutes = now.hour * 60 + now.minute
+        first_t, first_k = points[0]
+        last_t, last_k = points[-1]
+        extended = [(last_t - 1440, last_k)] + points + [(first_t + 1440, first_k)]
+
+        for i in range(len(extended) - 1):
+            t0, k0 = extended[i]
+            t1, k1 = extended[i + 1]
+            if t0 <= current_minutes <= t1:
+                if t1 == t0:
+                    return max(1500, min(9000, int(k0)))
+                t_ratio = (current_minutes - t0) / (t1 - t0)
+                smooth = (1 - math.cos(t_ratio * math.pi)) / 2
+                kelvin = k0 + (k1 - k0) * smooth
+                return max(1500, min(9000, round(kelvin)))
+
+        return max(1500, min(9000, points[0][1]))
 
     def _calculate_target_brightness(self, cfg: dict) -> int:
         """Berechnet die Ziel-Helligkeit basierend auf der aktuellen Zeit.

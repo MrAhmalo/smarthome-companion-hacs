@@ -15,10 +15,15 @@ class CompanionStore:
         self.data = {
             "blinds": {},
             "irrigation": {},
+            "settings": {},
             "devices": {},
             "categories": {},
             "dismissed_devices": [],
+            "adaptive_light": {},
             "simulation": {},
+            "notifications": {},
+            "health_watchdog": {},
+            "managed_automations": {},
             "groups": {},
             "hybrids": {},
             "hybrid_settings": {
@@ -40,10 +45,14 @@ class CompanionStore:
             self.data = saved
             # Ensure new keys exist for backward compatibility
             self.data.setdefault("devices", {})
+            self.data.setdefault("settings", {})
             self.data.setdefault("categories", {})
             self.data.setdefault("dismissed_devices", [])
             self.data.setdefault("adaptive_light", {})
             self.data.setdefault("simulation", {})
+            self.data.setdefault("notifications", {})
+            self.data.setdefault("health_watchdog", {})
+            self.data.setdefault("managed_automations", {})
             self.data.setdefault("groups", {})
             self.data.setdefault("hybrids", {})
             self.data.setdefault(
@@ -302,6 +311,52 @@ class CompanionStore:
 
     async def save_walldisplay_config(self, payload: dict):
         return await self._async_set_and_save("walldisplay_config", payload)
+
+    # ── Settings ──
+
+    def get_settings(self) -> dict:
+        settings = self.data.get("settings")
+        return settings if isinstance(settings, dict) else {}
+
+    async def save_settings(self, settings: dict) -> bool:
+        return await self._async_set_and_save(
+            "settings",
+            settings if isinstance(settings, dict) else {},
+        )
+
+    # ── Notifications & Health Watchdog ──
+
+    def get_notification_config(self) -> dict:
+        cfg = self.data.get("notifications")
+        return cfg if isinstance(cfg, dict) else {}
+
+    async def save_notification_config(self, cfg: dict) -> bool:
+        return await self._async_set_and_save(
+            "notifications",
+            cfg if isinstance(cfg, dict) else {},
+        )
+
+    def get_health_watchdog_config(self) -> dict:
+        cfg = self.data.get("health_watchdog")
+        return cfg if isinstance(cfg, dict) else {}
+
+    async def save_health_watchdog_config(self, cfg: dict) -> bool:
+        return await self._async_set_and_save(
+            "health_watchdog",
+            cfg if isinstance(cfg, dict) else {},
+        )
+
+    # ── Managed Native HA Automations ──
+
+    def get_managed_automations(self) -> dict:
+        raw = self.data.get("managed_automations")
+        return raw if isinstance(raw, dict) else {}
+
+    async def save_managed_automations(self, automations: dict) -> bool:
+        return await self._async_set_and_save(
+            "managed_automations",
+            automations if isinstance(automations, dict) else {},
+        )
 
     # ── Migrations ──
 

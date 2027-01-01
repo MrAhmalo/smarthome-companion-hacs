@@ -44,6 +44,8 @@ from .irrigation_manager import IrrigationManager
 from .adaptive_light_manager import AdaptiveLightManager
 from .simulation_manager import SimulationManager
 from .hybrid_manager import HybridManager
+from .notification_dispatcher import NotificationDispatcher
+from .health_watchdog import HealthWatchdog
 from .dashboard import (
     async_register_dashboard_panel,
     async_register_dashboard_websockets,
@@ -201,6 +203,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN]["simulation_manager"] = simulation_manager
         await simulation_manager.async_setup()
 
+    # ── Notification Dispatcher & Health Watchdog ──
+    if "notification_dispatcher" not in hass.data[DOMAIN]:
+        hass.data[DOMAIN]["notification_dispatcher"] = NotificationDispatcher(hass, store)
+    if "health_watchdog" not in hass.data[DOMAIN]:
+        health_watchdog = HealthWatchdog(
+            hass,
+            store,
+            hass.data[DOMAIN]["notification_dispatcher"],
+        )
+        hass.data[DOMAIN]["health_watchdog"] = health_watchdog
+        await health_watchdog.async_setup()
+
     platforms = MODULE_PLATFORMS.get(module, MODULE_PLATFORMS["legacy"])
     hass.data[DOMAIN].setdefault("entry_platforms", {})[entry.entry_id] = list(platforms)
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
@@ -295,7 +309,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             unsub_pl = domain_data.pop("_power_lock_guard_unsub", None)
             if callable(unsub_pl):
                 unsub_pl()
-            for mgr_key in ("sun_manager", "blinds_manager", "irrigation_manager", "simulation_manager", "hybrid_manager"):
+            for mgr_key in ("sun_manager", "blinds_manager", "irrigation_manager", "simulation_manager", "hybrid_manager", "health_watchdog"):
                 mgr = domain_data.get(mgr_key)
                 if mgr and hasattr(mgr, "unload"):
                     mgr.unload()

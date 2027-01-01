@@ -8,6 +8,7 @@ import { ColorPicker } from './color_picker.js';
 import { CustomDropdown } from './custom_dropdown.js';
 import { DEVICE_CATEGORIES, createGroupCard, createDeviceRoomSection } from './device_list.js';
 import { RoomSettingsForm, EXPAND_OPTIONS } from './room_settings_form.js';
+import { ManagedAutomationsView } from './managed_automations_modal.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
 
@@ -71,6 +72,7 @@ export class Settings {
       ['infos', 'Infos & Dienste', () => this._tabInfos(), 'mdi:weather-partly-cloudy', 'Infos'],
       ['nav', 'Navigation & Design', () => this._tabNavAndDesign(), 'mdi:palette-outline', 'Design'],
       ['devices', 'Geräte', () => this._tabDevices(), 'mdi:devices', 'Geräte'],
+      ['automations', 'Automationen', () => this._tabAutomations(), 'mdi:gesture-tap-button', 'Auto'],
     ];
     this._build();
     this.hass?.callWS?.({ type: 'smarthome_companion/hybrids/get' })
@@ -145,20 +147,20 @@ export class Settings {
 
   _syncFooter() {
     if (!this.saveBtn || !this.cancelBtn) return;
-    const isDevicesOnly = this.tab === 'devices' && !this._isDirty();
-    this.cancelBtn.hidden = isDevicesOnly;
+    const isStandalone = (this.tab === 'devices' || this.tab === 'automations') && !this._isDirty();
+    this.cancelBtn.hidden = isStandalone;
     this.status.textContent = this._dirty ? 'Ungespeicherte Änderungen' : '';
     this.saveBtn.replaceChildren(
-      icon(isDevicesOnly ? 'mdi:check' : 'mdi:content-save'),
-      isDevicesOnly ? 'Schließen' : 'Speichern',
+      icon(isStandalone ? 'mdi:check' : 'mdi:content-save'),
+      isStandalone ? 'Schließen' : 'Speichern',
     );
   }
 
   _build() {
     this.body = h('div', {
       class: 'dialog-body',
-      onInput: () => { if (this.tab !== 'devices') this._markDirty(); },
-      onChange: () => { if (this.tab !== 'devices') this._markDirty(); },
+      onInput: () => { if (this.tab !== 'devices' && this.tab !== 'automations') this._markDirty(); },
+      onChange: () => { if (this.tab !== 'devices' && this.tab !== 'automations') this._markDirty(); },
     });
     this.tabBar = h('nav', { class: 'settings-nav', 'aria-label': 'Einstellungsbereiche' });
     this.status = h('span', { class: 'settings-status', role: 'status' });
@@ -167,7 +169,7 @@ export class Settings {
       class: 'btn primary',
       type: 'button',
       onClick: () => {
-        if (this.tab === 'devices' && !this._isDirty()) { this._close(); return; }
+        if ((this.tab === 'devices' || this.tab === 'automations') && !this._isDirty()) { this._close(); return; }
         this._save();
       },
     }, icon('mdi:content-save'), 'Speichern');
@@ -1141,6 +1143,22 @@ export class Settings {
       this._title('Lichtfarben'),
       this._hint('Diese Farben stehen bei farbigen Leuchten zur Schnellauswahl.'),
       colorWrap,
+    ];
+  }
+
+  // ═══════════ TAB 6: Automatisierungen (Schalter & Taster) ═══════════
+  _tabAutomations() {
+    const view = this._track(new ManagedAutomationsView({
+      hass: this.hass,
+      toastAnchor: this.el,
+      embedded: true,
+    }));
+    return [
+      this._title('Automatisierungen'),
+      h('div', { class: 'inline-notice' },
+        icon('mdi:information-outline'),
+        h('span', {}, 'Änderungen werden direkt in Home Assistant gespeichert.')),
+      view.el,
     ];
   }
 
