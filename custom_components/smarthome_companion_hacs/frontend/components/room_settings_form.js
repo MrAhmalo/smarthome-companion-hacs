@@ -104,10 +104,10 @@ export function buildSensorPrefBlock({ hass, type, entityIds, currentPref, onCha
     });
 
     const hintText = mode === 'single'
-      ? '• Nur ausgewählter Sensor aktiv'
+      ? 'Nur der ausgewählte Sensor ist aktiv.'
       : (isBinary
-        ? '• Auswahl kombiniert gemeldet'
-        : `• Durchschnitt aus ${selected.length} von ${entityIds.length} Sensoren`);
+        ? 'Die ausgewählten Sensoren melden gemeinsam.'
+        : `Durchschnitt aus ${selected.length} von ${entityIds.length} Sensoren`);
 
     container.replaceChildren(
       h('div', { class: 'sensor-pref-head' },
@@ -236,13 +236,13 @@ export class RoomSettingsForm {
       const globalMode = roomConfig.expanded || 'collapsed';
       if (globalMode === 'always') {
         userExpandWrap.replaceChildren(
-          h('div', { class: 'hint' }, '• Bei „Immer offen“ für alle Benutzer geöffnet'),
+          h('div', { class: 'hint' }, 'Dieser Raum bleibt für alle geöffnet.'),
         );
         return;
       }
       if (!users.length) {
         userExpandWrap.replaceChildren(
-          h('div', { class: 'hint' }, '• Keine Benutzer geladen'),
+          h('div', { class: 'hint' }, 'Keine Benutzer geladen'),
         );
         return;
       }
@@ -288,7 +288,7 @@ export class RoomSettingsForm {
     const visibleWrap = h('div', { class: 'user-chips' });
     const renderVisibleChips = () => {
       if (!users.length) {
-        visibleWrap.replaceChildren(h('div', { class: 'hint' }, '• Für alle Benutzer sichtbar'));
+        visibleWrap.replaceChildren(h('div', { class: 'hint' }, 'Für alle sichtbar'));
         return;
       }
       visibleWrap.replaceChildren(...users.map((u) => {
@@ -343,17 +343,17 @@ export class RoomSettingsForm {
           h('span', { class: 'field-label' }, isUnassigned ? 'Raumname (System)' : 'Raumname'),
           nameInput),
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Raum-Icon'),
+          h('span', { class: 'field-label' }, 'Raumsymbol'),
           iconPicker.el)),
       h('div', { class: 'fields' },
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Standard-Zustand (Global)'),
+          h('span', { class: 'field-label' }, 'Standard beim Öffnen'),
           expandDropdown.el),
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Sichtbar für Benutzer (leer = alle)'),
+          h('span', { class: 'field-label' }, 'Sichtbar für (ohne Auswahl für alle)'),
           visibleWrap)),
       h('div', { class: 'field' },
-        h('span', { class: 'field-label' }, 'Standard-Zustand pro Benutzer'),
+        h('span', { class: 'field-label' }, 'Ansicht pro Benutzer'),
         userExpandWrap),
       sensorBlocks.length ? h('div', { class: 'section-title' }, 'Raumsensoren') : null,
       ...sensorBlocks);

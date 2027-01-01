@@ -711,8 +711,8 @@ input[type=range].slider::-moz-range-thumb {
 /* ── Settings dialog ── */
 .overlay {
   position: fixed; inset: 0; z-index: 1000;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   display: flex; align-items: center; justify-content: center;
   padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
   overflow: hidden;
@@ -749,12 +749,65 @@ input[type=range].slider::-moz-range-thumb {
 .dialog-head-icon ha-icon { --mdc-icon-size: 20px; }
 .dialog-head h2,
 .dialog-head .dialog-title { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabs { flex-shrink: 0; display: flex; gap: 4px; padding: 6px 12px 0; min-height: 44px; align-items: flex-end; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(128,128,128,.18); }
-.tab { flex-shrink: 0; border: 0; background: transparent; cursor: pointer; padding: 9px 14px; min-height: 40px; border-radius: 10px 10px 0 0; font-weight: 600; font-size: 13px; color: var(--cd-secondary); white-space: nowrap; transition: color .15s, background .15s; }
-@media (hover: hover) {
-  .tab:hover { color: var(--primary-text-color, inherit); background: rgba(128,128,128,.08); }
+.settings-main { display: flex; flex: 1; min-height: 0; }
+.settings-nav {
+  flex: 0 0 232px; display: flex; flex-direction: column; gap: 4px;
+  padding: 18px 12px; overflow-y: auto; border-right: 1px solid var(--cd-border);
+  background: color-mix(in srgb, var(--cd-text) 3%, transparent);
 }
-.tab[data-active] { color: var(--cd-accent); box-shadow: inset 0 -2px 0 var(--cd-accent); }
+.settings-nav button {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--cd-secondary); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.settings-nav .short-label { display: none; }
+.settings-nav button[aria-current=true] {
+  background: color-mix(in srgb, var(--cd-accent) 15%, transparent);
+  color: var(--cd-text);
+}
+.settings-nav button[aria-current=true] ha-icon { color: var(--cd-accent); }
+.settings-main > .dialog-body { min-width: 0; padding: 24px 28px; }
+.settings-main > .dialog-body > * { flex-shrink: 0; }
+.settings-main .dialog-body > .section-title {
+  color: var(--cd-text); font-size: 18px; margin: 10px 0 0;
+  padding-top: 20px; border-top: 1px solid var(--cd-border);
+}
+.settings-main .dialog-body > .section-title:first-child { margin: 0; padding: 0; border: 0; }
+.settings-main .section-title + .hint { margin-top: -8px; font-size: 13px; }
+.settings-main button.acc-chevron { background: transparent; padding: 0; border: 0; cursor: pointer; min-height: 36px; }
+.settings-main .row-card { padding: 12px; border: 1px solid transparent; }
+.settings-main .row-card.open { border-color: color-mix(in srgb, var(--cd-accent) 42%, transparent); }
+.settings-main .row-head .mini-btn { background: transparent; color: var(--cd-secondary); }
+.settings-main .room-acc-summary, .settings-main .acc-sub { font-size: 12px; }
+.settings-status { margin-right: auto; color: var(--cd-secondary); font-size: 13px; }
+.settings-status:empty, .settings-dialog .btn[hidden] { display: none; }
+.settings-dialog .dialog-foot-actions { margin-left: auto; }
+@media (hover: hover) {
+  .settings-nav button[aria-current=false]:hover, .settings-main .row-card:not(.open):hover {
+    color: var(--cd-text); background: color-mix(in srgb, var(--cd-text) 9%, transparent);
+  }
+}
+@media (max-width: 800px) {
+  .settings-main { flex-direction: column; }
+  .settings-nav {
+    flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px max(6px, var(--safe-right)) 6px max(6px, var(--safe-left));
+    gap: 2px; border: 0; border-bottom: 1px solid var(--cd-border);
+  }
+  .settings-nav button { flex-direction: column; justify-content: center; gap: 3px; padding: 6px 0; font-size: 12px; }
+  .settings-nav .short-label { display: block; }
+  .settings-nav .full-label { display: none; }
+}
+@media (max-width: 560px) {
+  .settings-main .row-card { padding: 10px 6px; }
+  .settings-main .row-head { gap: 4px; }
+  .settings-main .row-head .mini-btn { width: 32px; }
+  .settings-main .row-head .drag-handle { width: 24px; }
+  .settings-main .acc-chevron { width: 20px; }
+  .settings-dialog .dialog-foot-actions { width: 100%; }
+  .settings-dialog .dialog-foot-actions .btn { flex: 1; padding: 0 8px; }
+  .settings-status { width: 100%; text-align: center; }
+}
 .dialog-body {
   flex: 1 1 0;
   min-height: 0;
@@ -780,6 +833,22 @@ input[type=range].slider::-moz-range-thumb {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+.dialog button:focus-visible { outline: 2px solid var(--cd-accent); outline-offset: -2px; }
+.dialog-foot .btn { min-height: 44px; border-radius: 12px; font-size: 14px; }
+.dialog-foot .btn.primary { background: color-mix(in srgb, var(--cd-accent) 70%, black); }
+.dialog-head > .icon-btn { background: var(--cd-tile-bg); }
+.confirm-modal-dialog .dialog-head, .confirm-modal-dialog .dialog-foot { border: 0; }
+.confirm-modal-dialog .dialog-head { padding: 18px 16px 10px 20px; }
+.confirm-modal-dialog .dialog-head h2 { white-space: normal; overflow-wrap: anywhere; }
+.confirm-modal-dialog:has(.btn.danger) .dialog-head-icon {
+  color: var(--error-color, #e75248); background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.confirm-modal-dialog .dialog-body { padding: 4px 20px 12px; }
+.confirm-modal-dialog .dialog-foot { justify-content: flex-end; padding: 10px 20px 20px; }
+.confirm-modal-dialog .btn.danger { background: #ba322d; color: white; }
+@media (max-width: 430px) {
+  .confirm-modal-dialog .dialog-foot-actions { width: 100%; flex-direction: column-reverse; align-items: stretch; }
 }
 .confirm-modal-body { flex: 1 1 auto; }
 .confirm-modal-msg { margin: 0; font-size: 14px; line-height: 1.5; color: var(--primary-text-color, inherit); white-space: pre-line; word-break: break-word; }
@@ -1677,9 +1746,6 @@ details.adv-options summary {
     padding: calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) 10px calc(16px + var(--safe-left));
     border-radius: 0;
   }
-  .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) .tabs {
-    padding: 4px calc(10px + var(--safe-right)) 0 calc(10px + var(--safe-left));
-  }
   .dialog:not(.group-modal-dialog):not(.room-modal-dialog):not(.confirm-modal-dialog):not(.compact-modal-dialog):not(.pin-dialog) .wizard-steps {
     padding: 8px calc(12px + var(--safe-right)) 6px calc(12px + var(--safe-left));
     gap: 6px;
@@ -2095,7 +2161,21 @@ details.adv-options summary {
   border-top: 1px solid rgba(128,128,128,.16); min-width: 0;
 }
 .room-acc-footer { display: flex; justify-content: flex-start; padding-top: 4px; }
-.room-settings-form { display: grid; gap: 12px; min-width: 0; }
+.room-settings-form { display: grid; gap: 16px; min-width: 0; }
+.room-modal-dialog .dialog-body > * { flex-shrink: 0; }
+.room-modal-dialog .room-acc-footer { border-top: 1px solid var(--cd-border); padding-top: 14px; }
+.room-modal-dialog .room-acc-footer .danger { background: transparent; padding: 0 6px; }
+.room-settings-form .section-title { color: var(--cd-text); font-size: 15px; }
+@media (max-width: 480px) {
+  .room-modal-dialog .dialog-body { padding: 14px; }
+  .room-modal-dialog .dialog-foot-actions { width: 100%; }
+  .room-modal-dialog .dialog-foot-actions .btn { flex: 1; padding: 0 6px; }
+  .room-settings-form .tri-pills { width: 100%; }
+  .room-settings-form .tri-pill { flex: 1; padding-inline: 3px; }
+  .settings-main .sub-tile { flex-wrap: wrap; }
+  .settings-main .sub-tile .st-name { flex-basis: calc(100% - 40px); }
+  .settings-main .sub-tile .mini-btn:first-of-type { margin-left: auto; }
+}
 .sub-tiles-list { gap: 6px; }
 .sub-tile-card {
   border-radius: 10px; background: rgba(128,128,128,.08); padding: 4px 8px;
@@ -3521,10 +3601,16 @@ function showConfirmDialog(anchorOrRoot, opts = {}) {
   if (!root || !root.appendChild) return Promise.resolve(false);
 
   return new Promise((resolve) => {
+    const previousFocus = root.activeElement;
     let settled = false;
     let overlayEl = null;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Tab') {
+        const buttons = [...dialogEl.querySelectorAll('button')];
+        const index = buttons.indexOf(root.activeElement);
+        e.preventDefault();
+        buttons[(index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+      } else if (e.key === 'Escape') {
         e.stopPropagation();
         finish(false);
       }
@@ -3536,6 +3622,7 @@ function showConfirmDialog(anchorOrRoot, opts = {}) {
         document.removeEventListener('keydown', onKeyDown, true);
       }
       overlayEl?.remove();
+      previousFocus?.focus?.({ preventScroll: true });
       resolve(val);
     };
 
@@ -3558,7 +3645,7 @@ function showConfirmDialog(anchorOrRoot, opts = {}) {
       'aria-label': title,
     },
       h('div', { class: 'dialog-head' },
-        icon(danger ? 'mdi:alert-outline' : 'mdi:help-circle-outline'),
+        h('div', { class: 'dialog-head-icon' }, icon(danger ? 'mdi:alert-circle' : 'mdi:help-circle-outline')),
         h('h2', {}, title),
         h('button', {
           type: 'button',
@@ -3580,6 +3667,7 @@ function showConfirmDialog(anchorOrRoot, opts = {}) {
       document.addEventListener('keydown', onKeyDown, true);
     }
     root.appendChild(overlayEl);
+    cancelBtn.focus({ preventScroll: true });
   });
 }
 
@@ -8849,10 +8937,10 @@ function buildSensorPrefBlock({ hass, type, entityIds, currentPref, onChange }) 
     });
 
     const hintText = mode === 'single'
-      ? '• Nur ausgewählter Sensor aktiv'
+      ? 'Nur der ausgewählte Sensor ist aktiv.'
       : (isBinary
-        ? '• Auswahl kombiniert gemeldet'
-        : `• Durchschnitt aus ${selected.length} von ${entityIds.length} Sensoren`);
+        ? 'Die ausgewählten Sensoren melden gemeinsam.'
+        : `Durchschnitt aus ${selected.length} von ${entityIds.length} Sensoren`);
 
     container.replaceChildren(
       h('div', { class: 'sensor-pref-head' },
@@ -8980,13 +9068,13 @@ class RoomSettingsForm {
       const globalMode = roomConfig.expanded || 'collapsed';
       if (globalMode === 'always') {
         userExpandWrap.replaceChildren(
-          h('div', { class: 'hint' }, '• Bei „Immer offen“ für alle Benutzer geöffnet'),
+          h('div', { class: 'hint' }, 'Dieser Raum bleibt für alle geöffnet.'),
         );
         return;
       }
       if (!users.length) {
         userExpandWrap.replaceChildren(
-          h('div', { class: 'hint' }, '• Keine Benutzer geladen'),
+          h('div', { class: 'hint' }, 'Keine Benutzer geladen'),
         );
         return;
       }
@@ -9032,7 +9120,7 @@ class RoomSettingsForm {
     const visibleWrap = h('div', { class: 'user-chips' });
     const renderVisibleChips = () => {
       if (!users.length) {
-        visibleWrap.replaceChildren(h('div', { class: 'hint' }, '• Für alle Benutzer sichtbar'));
+        visibleWrap.replaceChildren(h('div', { class: 'hint' }, 'Für alle sichtbar'));
         return;
       }
       visibleWrap.replaceChildren(...users.map((u) => {
@@ -9087,17 +9175,17 @@ class RoomSettingsForm {
           h('span', { class: 'field-label' }, isUnassigned ? 'Raumname (System)' : 'Raumname'),
           nameInput),
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Raum-Icon'),
+          h('span', { class: 'field-label' }, 'Raumsymbol'),
           iconPicker.el)),
       h('div', { class: 'fields' },
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Standard-Zustand (Global)'),
+          h('span', { class: 'field-label' }, 'Standard beim Öffnen'),
           expandDropdown.el),
         h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Sichtbar für Benutzer (leer = alle)'),
+          h('span', { class: 'field-label' }, 'Sichtbar für (ohne Auswahl für alle)'),
           visibleWrap)),
       h('div', { class: 'field' },
-        h('span', { class: 'field-label' }, 'Standard-Zustand pro Benutzer'),
+        h('span', { class: 'field-label' }, 'Ansicht pro Benutzer'),
         userExpandWrap),
       sensorBlocks.length ? h('div', { class: 'section-title' }, 'Raumsensoren') : null,
       ...sensorBlocks);
@@ -9163,11 +9251,11 @@ class Settings {
 
     this.tab = 'rooms';
     this.tabs = [
-      ['rooms', 'Räume & Kacheln', () => this._tabRooms()],
-      ['home', 'Startseite', () => this._tabHome()],
-      ['infos', 'Infos & Dienste', () => this._tabInfos()],
-      ['nav', 'Navigation & Design', () => this._tabNavAndDesign()],
-      ['devices', 'Geräte', () => this._tabDevices()],
+      ['rooms', 'Räume & Kacheln', () => this._tabRooms(), 'mdi:floor-plan', 'Räume'],
+      ['home', 'Startseite', () => this._tabHome(), 'mdi:home-outline', 'Start'],
+      ['infos', 'Infos & Dienste', () => this._tabInfos(), 'mdi:weather-partly-cloudy', 'Infos'],
+      ['nav', 'Navigation & Design', () => this._tabNavAndDesign(), 'mdi:palette-outline', 'Design'],
+      ['devices', 'Geräte', () => this._tabDevices(), 'mdi:devices', 'Geräte'],
     ];
     this._build();
     this.hass?.callWS?.({ type: 'smarthome_companion/hybrids/get' })
@@ -9222,13 +9310,13 @@ class Settings {
     this.el = null;
   }
 
-  async _close() {
+  async _close(next = this.onClose) {
     if (this._confirmingClose) return;
     if (this._isDirty()) {
       this._confirmingClose = true;
       const discard = await showConfirmDialog(this.el || document.body, {
         title: 'Änderungen verwerfen?',
-        message: 'Es gibt ungespeicherte Änderungen in den Einstellungen. Wirklich schließen?',
+        message: 'Beim Verlassen gehen deine ungespeicherten Änderungen verloren.',
         confirmLabel: 'Verwerfen',
         cancelLabel: 'Weiter bearbeiten',
         danger: true,
@@ -9237,13 +9325,14 @@ class Settings {
       if (!discard || !this.el) return;
     }
     this.destroy();
-    this.onClose?.();
+    next?.();
   }
 
   _syncFooter() {
     if (!this.saveBtn || !this.cancelBtn) return;
     const isDevicesOnly = this.tab === 'devices' && !this._isDirty();
     this.cancelBtn.hidden = isDevicesOnly;
+    this.status.textContent = this._dirty ? 'Ungespeicherte Änderungen' : '';
     this.saveBtn.replaceChildren(
       icon(isDevicesOnly ? 'mdi:check' : 'mdi:content-save'),
       isDevicesOnly ? 'Schließen' : 'Speichern',
@@ -9253,10 +9342,11 @@ class Settings {
   _build() {
     this.body = h('div', {
       class: 'dialog-body',
-      onInput: () => this._markDirty(),
-      onChange: () => this._markDirty(),
+      onInput: () => { if (this.tab !== 'devices') this._markDirty(); },
+      onChange: () => { if (this.tab !== 'devices') this._markDirty(); },
     });
-    this.tabBar = h('div', { class: 'tabs' });
+    this.tabBar = h('nav', { class: 'settings-nav', 'aria-label': 'Einstellungsbereiche' });
+    this.status = h('span', { class: 'settings-status', role: 'status' });
     this.cancelBtn = h('button', { class: 'btn secondary', type: 'button', onClick: () => this._close() }, 'Abbrechen');
     this.saveBtn = h('button', {
       class: 'btn primary',
@@ -9267,13 +9357,13 @@ class Settings {
       },
     }, icon('mdi:content-save'), 'Speichern');
     this.el = h('div', { class: 'overlay', onClick: (e) => { if (e.target === this.el) this._close(); } },
-      h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
+      h('div', { class: 'dialog settings-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
         h('div', { class: 'dialog-head' },
           h('div', { class: 'dialog-head-icon' }, icon('mdi:cog-outline')),
           h('h2', {}, 'Einstellungen'),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
-        this.tabBar, this.body,
-        h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
+        h('div', { class: 'settings-main' }, this.tabBar, this.body),
+        h('div', { class: 'dialog-foot' }, this.status,
           h('div', { class: 'dialog-foot-actions' }, this.cancelBtn, this.saveBtn))));
     this._onKeyDown = (e) => {
       if (e.key === 'Escape') this._close();
@@ -9285,10 +9375,16 @@ class Settings {
   }
 
   _renderTabs() {
-    this.tabBar.replaceChildren(...this.tabs.map(([id, label]) => h('button', {
-      class: 'tab', type: 'button', ...(id === this.tab ? { 'data-active': '' } : {}),
-      onClick: () => { this.tab = id; this._renderTabs(); this._renderBody(); this._syncFooter(); },
-    }, label)));
+    this.tabBar.replaceChildren(...this.tabs.map(([id, label, , glyph, short]) => h('button', {
+      type: 'button', 'aria-label': label, 'aria-current': String(id === this.tab),
+      onClick: (event) => {
+        if (this.tab === id) return;
+        this.tab = id;
+        this.tabBar.querySelector('[aria-current="true"]').setAttribute('aria-current', 'false');
+        event.currentTarget.setAttribute('aria-current', 'true');
+        this._renderBody();
+      },
+    }, icon(glyph), h('span', { class: 'full-label' }, label), h('span', { class: 'short-label' }, short))));
   }
 
   _renderBody(keepScroll = false) {
@@ -9296,7 +9392,7 @@ class Settings {
     this._destroyPickers();
     const render = this.tabs.find(([id]) => id === this.tab)[2];
     this.body.replaceChildren(...render());
-    if (keepScroll) this.body.scrollTop = top;
+    this.body.scrollTop = keepScroll ? top : 0;
     this._syncFooter();
   }
 
@@ -9447,6 +9543,7 @@ class Settings {
             style: { width: '20px', height: '20px', minWidth: '20px', minHeight: '20px' },
             'aria-label': `${fname} entfernen`,
             onClick: () => {
+              this._markDirty();
               obj[key].splice(idx, 1);
               renderChips();
               opts.onChange?.(obj[key]);
@@ -9466,6 +9563,7 @@ class Settings {
         if (!val) return;
         obj[key] ||= [];
         if (!obj[key].includes(val)) {
+          this._markDirty();
           obj[key].push(val);
           renderChips();
           opts.onChange?.(obj[key]);
@@ -9587,6 +9685,7 @@ class Settings {
     const move = (from, to) => {
       if (from < 0 || to < 0 || from >= arr.length || to >= arr.length || from === to) return;
       const [item] = arr.splice(from, 1);
+      this._markDirty();
       arr.splice(to, 0, item);
       render();
     };
@@ -9613,7 +9712,7 @@ class Settings {
               rowSub ? h('div', { class: 'acc-sub' }, rowSub(item, i)) : null),
             this._miniBtn('mdi:arrow-up', 'Nach oben', i === 0, (e) => { e.stopPropagation(); move(i, i - 1); }),
             this._miniBtn('mdi:arrow-down', 'Nach unten', i === arr.length - 1, (e) => { e.stopPropagation(); move(i, i + 1); }),
-            this._miniBtn('mdi:delete-outline', 'Entfernen', false, (e) => { e.stopPropagation(); arr.splice(i, 1); render(); }),
+            this._miniBtn('mdi:delete-outline', 'Entfernen', false, (e) => { e.stopPropagation(); arr.splice(i, 1); this._markDirty(); render(); }),
             h('span', { class: 'acc-chevron' }, chevEl)),
           isOpen ? bodyEl : null);
       }));
@@ -9631,6 +9730,7 @@ class Settings {
         class: 'btn', type: 'button',
         onClick: () => {
           const idx = arr.length;
+          this._markDirty();
           arr.push(make());
           this._openRowKeys.add(`${groupKey}:${idx}:`);
           render();
@@ -9647,7 +9747,7 @@ class Settings {
     }, icon(ic));
   }
 
-  _title(text) { return h('div', { class: 'section-title' }, text); }
+  _title(text) { return h('h3', { class: 'section-title' }, text); }
   _hint(text) { return h('div', { class: 'hint' }, text); }
 
   // ═══════════ TAB 1: Räume & Kacheln ═══════════
@@ -9656,6 +9756,7 @@ class Settings {
     const moveRoom = (from, to) => {
       if (from < 0 || to < 0 || from >= this.rooms.length || to >= this.rooms.length || from === to) return;
       const [moved] = this.rooms.splice(from, 1);
+      this._markDirty();
       this.rooms.splice(to, 0, moved);
       this._renderBody(true);
     };
@@ -9699,7 +9800,10 @@ class Settings {
         h('div', { class: 'acc-title-wrap' }, titleNode, summaryNode),
         this._miniBtn('mdi:arrow-up', 'Raum nach oben', ri === 0, (e) => { e.stopPropagation(); moveRoom(ri, ri - 1); }),
         this._miniBtn('mdi:arrow-down', 'Raum nach unten', ri === this.rooms.length - 1, (e) => { e.stopPropagation(); moveRoom(ri, ri + 1); }),
-        h('span', { class: 'acc-chevron' }, icon('mdi:chevron-down')));
+        h('button', {
+          class: 'acc-chevron', type: 'button', 'aria-expanded': String(isOpen),
+          'aria-label': rc.name || room.name,
+        }, icon('mdi:chevron-down')));
 
       card.append(head);
 
@@ -9718,6 +9822,7 @@ class Settings {
             iconNode.setAttribute('icon', ic);
           },
           onChange: () => {
+            this._markDirty();
             const ov = Object.keys(rc.user_expanded || {}).length;
             summaryNode.textContent = [
               expandLabel(rc.expanded),
@@ -9733,6 +9838,7 @@ class Settings {
         const moveTile = (from, to) => {
           if (from < 0 || to < 0 || from >= room.tiles.length || to >= room.tiles.length || from === to) return;
           const [t] = room.tiles.splice(from, 1);
+          this._markDirty();
           room.tiles.splice(to, 0, t);
           renderTiles();
         };
@@ -9760,7 +9866,7 @@ class Settings {
                   renderTiles();
                 }),
                 this._miniBtn(t.hidden ? 'mdi:eye-off' : 'mdi:eye', t.hidden ? 'Einblenden' : 'Ausblenden', false,
-                  () => { t.hidden = !t.hidden; renderTiles(); })),
+                  () => { t.hidden = !t.hidden; this._markDirty(); renderTiles(); })),
               usersOpen ? h('div', { class: 'sub-tile-users' }, this._usersField(t.users, 'Sichtbar für')) : null);
           }));
           tileDndStop = this._trackDnd(enablePointerReorder(tilesListWrap, {
@@ -9778,7 +9884,7 @@ class Settings {
             onClick: async () => {
               const conf = await showConfirmDialog(this.el, {
                 title: 'Raum löschen?',
-                message: `Raum „${room.name}“ löschen?\n• Zugewiesene Geräte bleiben erhalten\n• Verschiebung nach „Nicht zugeordnet“`,
+                message: `Raum „${room.name}“ löschen? Die Geräte bleiben unter „Nicht zugeordnet“ erhalten.`,
                 confirmLabel: 'Löschen',
                 danger: true,
               });
@@ -9806,8 +9912,8 @@ class Settings {
           form.el,
           h('div', { class: 'section-title' }, `Kacheln in „${room.name}“ (${room.tiles.length})`),
           room.tiles.length
-            ? h('div', { class: 'hint' }, '• Sortierung innerhalb Kategorie-Gruppe (Rollläden, Medien, Lichter)\n• Ziehen oder Pfeile nutzen')
-            : h('div', { class: 'hint' }, '• Keine Kacheln in diesem Raum'),
+            ? h('div', { class: 'hint' }, 'Die Reihenfolge gilt innerhalb der jeweiligen Gerätekategorie.')
+            : h('div', { class: 'hint' }, 'Keine Kacheln in diesem Raum'),
           room.tiles.length ? tilesListWrap : null,
           deleteRoomBtn));
       }
@@ -9836,10 +9942,10 @@ class Settings {
 
     return [
       this._title('Räume & Kacheln'),
-      this._hint('• Reihenfolge per Ziehen oder Pfeilen\n• Raum antippen für Icon, Sensoren & Benutzer-Standard'),
+      this._hint('Öffne einen Raum, um Sensoren und Sichtbarkeit zu ändern. Zum Sortieren ziehen oder die Pfeile nutzen.'),
       roomsListWrap,
-      this._title('Zusatz-Kacheln (ohne Gerät)'),
-      this._hint('• Einzelne Helfer, Skripte oder Klima-Entitäten\n• Raumzuweisung per Auswahl'),
+      this._title('Zusätzliche Kacheln'),
+      this._hint('Füge Helfer, Skripte oder Klima-Entitäten hinzu und ordne sie einem Raum zu.'),
       this._list(this.draft.extra_tiles, {
         groupKey: 'extra',
         rowTitle: (e) => e.name || e.entity_id || 'Neue Kachel',
@@ -9851,7 +9957,7 @@ class Settings {
           this._text(e, 'name', 'Anzeigename (optional)'),
           this._icon(e, 'icon', 'Icon (optional)'),
         ],
-        addLabel: 'Zusatz-Kachel hinzufügen',
+        addLabel: 'Kachel hinzufügen',
       }),
     ];
   }
@@ -9897,20 +10003,20 @@ class Settings {
 
     return [
       this._title('Begrüßung'),
-      this._hint('• Tageszeitabhängiger Titel auf Startseite\n• Texte frei anpassbar'),
+      this._hint('Die Startseite zeigt je nach Tageszeit einen anderen Gruß.'),
       h('div', { class: 'fields' },
         this._text(d.greetings, 'morning', 'Morgens (05:00 – 11:00)', { placeholder: 'Guten Morgen' }),
         this._text(d.greetings, 'day', 'Tagsüber (11:00 – 18:00)', { placeholder: 'Guten Tag' }),
         this._text(d.greetings, 'evening', 'Abends (18:00 – 05:00)', { placeholder: 'Guten Abend' })),
 
-      this._title('Lichter-Zähler (integriert)'),
-      this._hint('• Zählt aktive eingerichtete Geräte der Kategorie „Leuchte“\n• Keine externe HA-Entität nötig'),
+      this._title('Lichtzähler'),
+      this._hint('Zählt alle eingeschalteten Leuchten, die du eingerichtet hast.'),
       h('div', { class: 'fields' },
-        this._check(d.light_counter, 'enabled', 'Lichter-Zähler auf Startseite anzeigen'),
+        this._check(d.light_counter, 'enabled', 'Lichtzähler anzeigen'),
         this._check(d.light_counter, 'show_zero', 'Auch anzeigen, wenn 0 Lichter an sind')),
 
-      this._title('Status-Badges'),
-      this._hint('• Kompakte Status-Chips unter Begrüßung\n• Tippen zum Bearbeiten & Sortieren'),
+      this._title('Statusanzeigen'),
+      this._hint('Diese Anzeigen erscheinen unter der Begrüßung.'),
       this._list(d.badges, {
         groupKey: 'badge',
         rowTitle: (b) => b.name || this.hass?.states?.[b.entity_id]?.attributes?.friendly_name || b.entity_id || 'Neues Badge',
@@ -9973,7 +10079,7 @@ class Settings {
 
     return [
       this._title('Müllkalender'),
-      this._hint('• Mehrere Kalender per Picker wählbar\n• Vorschau & Tonnenfarben pro Termin'),
+      this._hint('Wähle die Kalender für die Abholtermine und passe die Tonnenfarben an.'),
       h('div', { class: 'fields' },
         this._multiEntity(d.trash, 'calendar_entities', 'Kalender-Entitäten', {
           domain: 'calendar',
@@ -9993,6 +10099,7 @@ class Settings {
             label: 'Farbe',
             allowAuto: false,
             onChange: (val) => {
+              this._markDirty();
               p.color = val || 'grey';
               previewWrap.replaceChildren(renderTrashBin(p.color, 42));
             },
@@ -10009,7 +10116,7 @@ class Settings {
       }),
 
       this._title('Wetter & Außentemperatur'),
-      this._hint('• Quellen für „Mehr & Bereiche“\n• Leer = automatische Erkennung'),
+      this._hint('Für die automatische Erkennung die Felder leer lassen.'),
       h('div', { class: 'fields' },
         this._entity(moreCfg, 'weather_entity', 'Wetter-Entität', { domain: 'weather' }),
         this._entity(moreCfg, 'temp_entity', 'Außentemperatur-Sensor', { domain: 'sensor' })),
@@ -10019,7 +10126,7 @@ class Settings {
         this._entity(d.warning, 'entity_id', 'Warnstufen-Sensor', { domain: 'sensor' }),
         this._text(d.warning, 'headline_attribute', 'Attribut für Überschrift', { placeholder: 'warning_1_headline' }),
         this._navPathField(d.warning, 'path', 'Pfad bei Tipp')),
-      this._hint('• Anzeige ab Warnstufe > 0\n• Rauchmelder immer aktiv'),
+      this._hint('Wetterwarnungen erscheinen ab Stufe 1. Rauchmelder bleiben immer aktiv.'),
 
       this._title('Ankündigung'),
       h('div', { class: 'fields' },
@@ -10156,16 +10263,16 @@ class Settings {
 
     return [
       this._title('Darstellung & Skalierung'),
-      this._hint('• Globale Größe für Schriften, Icons & Abstände'),
+      this._hint('Passt Schrift, Symbole und Abstände im gesamten Dashboard an.'),
       scaleRow,
 
-      this._title('Seitenleiste (Global)'),
-      this._hint('• Gilt global für alle Benutzer\n• Positioniert das Dashboard als ersten Eintrag'),
+      this._title('Seitenleiste'),
+      this._hint('Zeigt das Dashboard für alle als ersten Eintrag an.'),
       h('div', { class: 'row-card' },
-        this._check(this.draft, 'sidebar_pin_top', 'Dashboard global ganz oben in der Seitenleiste anzeigen')),
+        this._check(this.draft, 'sidebar_pin_top', 'Dashboard an erster Stelle anzeigen')),
 
-      this._title('Hybrid-Geräte (Standard-Funkweg)'),
-      this._hint('• Standard-Funkweg für Multi-Protokoll-Geräte\n• Automatischer Fallback bei Ausfall\n• Pro Gerät im Assistenten überschreibbar'),
+      this._title('Bevorzugter Funkweg'),
+      this._hint('Bei Ausfall wechselt das Gerät automatisch den Funkweg. Im Assistenten kannst du für jedes Gerät eine Ausnahme festlegen.'),
       h('div', { class: 'row-card' },
         this._field('Standard-Funkweg', this._track(new CustomDropdown({
           options: [
@@ -10178,7 +10285,7 @@ class Settings {
         })).el)),
 
       this._title('Untere Navigationsleiste'),
-      this._hint('• Direktsprung zu eingebauten Ansichten\n• Reihenfolge per Drag & Drop oder Pfeile'),
+      this._hint('Ziehe die Einträge in die gewünschte Reihenfolge oder nutze die Pfeile.'),
       this._list(this.draft.nav, {
         groupKey: 'nav',
         rowTitle: (n) => n.name || n.view || 'Button',
@@ -10196,6 +10303,7 @@ class Settings {
             value: targetObj.sel,
             onChange: (val) => {
               if (val.startsWith('companion:')) {
+                this._markDirty();
                 n.view = val.slice('companion:'.length);
                 n.path = val;
               }
@@ -10211,31 +10319,31 @@ class Settings {
         addLabel: 'Navigations-Button hinzufügen',
       }),
 
-      this._title('Integrierte Themen-Ansichten'),
-      this._hint('• Sichtbarkeit & Entitäten pro Bereich\n• Im „Mehr“-Hub & Navigation verfügbar'),
+      this._title('Ansichten'),
+      this._hint('Lege fest, welche Ansichten unter „Mehr“ erscheinen und welche Entitäten sie verwenden.'),
       ...viewCards,
 
-      this._title('Licht-Farbpresets'),
-      this._hint('• Schnellauswahl bei Farblampen\n• Tipp = Farbe setzen'),
+      this._title('Lichtfarben'),
+      this._hint('Diese Farben stehen bei farbigen Leuchten zur Schnellauswahl.'),
       colorWrap,
     ];
   }
 
-  // ═══════════ TAB 5: Geräte-Verwaltung ═══════════
+  // ═══════════ TAB 5: Geräte & Gruppen ═══════════
   _tabDevices() {
     const wrap = h('div', { class: 'settings-devices-tab' });
     this._renderDevicesTab(wrap);
     return [
-      this._title('Geräte-Verwaltung'),
+      this._title('Geräte & Gruppen'),
       h('div', { class: 'inline-notice' },
         icon('mdi:information-outline'),
-        h('span', {}, 'Geräte- & Gruppenänderungen werden sofort gespeichert.')),
+        h('span', {}, 'Änderungen an Geräten und Gruppen werden sofort gespeichert.')),
       wrap,
     ];
   }
 
   async _renderDevicesTab(wrap) {
-    wrap.replaceChildren(h('div', { class: 'empty' }, icon('mdi:loading'), h('div', { style: { marginTop: '8px' } }, 'Lade Geräte...')));
+    wrap.replaceChildren(h('div', { class: 'empty' }, icon('mdi:loading'), h('div', { style: { marginTop: '8px' } }, 'Geräte werden geladen …')));
     try {
       const [setup, devs, areas] = await Promise.all([
         this.hass.callWS({ type: 'smarthome_companion/devices/get' }),
@@ -10258,7 +10366,7 @@ class Settings {
             h('div', { style: { marginTop: '14px' } },
               h('button', {
                 class: 'btn primary', type: 'button',
-                onClick: () => this.onOpenDevice?.(null),
+                onClick: () => this._close(() => this.onOpenDevice?.(null)),
               }, icon('mdi:plus-circle-outline'), 'Gerät einrichten'))),
         );
         return;
@@ -10319,11 +10427,11 @@ class Settings {
           const roomGroups = filteredGroups.filter((g) => (areaMap.get(g.area_id) || 'Ohne Raum') === areaName);
           const groupCards = roomGroups.map((g) => createGroupCard({
             group: g,
-            onEdit: () => this.onOpenGroup?.(g.id),
+            onEdit: () => this._close(() => this.onOpenGroup?.(g.id)),
             onDelete: async () => {
               const conf = await showConfirmDialog(this.el, {
                 title: 'Gruppe auflösen?',
-                message: `Gruppe „${g.name}“ auflösen?\n• Enthaltene Geräte bleiben erhalten`,
+                message: `Gruppe „${g.name}“ auflösen? Die Geräte bleiben erhalten.`,
                 confirmLabel: 'Auflösen',
                 danger: true,
               });
@@ -10360,14 +10468,14 @@ class Settings {
               h('div', { class: 'device-card-actions' },
                 h('button', {
                   class: 'btn secondary small', type: 'button', title: 'Gerät bearbeiten', 'aria-label': 'Bearbeiten',
-                  onClick: () => this.onOpenDevice?.(id),
+                  onClick: () => this._close(() => this.onOpenDevice?.(id)),
                 }, icon('mdi:pencil'), h('span', {}, 'Bearbeiten')),
                 h('button', {
                   class: 'icon-btn danger', type: 'button', title: 'Einrichtung aufheben', 'aria-label': 'Einrichtung aufheben',
                   onClick: async () => {
                     const conf = await showConfirmDialog(this.el, {
                       title: 'Einrichtung aufheben?',
-                      message: `Einrichtung für „${name}“ aufheben?\n• Gerät bleibt in Home Assistant erhalten`,
+                      message: `Einrichtung für „${name}“ aufheben? Das Gerät bleibt in Home Assistant erhalten.`,
                       confirmLabel: 'Aufheben',
                       danger: true,
                     });
@@ -10401,7 +10509,7 @@ class Settings {
         h('div', { class: 'search-bar' }, icon('mdi:magnify'), searchInput),
         h('button', {
           class: 'btn primary', type: 'button',
-          onClick: () => this.onOpenDevice?.(null),
+          onClick: () => this._close(() => this.onOpenDevice?.(null)),
         }, icon('mdi:plus-circle-outline'), 'Gerät einrichten'));
 
       updateList();
@@ -10579,9 +10687,9 @@ class RoomEditModal {
           onClick: () => this._close(),
         }, icon('mdi:close'))),
       h('div', { class: 'dialog-body' },
-        this.form.el),
-      h('div', { class: 'dialog-foot', style: deleteBtn ? {} : { justifyContent: 'flex-end' } },
-        deleteBtn ? h('div', { class: 'dialog-foot-actions' }, deleteBtn) : null,
+        this.form.el,
+        deleteBtn ? h('div', { class: 'room-acc-footer' }, deleteBtn) : null),
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
         h('div', { class: 'dialog-foot-actions' },
           h('button', { type: 'button', class: 'btn secondary', onClick: () => this._close() }, 'Abbrechen'),
           this.saveBtn))));
@@ -10600,7 +10708,7 @@ class RoomEditModal {
   async _confirmDelete() {
     const conf = await showConfirmDialog(this.el, {
       title: 'Raum löschen?',
-      message: `Raum „${this.roomSpec.name}“ löschen?\n• Zugewiesene Geräte bleiben erhalten\n• Verschiebung nach „Nicht zugeordnet“`,
+      message: `Raum „${this.roomSpec.name}“ löschen? Die Geräte bleiben unter „Nicht zugeordnet“ erhalten.`,
       confirmLabel: 'Löschen',
       danger: true,
     });

@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import re
 from datetime import timedelta, datetime, time
 # pyrefly: ignore [missing-import]
 from homeassistant.helpers.event import async_track_time_interval, async_track_state_change_event
@@ -23,6 +25,7 @@ class BlindsManager:
         self._traces = {}
         self._started_at = dt_util.now()
         self._last_holiday_update_hour = -1
+        self._holiday_update_lock = asyncio.Lock()
         self._today_max_temp = None
         self._today_max_temp_date = None
         self._last_weather_update_hour = -1
@@ -242,8 +245,8 @@ class BlindsManager:
                 has_vacation = bool(self.store.data.get("tomorrow_is_vacation"))
                 has_urlaub = bool(self.store.data.get("tomorrow_is_urlaub"))
             
-            # Legacy fallback if no holiday found but workday sensor is active
-            if not has_holiday and not has_vacation and not has_urlaub:
+            # Legacy fallback only for TODAY (never leak today's workday_sensor into tomorrow!)
+            if date_val == now.date() and not has_holiday and not has_vacation and not has_urlaub:
                 settings = self.store.data.get("settings", {})
                 holiday_sensor_id = settings.get("holiday_sensor", "binary_sensor.workday_sensor")
                 if holiday_sensor_id and not holiday_sensor_id.startswith("calendar."):
@@ -321,12 +324,12 @@ class BlindsManager:
         random_delay_post = config.get("random_delay_post", 10)
         
         try:
-            random_delay_prev = int(random_delay_prev)
+            random_delay_prev = max(0, int(random_delay_prev))
         except Exception:
             random_delay_prev = 10
             
         try:
-            random_delay_post = int(random_delay_post)
+            random_delay_post = max(0, int(random_delay_post))
         except Exception:
             random_delay_post = 10
 
@@ -434,6 +437,9 @@ class BlindsManager:
         if calendar_ids:
             @callback
             def _on_calendar_change(event):
+                new_state = event.data.get("new_state")
+                if new_state is None or new_state.state in ("unavailable", "unknown"):
+                    return
                 self.hass.async_create_task(self._update_holidays())
 
             self._calendar_unsub = async_track_state_change_event(
@@ -451,32 +457,38 @@ class BlindsManager:
                 setattr(self, attr, None)
 
     async def _update_holidays(self):
-        now = dt_util.now()
-        
-        for day_offset in (0, 1):
-            target_date = now.date() + timedelta(days=day_offset)
-            is_holiday = False
-            is_vacation = False
-            is_urlaub = False
-            
-            if target_date.weekday() >= 5:
-                is_holiday = True
-                is_vacation = True
-                is_urlaub = True
-            else:
-                settings = self.store.data.get("settings", {})
-                # Automatically scan all available calendars in Home Assistant
-                calendar_ids = {
-                    state.entity_id
-                    for state in self.hass.states.async_all("calendar")
-                    if state.state not in ("unavailable", "unknown")
-                }
-                
-                for cal_id in calendar_ids:
-                    start = datetime.combine(target_date, time(0, 0), now.tzinfo)
-                    end = datetime.combine(target_date, time(23, 59, 59), now.tzinfo)
-                    state_obj = self.hass.states.get(cal_id)
-                    if state_obj is not None and state_obj.state not in ("unavailable", "unknown"):
+        async with self._holiday_update_lock:
+            now = dt_util.now()
+            today_iso = now.date().isoformat()
+            prev_flags_date = self.store.data.get("holiday_flags_date")
+            local_tz = dt_util.get_default_time_zone()
+            changed = False
+
+            all_cal_states = self.hass.states.async_all("calendar")
+            settings = self.store.data.get("settings", {})
+            holiday_cal_id = settings.get("globalHolidayCalendarId", "")
+
+            for day_offset in (0, 1):
+                target_date = now.date() + timedelta(days=day_offset)
+                target_iso = target_date.isoformat()
+                is_holiday = False
+                is_vacation = False
+                is_urlaub = False
+                had_incomplete_data = False
+
+                if target_date.weekday() >= 5:
+                    is_holiday = True
+                    is_vacation = True
+                    is_urlaub = True
+                else:
+                    start = datetime.combine(target_date, time(0, 0), tzinfo=local_tz)
+                    end = datetime.combine(target_date + timedelta(days=1), time(0, 0), tzinfo=local_tz)
+
+                    for state_obj in all_cal_states:
+                        cal_id = state_obj.entity_id
+                        if state_obj.state in ("unavailable", "unknown"):
+                            had_incomplete_data = True
+                            continue
                         try:
                             response = await self.hass.services.async_call(
                                 "calendar",
@@ -495,51 +507,76 @@ class BlindsManager:
                                     ev_end = ev.get("end", "")
                                     if isinstance(ev_end, dict):
                                         ev_end = ev_end.get("date", ev_end.get("dateTime", ""))
-                                    ev_end_str = str(ev_end)
-                                    # Home Assistant all-day events end at 00:00:00 of the next day
-                                    if (len(ev_end_str) == 10 and ev_end_str == target_date.isoformat()) or \
-                                       (ev_end_str.startswith(target_date.isoformat()) and "t00:00:00" in ev_end_str.lower()):
+                                    ev_end_str = str(ev_end).strip()
+
+                                    # Skip events that end exactly at local midnight of target_date
+                                    if len(ev_end_str) == 10 and ev_end_str == target_iso:
                                         continue
-                                    
-                                    # Keyword distinction for Holiday/Ferien/Urlaub calendars
+                                    if "T" in ev_end_str or "t" in ev_end_str:
+                                        parsed_end = dt_util.parse_datetime(ev_end_str)
+                                        if parsed_end is not None:
+                                            local_end = dt_util.as_local(parsed_end)
+                                            if local_end <= start:
+                                                continue
+
                                     summary = ev.get("summary", ev.get("message", "")) or ""
                                     desc = ev.get("description", "") or ""
                                     loc = ev.get("location", "") or ""
                                     msg = f"{summary} {desc} {loc}".lower()
-                                    
-                                    holiday_cal_id = settings.get("globalHolidayCalendarId", "")
-                                    if "urlaub" in msg:
+
+                                    # Word-boundary matching prevents false positives like "ferienwohnung"
+                                    has_urlaub_kw = bool(re.search(r"\burlaub\b", msg))
+                                    has_ferien_kw = bool(re.search(r"\b\w*ferien\b", msg))
+                                    has_feiertag_kw = bool(re.search(r"\b\w*feiertag\b", msg))
+
+                                    if has_urlaub_kw:
                                         is_urlaub = True
                                         _LOGGER.info("BlindsManager: Urlaub erkannt am %s in '%s' (%s)", target_date, cal_id, summary)
-                                    if "ferien" in msg:
+                                    if has_ferien_kw:
                                         is_vacation = True
                                         _LOGGER.info("BlindsManager: Ferien erkannt am %s in '%s' (%s)", target_date, cal_id, summary)
-                                    if (cal_id == holiday_cal_id or "feiertag" in msg) and "ferien" not in msg and "urlaub" not in msg:
+                                    if (cal_id == holiday_cal_id or has_feiertag_kw) and not (has_ferien_kw or has_urlaub_kw):
                                         is_holiday = True
                                         _LOGGER.info("BlindsManager: Feiertag erkannt am %s in '%s' (%s)", target_date, cal_id, summary)
                         except Exception as e:
+                            had_incomplete_data = True
                             _LOGGER.warning("BlindsManager: Fehler beim Abrufen von Kalender %s: %s", cal_id, e)
-                
-                # Non-calendar sensors fallback
-                holiday_sensor_id = settings.get("holiday_sensor", "")
-                if holiday_sensor_id and not holiday_sensor_id.startswith("calendar.") and target_date == now.date():
-                    sensor_state = self.hass.states.get(holiday_sensor_id)
-                    if sensor_state:
-                        if "workday" in holiday_sensor_id.lower() and sensor_state.state.lower() == "off":
-                            is_holiday = True
-                        elif "workday" not in holiday_sensor_id.lower() and sensor_state.state.lower() == "on":
-                            is_holiday = True
-                            
-            if day_offset == 0:
-                self.store.data["today_is_holiday"] = is_holiday
-                self.store.data["today_is_vacation"] = is_vacation
-                self.store.data["today_is_urlaub"] = is_urlaub
-            else:
-                self.store.data["tomorrow_is_holiday"] = is_holiday
-                self.store.data["tomorrow_is_vacation"] = is_vacation
-                self.store.data["tomorrow_is_urlaub"] = is_urlaub
 
-        safe_fire_event(self.hass, "smarthome_companion_blinds_updated")
+                    # Non-calendar sensors fallback (only for today)
+                    holiday_sensor_id = settings.get("holiday_sensor", "")
+                    if holiday_sensor_id and not holiday_sensor_id.startswith("calendar.") and target_date == now.date():
+                        sensor_state = self.hass.states.get(holiday_sensor_id)
+                        if sensor_state:
+                            if "workday" in holiday_sensor_id.lower() and sensor_state.state.lower() == "off":
+                                is_holiday = True
+                            elif "workday" not in holiday_sensor_id.lower() and sensor_state.state.lower() == "on":
+                                is_holiday = True
+
+                prefix = "today" if day_offset == 0 else "tomorrow"
+                # Fail-safe: if a calendar was unavailable or errored while re-checking the SAME day,
+                # never clear previously verified True flags.
+                if had_incomplete_data and prev_flags_date == today_iso:
+                    is_holiday = is_holiday or bool(self.store.data.get(f"{prefix}_is_holiday"))
+                    is_vacation = is_vacation or bool(self.store.data.get(f"{prefix}_is_vacation"))
+                    is_urlaub = is_urlaub or bool(self.store.data.get(f"{prefix}_is_urlaub"))
+
+                for suffix, new_val in (
+                    ("is_holiday", is_holiday),
+                    ("is_vacation", is_vacation),
+                    ("is_urlaub", is_urlaub),
+                ):
+                    key = f"{prefix}_{suffix}"
+                    if self.store.data.get(key) != new_val:
+                        self.store.data[key] = new_val
+                        changed = True
+
+            if prev_flags_date != today_iso:
+                self.store.data["holiday_flags_date"] = today_iso
+                changed = True
+
+            if changed:
+                self.hass.async_create_task(self.store.async_save())
+            safe_fire_event(self.hass, "smarthome_companion_blinds_updated")
 
     async def _update_weather_forecast(self):
         settings = self.store.data.get("settings", {})

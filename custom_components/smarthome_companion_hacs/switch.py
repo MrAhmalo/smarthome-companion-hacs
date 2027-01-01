@@ -282,54 +282,30 @@ class _SleepInTomorrowSwitch(SwitchEntity):
             return target_date
 
         times = self.blinds_manager.calculate_times(self._blind_id, config, date_val=target_date)
-        base_open_time = times.get("base_open_time")
-        
-        def get_dt(t):
-            return datetime.combine(target_date, t, now.tzinfo)
-            
-        weekend_dt = get_dt(self.blinds_manager._parse_time(config.get("weekend_open_time"), time(9, 0)))
-        
-        if base_open_time:
-            cutoff = max(base_open_time, weekend_dt)
+        actual_open = times.get("open_time")
+        base_open = times.get("base_open_time")
+        cutoff_time = actual_open or base_open
+
+        if cutoff_time:
+            cutoff = datetime.combine(target_date, cutoff_time, now.tzinfo)
         else:
-            cutoff = weekend_dt
-            
-        open_offset = times.get("open_offset", 0)
-        cutoff = cutoff + timedelta(minutes=open_offset)
-        
+            cutoff = datetime.combine(target_date, time(12, 0), now.tzinfo)
+
         if now >= cutoff:
             target_date = target_date + timedelta(days=1)
-            
+
         return target_date
 
-    @property
-    def is_on(self) -> bool:
-        config = self.store.get_blinds().get(self._blind_id)
-        if not config:
-            return False
-        
-        target_date = self._get_target_date()
-        target_str = target_date.isoformat()
-        
-        # 1. Manual early wake-up override
-        if config.get("wake_early_date") == target_str:
-            return False
-            
-        # 2. Manual sleep-in override
-        if config.get("sleep_in_date") == target_str:
-            return True
-            
-        # 3. Automatic detection (Urlaub, Ferien, Feiertag, Wochenende)
+    def _is_naturally_sleeping_in(self, config, target_date) -> bool:
         if not config.get("enable_weekend_open", False):
             return False
-            
         if target_date.weekday() >= 5:
             return True
-            
+
         import homeassistant.util.dt as dt_util
         now = dt_util.now()
         is_kinderzimmer = config.get("enable_vacation_weekend_mode", False)
-        
+
         if target_date == now.date():
             has_holiday = bool(self.store.data.get("today_is_holiday"))
             has_vacation = bool(self.store.data.get("today_is_vacation"))
@@ -338,32 +314,55 @@ class _SleepInTomorrowSwitch(SwitchEntity):
             has_holiday = bool(self.store.data.get("tomorrow_is_holiday"))
             has_vacation = bool(self.store.data.get("tomorrow_is_vacation"))
             has_urlaub = bool(self.store.data.get("tomorrow_is_urlaub"))
-            
+
         if has_holiday:
             return True
         if is_kinderzimmer and has_vacation:
             return True
         if not is_kinderzimmer and has_urlaub:
             return True
-            
         return False
+
+    @property
+    def is_on(self) -> bool:
+        raw_config = self.store.get_blinds().get(self._blind_id)
+        if not raw_config:
+            return False
+        config = self.blinds_manager._get_effective_config(self._blind_id, raw_config)
+        if not config.get("enable_weekend_open", False):
+            return False
+
+        target_date = self._get_target_date()
+        target_str = target_date.isoformat()
+
+        # 1. Manual early wake-up override
+        if config.get("wake_early_date") == target_str:
+            return False
+
+        # 2. Manual sleep-in override
+        if config.get("sleep_in_date") == target_str:
+            return True
+
+        # 3. Automatic detection (Urlaub, Ferien, Feiertag, Wochenende)
+        return self._is_naturally_sleeping_in(config, target_date)
 
     @property
     def extra_state_attributes(self):
         import homeassistant.util.dt as dt_util
-        config = self.store.get_blinds().get(self._blind_id)
-        if not config:
+        raw_config = self.store.get_blinds().get(self._blind_id)
+        if not raw_config:
             return {}
-        
+        config = self.blinds_manager._get_effective_config(self._blind_id, raw_config)
+
         now = dt_util.now()
         target_date = self._get_target_date()
         target_str = target_date.isoformat()
-        
+
         is_manual_sleep = config.get("sleep_in_date") == target_str
         is_manual_early = config.get("wake_early_date") == target_str
-        
+
         return {
-            "naturally_sleeping_in": self.is_on,
+            "naturally_sleeping_in": self._is_naturally_sleeping_in(config, target_date),
             "target_day_relative": "heute" if target_date == now.date() else "morgen",
             "target_date": target_str,
             "manual_override_active": is_manual_sleep or is_manual_early,

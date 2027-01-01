@@ -66,11 +66,11 @@ export class Settings {
 
     this.tab = 'rooms';
     this.tabs = [
-      ['rooms', 'Räume & Kacheln', () => this._tabRooms()],
-      ['home', 'Startseite', () => this._tabHome()],
-      ['infos', 'Infos & Dienste', () => this._tabInfos()],
-      ['nav', 'Navigation & Design', () => this._tabNavAndDesign()],
-      ['devices', 'Geräte', () => this._tabDevices()],
+      ['rooms', 'Räume & Kacheln', () => this._tabRooms(), 'mdi:floor-plan', 'Räume'],
+      ['home', 'Startseite', () => this._tabHome(), 'mdi:home-outline', 'Start'],
+      ['infos', 'Infos & Dienste', () => this._tabInfos(), 'mdi:weather-partly-cloudy', 'Infos'],
+      ['nav', 'Navigation & Design', () => this._tabNavAndDesign(), 'mdi:palette-outline', 'Design'],
+      ['devices', 'Geräte', () => this._tabDevices(), 'mdi:devices', 'Geräte'],
     ];
     this._build();
     this.hass?.callWS?.({ type: 'smarthome_companion/hybrids/get' })
@@ -125,13 +125,13 @@ export class Settings {
     this.el = null;
   }
 
-  async _close() {
+  async _close(next = this.onClose) {
     if (this._confirmingClose) return;
     if (this._isDirty()) {
       this._confirmingClose = true;
       const discard = await showConfirmDialog(this.el || document.body, {
         title: 'Änderungen verwerfen?',
-        message: 'Es gibt ungespeicherte Änderungen in den Einstellungen. Wirklich schließen?',
+        message: 'Beim Verlassen gehen deine ungespeicherten Änderungen verloren.',
         confirmLabel: 'Verwerfen',
         cancelLabel: 'Weiter bearbeiten',
         danger: true,
@@ -140,13 +140,14 @@ export class Settings {
       if (!discard || !this.el) return;
     }
     this.destroy();
-    this.onClose?.();
+    next?.();
   }
 
   _syncFooter() {
     if (!this.saveBtn || !this.cancelBtn) return;
     const isDevicesOnly = this.tab === 'devices' && !this._isDirty();
     this.cancelBtn.hidden = isDevicesOnly;
+    this.status.textContent = this._dirty ? 'Ungespeicherte Änderungen' : '';
     this.saveBtn.replaceChildren(
       icon(isDevicesOnly ? 'mdi:check' : 'mdi:content-save'),
       isDevicesOnly ? 'Schließen' : 'Speichern',
@@ -156,10 +157,11 @@ export class Settings {
   _build() {
     this.body = h('div', {
       class: 'dialog-body',
-      onInput: () => this._markDirty(),
-      onChange: () => this._markDirty(),
+      onInput: () => { if (this.tab !== 'devices') this._markDirty(); },
+      onChange: () => { if (this.tab !== 'devices') this._markDirty(); },
     });
-    this.tabBar = h('div', { class: 'tabs' });
+    this.tabBar = h('nav', { class: 'settings-nav', 'aria-label': 'Einstellungsbereiche' });
+    this.status = h('span', { class: 'settings-status', role: 'status' });
     this.cancelBtn = h('button', { class: 'btn secondary', type: 'button', onClick: () => this._close() }, 'Abbrechen');
     this.saveBtn = h('button', {
       class: 'btn primary',
@@ -170,13 +172,13 @@ export class Settings {
       },
     }, icon('mdi:content-save'), 'Speichern');
     this.el = h('div', { class: 'overlay', onClick: (e) => { if (e.target === this.el) this._close(); } },
-      h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
+      h('div', { class: 'dialog settings-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
         h('div', { class: 'dialog-head' },
           h('div', { class: 'dialog-head-icon' }, icon('mdi:cog-outline')),
           h('h2', {}, 'Einstellungen'),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
-        this.tabBar, this.body,
-        h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
+        h('div', { class: 'settings-main' }, this.tabBar, this.body),
+        h('div', { class: 'dialog-foot' }, this.status,
           h('div', { class: 'dialog-foot-actions' }, this.cancelBtn, this.saveBtn))));
     this._onKeyDown = (e) => {
       if (e.key === 'Escape') this._close();
@@ -188,10 +190,16 @@ export class Settings {
   }
 
   _renderTabs() {
-    this.tabBar.replaceChildren(...this.tabs.map(([id, label]) => h('button', {
-      class: 'tab', type: 'button', ...(id === this.tab ? { 'data-active': '' } : {}),
-      onClick: () => { this.tab = id; this._renderTabs(); this._renderBody(); this._syncFooter(); },
-    }, label)));
+    this.tabBar.replaceChildren(...this.tabs.map(([id, label, , glyph, short]) => h('button', {
+      type: 'button', 'aria-label': label, 'aria-current': String(id === this.tab),
+      onClick: (event) => {
+        if (this.tab === id) return;
+        this.tab = id;
+        this.tabBar.querySelector('[aria-current="true"]').setAttribute('aria-current', 'false');
+        event.currentTarget.setAttribute('aria-current', 'true');
+        this._renderBody();
+      },
+    }, icon(glyph), h('span', { class: 'full-label' }, label), h('span', { class: 'short-label' }, short))));
   }
 
   _renderBody(keepScroll = false) {
@@ -199,7 +207,7 @@ export class Settings {
     this._destroyPickers();
     const render = this.tabs.find(([id]) => id === this.tab)[2];
     this.body.replaceChildren(...render());
-    if (keepScroll) this.body.scrollTop = top;
+    this.body.scrollTop = keepScroll ? top : 0;
     this._syncFooter();
   }
 
@@ -350,6 +358,7 @@ export class Settings {
             style: { width: '20px', height: '20px', minWidth: '20px', minHeight: '20px' },
             'aria-label': `${fname} entfernen`,
             onClick: () => {
+              this._markDirty();
               obj[key].splice(idx, 1);
               renderChips();
               opts.onChange?.(obj[key]);
@@ -369,6 +378,7 @@ export class Settings {
         if (!val) return;
         obj[key] ||= [];
         if (!obj[key].includes(val)) {
+          this._markDirty();
           obj[key].push(val);
           renderChips();
           opts.onChange?.(obj[key]);
@@ -490,6 +500,7 @@ export class Settings {
     const move = (from, to) => {
       if (from < 0 || to < 0 || from >= arr.length || to >= arr.length || from === to) return;
       const [item] = arr.splice(from, 1);
+      this._markDirty();
       arr.splice(to, 0, item);
       render();
     };
@@ -516,7 +527,7 @@ export class Settings {
               rowSub ? h('div', { class: 'acc-sub' }, rowSub(item, i)) : null),
             this._miniBtn('mdi:arrow-up', 'Nach oben', i === 0, (e) => { e.stopPropagation(); move(i, i - 1); }),
             this._miniBtn('mdi:arrow-down', 'Nach unten', i === arr.length - 1, (e) => { e.stopPropagation(); move(i, i + 1); }),
-            this._miniBtn('mdi:delete-outline', 'Entfernen', false, (e) => { e.stopPropagation(); arr.splice(i, 1); render(); }),
+            this._miniBtn('mdi:delete-outline', 'Entfernen', false, (e) => { e.stopPropagation(); arr.splice(i, 1); this._markDirty(); render(); }),
             h('span', { class: 'acc-chevron' }, chevEl)),
           isOpen ? bodyEl : null);
       }));
@@ -534,6 +545,7 @@ export class Settings {
         class: 'btn', type: 'button',
         onClick: () => {
           const idx = arr.length;
+          this._markDirty();
           arr.push(make());
           this._openRowKeys.add(`${groupKey}:${idx}:`);
           render();
@@ -550,7 +562,7 @@ export class Settings {
     }, icon(ic));
   }
 
-  _title(text) { return h('div', { class: 'section-title' }, text); }
+  _title(text) { return h('h3', { class: 'section-title' }, text); }
   _hint(text) { return h('div', { class: 'hint' }, text); }
 
   // ═══════════ TAB 1: Räume & Kacheln ═══════════
@@ -559,6 +571,7 @@ export class Settings {
     const moveRoom = (from, to) => {
       if (from < 0 || to < 0 || from >= this.rooms.length || to >= this.rooms.length || from === to) return;
       const [moved] = this.rooms.splice(from, 1);
+      this._markDirty();
       this.rooms.splice(to, 0, moved);
       this._renderBody(true);
     };
@@ -602,7 +615,10 @@ export class Settings {
         h('div', { class: 'acc-title-wrap' }, titleNode, summaryNode),
         this._miniBtn('mdi:arrow-up', 'Raum nach oben', ri === 0, (e) => { e.stopPropagation(); moveRoom(ri, ri - 1); }),
         this._miniBtn('mdi:arrow-down', 'Raum nach unten', ri === this.rooms.length - 1, (e) => { e.stopPropagation(); moveRoom(ri, ri + 1); }),
-        h('span', { class: 'acc-chevron' }, icon('mdi:chevron-down')));
+        h('button', {
+          class: 'acc-chevron', type: 'button', 'aria-expanded': String(isOpen),
+          'aria-label': rc.name || room.name,
+        }, icon('mdi:chevron-down')));
 
       card.append(head);
 
@@ -621,6 +637,7 @@ export class Settings {
             iconNode.setAttribute('icon', ic);
           },
           onChange: () => {
+            this._markDirty();
             const ov = Object.keys(rc.user_expanded || {}).length;
             summaryNode.textContent = [
               expandLabel(rc.expanded),
@@ -636,6 +653,7 @@ export class Settings {
         const moveTile = (from, to) => {
           if (from < 0 || to < 0 || from >= room.tiles.length || to >= room.tiles.length || from === to) return;
           const [t] = room.tiles.splice(from, 1);
+          this._markDirty();
           room.tiles.splice(to, 0, t);
           renderTiles();
         };
@@ -663,7 +681,7 @@ export class Settings {
                   renderTiles();
                 }),
                 this._miniBtn(t.hidden ? 'mdi:eye-off' : 'mdi:eye', t.hidden ? 'Einblenden' : 'Ausblenden', false,
-                  () => { t.hidden = !t.hidden; renderTiles(); })),
+                  () => { t.hidden = !t.hidden; this._markDirty(); renderTiles(); })),
               usersOpen ? h('div', { class: 'sub-tile-users' }, this._usersField(t.users, 'Sichtbar für')) : null);
           }));
           tileDndStop = this._trackDnd(enablePointerReorder(tilesListWrap, {
@@ -681,7 +699,7 @@ export class Settings {
             onClick: async () => {
               const conf = await showConfirmDialog(this.el, {
                 title: 'Raum löschen?',
-                message: `Raum „${room.name}“ löschen?\n• Zugewiesene Geräte bleiben erhalten\n• Verschiebung nach „Nicht zugeordnet“`,
+                message: `Raum „${room.name}“ löschen? Die Geräte bleiben unter „Nicht zugeordnet“ erhalten.`,
                 confirmLabel: 'Löschen',
                 danger: true,
               });
@@ -709,8 +727,8 @@ export class Settings {
           form.el,
           h('div', { class: 'section-title' }, `Kacheln in „${room.name}“ (${room.tiles.length})`),
           room.tiles.length
-            ? h('div', { class: 'hint' }, '• Sortierung innerhalb Kategorie-Gruppe (Rollläden, Medien, Lichter)\n• Ziehen oder Pfeile nutzen')
-            : h('div', { class: 'hint' }, '• Keine Kacheln in diesem Raum'),
+            ? h('div', { class: 'hint' }, 'Die Reihenfolge gilt innerhalb der jeweiligen Gerätekategorie.')
+            : h('div', { class: 'hint' }, 'Keine Kacheln in diesem Raum'),
           room.tiles.length ? tilesListWrap : null,
           deleteRoomBtn));
       }
@@ -739,10 +757,10 @@ export class Settings {
 
     return [
       this._title('Räume & Kacheln'),
-      this._hint('• Reihenfolge per Ziehen oder Pfeilen\n• Raum antippen für Icon, Sensoren & Benutzer-Standard'),
+      this._hint('Öffne einen Raum, um Sensoren und Sichtbarkeit zu ändern. Zum Sortieren ziehen oder die Pfeile nutzen.'),
       roomsListWrap,
-      this._title('Zusatz-Kacheln (ohne Gerät)'),
-      this._hint('• Einzelne Helfer, Skripte oder Klima-Entitäten\n• Raumzuweisung per Auswahl'),
+      this._title('Zusätzliche Kacheln'),
+      this._hint('Füge Helfer, Skripte oder Klima-Entitäten hinzu und ordne sie einem Raum zu.'),
       this._list(this.draft.extra_tiles, {
         groupKey: 'extra',
         rowTitle: (e) => e.name || e.entity_id || 'Neue Kachel',
@@ -754,7 +772,7 @@ export class Settings {
           this._text(e, 'name', 'Anzeigename (optional)'),
           this._icon(e, 'icon', 'Icon (optional)'),
         ],
-        addLabel: 'Zusatz-Kachel hinzufügen',
+        addLabel: 'Kachel hinzufügen',
       }),
     ];
   }
@@ -800,20 +818,20 @@ export class Settings {
 
     return [
       this._title('Begrüßung'),
-      this._hint('• Tageszeitabhängiger Titel auf Startseite\n• Texte frei anpassbar'),
+      this._hint('Die Startseite zeigt je nach Tageszeit einen anderen Gruß.'),
       h('div', { class: 'fields' },
         this._text(d.greetings, 'morning', 'Morgens (05:00 – 11:00)', { placeholder: 'Guten Morgen' }),
         this._text(d.greetings, 'day', 'Tagsüber (11:00 – 18:00)', { placeholder: 'Guten Tag' }),
         this._text(d.greetings, 'evening', 'Abends (18:00 – 05:00)', { placeholder: 'Guten Abend' })),
 
-      this._title('Lichter-Zähler (integriert)'),
-      this._hint('• Zählt aktive eingerichtete Geräte der Kategorie „Leuchte“\n• Keine externe HA-Entität nötig'),
+      this._title('Lichtzähler'),
+      this._hint('Zählt alle eingeschalteten Leuchten, die du eingerichtet hast.'),
       h('div', { class: 'fields' },
-        this._check(d.light_counter, 'enabled', 'Lichter-Zähler auf Startseite anzeigen'),
+        this._check(d.light_counter, 'enabled', 'Lichtzähler anzeigen'),
         this._check(d.light_counter, 'show_zero', 'Auch anzeigen, wenn 0 Lichter an sind')),
 
-      this._title('Status-Badges'),
-      this._hint('• Kompakte Status-Chips unter Begrüßung\n• Tippen zum Bearbeiten & Sortieren'),
+      this._title('Statusanzeigen'),
+      this._hint('Diese Anzeigen erscheinen unter der Begrüßung.'),
       this._list(d.badges, {
         groupKey: 'badge',
         rowTitle: (b) => b.name || this.hass?.states?.[b.entity_id]?.attributes?.friendly_name || b.entity_id || 'Neues Badge',
@@ -876,7 +894,7 @@ export class Settings {
 
     return [
       this._title('Müllkalender'),
-      this._hint('• Mehrere Kalender per Picker wählbar\n• Vorschau & Tonnenfarben pro Termin'),
+      this._hint('Wähle die Kalender für die Abholtermine und passe die Tonnenfarben an.'),
       h('div', { class: 'fields' },
         this._multiEntity(d.trash, 'calendar_entities', 'Kalender-Entitäten', {
           domain: 'calendar',
@@ -896,6 +914,7 @@ export class Settings {
             label: 'Farbe',
             allowAuto: false,
             onChange: (val) => {
+              this._markDirty();
               p.color = val || 'grey';
               previewWrap.replaceChildren(renderTrashBin(p.color, 42));
             },
@@ -912,7 +931,7 @@ export class Settings {
       }),
 
       this._title('Wetter & Außentemperatur'),
-      this._hint('• Quellen für „Mehr & Bereiche“\n• Leer = automatische Erkennung'),
+      this._hint('Für die automatische Erkennung die Felder leer lassen.'),
       h('div', { class: 'fields' },
         this._entity(moreCfg, 'weather_entity', 'Wetter-Entität', { domain: 'weather' }),
         this._entity(moreCfg, 'temp_entity', 'Außentemperatur-Sensor', { domain: 'sensor' })),
@@ -922,7 +941,7 @@ export class Settings {
         this._entity(d.warning, 'entity_id', 'Warnstufen-Sensor', { domain: 'sensor' }),
         this._text(d.warning, 'headline_attribute', 'Attribut für Überschrift', { placeholder: 'warning_1_headline' }),
         this._navPathField(d.warning, 'path', 'Pfad bei Tipp')),
-      this._hint('• Anzeige ab Warnstufe > 0\n• Rauchmelder immer aktiv'),
+      this._hint('Wetterwarnungen erscheinen ab Stufe 1. Rauchmelder bleiben immer aktiv.'),
 
       this._title('Ankündigung'),
       h('div', { class: 'fields' },
@@ -1059,16 +1078,16 @@ export class Settings {
 
     return [
       this._title('Darstellung & Skalierung'),
-      this._hint('• Globale Größe für Schriften, Icons & Abstände'),
+      this._hint('Passt Schrift, Symbole und Abstände im gesamten Dashboard an.'),
       scaleRow,
 
-      this._title('Seitenleiste (Global)'),
-      this._hint('• Gilt global für alle Benutzer\n• Positioniert das Dashboard als ersten Eintrag'),
+      this._title('Seitenleiste'),
+      this._hint('Zeigt das Dashboard für alle als ersten Eintrag an.'),
       h('div', { class: 'row-card' },
-        this._check(this.draft, 'sidebar_pin_top', 'Dashboard global ganz oben in der Seitenleiste anzeigen')),
+        this._check(this.draft, 'sidebar_pin_top', 'Dashboard an erster Stelle anzeigen')),
 
-      this._title('Hybrid-Geräte (Standard-Funkweg)'),
-      this._hint('• Standard-Funkweg für Multi-Protokoll-Geräte\n• Automatischer Fallback bei Ausfall\n• Pro Gerät im Assistenten überschreibbar'),
+      this._title('Bevorzugter Funkweg'),
+      this._hint('Bei Ausfall wechselt das Gerät automatisch den Funkweg. Im Assistenten kannst du für jedes Gerät eine Ausnahme festlegen.'),
       h('div', { class: 'row-card' },
         this._field('Standard-Funkweg', this._track(new CustomDropdown({
           options: [
@@ -1081,7 +1100,7 @@ export class Settings {
         })).el)),
 
       this._title('Untere Navigationsleiste'),
-      this._hint('• Direktsprung zu eingebauten Ansichten\n• Reihenfolge per Drag & Drop oder Pfeile'),
+      this._hint('Ziehe die Einträge in die gewünschte Reihenfolge oder nutze die Pfeile.'),
       this._list(this.draft.nav, {
         groupKey: 'nav',
         rowTitle: (n) => n.name || n.view || 'Button',
@@ -1099,6 +1118,7 @@ export class Settings {
             value: targetObj.sel,
             onChange: (val) => {
               if (val.startsWith('companion:')) {
+                this._markDirty();
                 n.view = val.slice('companion:'.length);
                 n.path = val;
               }
@@ -1114,31 +1134,31 @@ export class Settings {
         addLabel: 'Navigations-Button hinzufügen',
       }),
 
-      this._title('Integrierte Themen-Ansichten'),
-      this._hint('• Sichtbarkeit & Entitäten pro Bereich\n• Im „Mehr“-Hub & Navigation verfügbar'),
+      this._title('Ansichten'),
+      this._hint('Lege fest, welche Ansichten unter „Mehr“ erscheinen und welche Entitäten sie verwenden.'),
       ...viewCards,
 
-      this._title('Licht-Farbpresets'),
-      this._hint('• Schnellauswahl bei Farblampen\n• Tipp = Farbe setzen'),
+      this._title('Lichtfarben'),
+      this._hint('Diese Farben stehen bei farbigen Leuchten zur Schnellauswahl.'),
       colorWrap,
     ];
   }
 
-  // ═══════════ TAB 5: Geräte-Verwaltung ═══════════
+  // ═══════════ TAB 5: Geräte & Gruppen ═══════════
   _tabDevices() {
     const wrap = h('div', { class: 'settings-devices-tab' });
     this._renderDevicesTab(wrap);
     return [
-      this._title('Geräte-Verwaltung'),
+      this._title('Geräte & Gruppen'),
       h('div', { class: 'inline-notice' },
         icon('mdi:information-outline'),
-        h('span', {}, 'Geräte- & Gruppenänderungen werden sofort gespeichert.')),
+        h('span', {}, 'Änderungen an Geräten und Gruppen werden sofort gespeichert.')),
       wrap,
     ];
   }
 
   async _renderDevicesTab(wrap) {
-    wrap.replaceChildren(h('div', { class: 'empty' }, icon('mdi:loading'), h('div', { style: { marginTop: '8px' } }, 'Lade Geräte...')));
+    wrap.replaceChildren(h('div', { class: 'empty' }, icon('mdi:loading'), h('div', { style: { marginTop: '8px' } }, 'Geräte werden geladen …')));
     try {
       const [setup, devs, areas] = await Promise.all([
         this.hass.callWS({ type: 'smarthome_companion/devices/get' }),
@@ -1161,7 +1181,7 @@ export class Settings {
             h('div', { style: { marginTop: '14px' } },
               h('button', {
                 class: 'btn primary', type: 'button',
-                onClick: () => this.onOpenDevice?.(null),
+                onClick: () => this._close(() => this.onOpenDevice?.(null)),
               }, icon('mdi:plus-circle-outline'), 'Gerät einrichten'))),
         );
         return;
@@ -1222,11 +1242,11 @@ export class Settings {
           const roomGroups = filteredGroups.filter((g) => (areaMap.get(g.area_id) || 'Ohne Raum') === areaName);
           const groupCards = roomGroups.map((g) => createGroupCard({
             group: g,
-            onEdit: () => this.onOpenGroup?.(g.id),
+            onEdit: () => this._close(() => this.onOpenGroup?.(g.id)),
             onDelete: async () => {
               const conf = await showConfirmDialog(this.el, {
                 title: 'Gruppe auflösen?',
-                message: `Gruppe „${g.name}“ auflösen?\n• Enthaltene Geräte bleiben erhalten`,
+                message: `Gruppe „${g.name}“ auflösen? Die Geräte bleiben erhalten.`,
                 confirmLabel: 'Auflösen',
                 danger: true,
               });
@@ -1263,14 +1283,14 @@ export class Settings {
               h('div', { class: 'device-card-actions' },
                 h('button', {
                   class: 'btn secondary small', type: 'button', title: 'Gerät bearbeiten', 'aria-label': 'Bearbeiten',
-                  onClick: () => this.onOpenDevice?.(id),
+                  onClick: () => this._close(() => this.onOpenDevice?.(id)),
                 }, icon('mdi:pencil'), h('span', {}, 'Bearbeiten')),
                 h('button', {
                   class: 'icon-btn danger', type: 'button', title: 'Einrichtung aufheben', 'aria-label': 'Einrichtung aufheben',
                   onClick: async () => {
                     const conf = await showConfirmDialog(this.el, {
                       title: 'Einrichtung aufheben?',
-                      message: `Einrichtung für „${name}“ aufheben?\n• Gerät bleibt in Home Assistant erhalten`,
+                      message: `Einrichtung für „${name}“ aufheben? Das Gerät bleibt in Home Assistant erhalten.`,
                       confirmLabel: 'Aufheben',
                       danger: true,
                     });
@@ -1304,7 +1324,7 @@ export class Settings {
         h('div', { class: 'search-bar' }, icon('mdi:magnify'), searchInput),
         h('button', {
           class: 'btn primary', type: 'button',
-          onClick: () => this.onOpenDevice?.(null),
+          onClick: () => this._close(() => this.onOpenDevice?.(null)),
         }, icon('mdi:plus-circle-outline'), 'Gerät einrichten'));
 
       updateList();

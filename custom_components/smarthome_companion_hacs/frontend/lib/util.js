@@ -844,10 +844,16 @@ export function showConfirmDialog(anchorOrRoot, opts = {}) {
   if (!root || !root.appendChild) return Promise.resolve(false);
 
   return new Promise((resolve) => {
+    const previousFocus = root.activeElement;
     let settled = false;
     let overlayEl = null;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Tab') {
+        const buttons = [...dialogEl.querySelectorAll('button')];
+        const index = buttons.indexOf(root.activeElement);
+        e.preventDefault();
+        buttons[(index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+      } else if (e.key === 'Escape') {
         e.stopPropagation();
         finish(false);
       }
@@ -859,6 +865,7 @@ export function showConfirmDialog(anchorOrRoot, opts = {}) {
         document.removeEventListener('keydown', onKeyDown, true);
       }
       overlayEl?.remove();
+      previousFocus?.focus?.({ preventScroll: true });
       resolve(val);
     };
 
@@ -881,7 +888,7 @@ export function showConfirmDialog(anchorOrRoot, opts = {}) {
       'aria-label': title,
     },
       h('div', { class: 'dialog-head' },
-        icon(danger ? 'mdi:alert-outline' : 'mdi:help-circle-outline'),
+        h('div', { class: 'dialog-head-icon' }, icon(danger ? 'mdi:alert-circle' : 'mdi:help-circle-outline')),
         h('h2', {}, title),
         h('button', {
           type: 'button',
@@ -903,6 +910,7 @@ export function showConfirmDialog(anchorOrRoot, opts = {}) {
       document.addEventListener('keydown', onKeyDown, true);
     }
     root.appendChild(overlayEl);
+    cancelBtn.focus({ preventScroll: true });
   });
 }
 

@@ -10,6 +10,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 
 from .const import DEFAULT_CATEGORIES, DOMAIN
+from .relay_lights import RELAY_PREFIX, light_for_switch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ MODULE_TITLES: dict[str, str] = {
 }
 
 MODULE_PLATFORMS: dict[str, list[str]] = {
-    "hub": ["sensor"],
+    "hub": ["sensor", "light"],
     "groups": ["light", "switch", "cover", "sensor", "binary_sensor"],
     "hybrids": ["light", "switch", "cover", "sensor", "binary_sensor", "event"],
     "blinds": ["sensor", "number", "button", "switch", "text", "select"],
@@ -262,6 +263,8 @@ def resolve_group_child_entities(
                 eids.extend(dev_ents)
 
     resolve(g.get("children", []))
+    if ent_reg and "light" in domains and g.get("category", "leuchte") in ("leuchte", "light"):
+        eids = [light_for_switch(ent_reg, eid, DOMAIN) for eid in eids]
     return list(dict.fromkeys(eids))
 
 
@@ -302,6 +305,8 @@ def cleanup_duplicated_group_entity_id(hass, entity_id: str | None) -> str | Non
 def _target_module_for_entity(entity_entry) -> str | None:
     """Determine which SmartHome Companion config entry module owns an entity."""
     uid = getattr(entity_entry, "unique_id", "") or ""
+    if uid.startswith(RELAY_PREFIX):
+        return "hub"
     if uid.startswith("smarthome_companion_group_"):
         return "groups"
     if uid.startswith("smarthome_companion_hybrid_") or uid == "smarthome_companion_integration_info_hybrids":

@@ -169,9 +169,9 @@ export class RoomEditModal {
           onClick: () => this._close(),
         }, icon('mdi:close'))),
       h('div', { class: 'dialog-body' },
-        this.form.el),
-      h('div', { class: 'dialog-foot', style: deleteBtn ? {} : { justifyContent: 'flex-end' } },
-        deleteBtn ? h('div', { class: 'dialog-foot-actions' }, deleteBtn) : null,
+        this.form.el,
+        deleteBtn ? h('div', { class: 'room-acc-footer' }, deleteBtn) : null),
+      h('div', { class: 'dialog-foot', style: { justifyContent: 'flex-end' } },
         h('div', { class: 'dialog-foot-actions' },
           h('button', { type: 'button', class: 'btn secondary', onClick: () => this._close() }, 'Abbrechen'),
           this.saveBtn))));
@@ -190,7 +190,7 @@ export class RoomEditModal {
   async _confirmDelete() {
     const conf = await showConfirmDialog(this.el, {
       title: 'Raum löschen?',
-      message: `Raum „${this.roomSpec.name}“ löschen?\n• Zugewiesene Geräte bleiben erhalten\n• Verschiebung nach „Nicht zugeordnet“`,
+      message: `Raum „${this.roomSpec.name}“ löschen? Die Geräte bleiben unter „Nicht zugeordnet“ erhalten.`,
       confirmLabel: 'Löschen',
       danger: true,
     });
