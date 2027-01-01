@@ -10,7 +10,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 
 from .const import DEFAULT_CATEGORIES, DOMAIN
-from .relay_lights import RELAY_PREFIX, light_for_switch
+from .device_domains import RELAY_PREFIX, effective_id, target_domain
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,12 +23,12 @@ MODULE_TITLES: dict[str, str] = {
 }
 
 MODULE_PLATFORMS: dict[str, list[str]] = {
-    "hub": ["sensor", "light"],
+    "hub": ["sensor", "light", "switch", "cover", "valve", "media_player"],
     "groups": ["light", "switch", "cover", "sensor", "binary_sensor"],
     "hybrids": ["light", "switch", "cover", "sensor", "binary_sensor", "event"],
     "blinds": ["sensor", "number", "button", "switch", "text", "select"],
     "irrigation": ["sensor", "text"],
-    "legacy": ["sensor", "number", "button", "switch", "text", "select", "light", "cover", "binary_sensor", "event"],
+    "legacy": ["valve", "media_player", "sensor", "number", "button", "switch", "text", "select", "light", "cover", "binary_sensor", "event"],
 }
 
 
@@ -226,6 +226,9 @@ def resolve_group_child_entities(
             return True
         return hass.states.get(eid) is not None
 
+    categories = store.get_categories()
+    category = g.get("category") or "leuchte"
+    target = target_domain(category, "", categories)
     eids: list[str] = []
     visited = {group_id}
 
@@ -255,16 +258,18 @@ def resolve_group_child_entities(
                         eids.append(m_eid)
             elif ref not in hidden_dev_ids and dev_reg and ent_reg and dev_reg.async_get(ref):
                 dev_ents = [
-                    e.entity_id
+                    mapped
                     for e in ent_reg.entities.values()
-                    if e.device_id == ref and not e.disabled_by and e.domain in domains
+                    if e.device_id == ref and not e.disabled_by
+                    and (mapped := effective_id(ent_reg, e.entity_id, category, DOMAIN, categories)) is not None
+                    and mapped.partition(".")[0] in domains
                     and e.entity_id not in hidden_ent_ids
                 ]
                 eids.extend(dev_ents)
 
     resolve(g.get("children", []))
-    if ent_reg and "light" in domains and g.get("category", "leuchte") in ("leuchte", "light"):
-        eids = [light_for_switch(ent_reg, eid, DOMAIN) for eid in eids]
+    if ent_reg and target in domains:
+        eids = [effective_id(ent_reg, eid, category, DOMAIN, categories) for eid in eids]
     return list(dict.fromkeys(eids))
 
 

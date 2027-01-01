@@ -9,6 +9,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .power_source import PowerSource, setup_power_entities
 from .const import DOMAIN
 from .device_helpers import (
     build_blind_device_info,
@@ -28,6 +29,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     blinds_manager = hass.data[DOMAIN].get("blinds_manager")
     
     module = (getattr(entry, "data", None) or {}).get("module", "legacy")
+    if store and module in ("hub", "legacy"):
+        setup_power_entities(hass, entry, store, async_add_entities, "switch", CompanionPowerSwitchEntity)
     entry_id = getattr(entry, "entry_id", "default")
 
     added_blind_entities = set()
@@ -674,3 +677,7 @@ class HybridSwitch(SwitchEntity):
         if self._unsub_tracker:
             self._unsub_tracker()
             self._unsub_tracker = None
+
+
+class CompanionPowerSwitchEntity(PowerSource, SwitchEntity):
+    pass

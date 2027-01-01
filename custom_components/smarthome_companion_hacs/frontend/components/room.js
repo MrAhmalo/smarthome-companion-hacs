@@ -168,6 +168,7 @@ export class GroupedCoverTile {
     const byDomain = {};
     for (const id of this.entityIds) {
       const d = domainOf(id);
+      if (cmd === 'stop' && d === 'cover' && !(this.hass.states[id]?.attributes?.supported_features & 8)) continue;
       (byDomain[d] ||= []).push(id);
     }
     for (const [dom, ids] of Object.entries(byDomain)) {

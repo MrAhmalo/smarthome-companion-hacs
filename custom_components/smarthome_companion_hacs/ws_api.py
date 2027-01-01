@@ -16,6 +16,7 @@ from homeassistant.helpers import (
     area_registry as ar,
 )
 from .const import DOMAIN
+from .device_domains import incompatible_channel
 from .device_helpers import get_device_by_identifier_compat
 from .util import safe_fire_event
 from .entity_sync import (
@@ -208,6 +209,16 @@ async def _handle_configure_device_impl(hass, connection, msg, store):
     custom_icon = msg.get("icon")
 
     categories = store.get_categories()
+
+    mismatch = incompatible_channel(entities, category, categories)
+    if mismatch:
+        source, target = mismatch
+        connection.send_error(
+            msg["id"], "incompatible_domain",
+            f"Für diese Kategorie ist eine Entität der Domain {target} erforderlich. "
+            f"Wähle eine passende Entität oder ändere die Kategorie für {source}.",
+        )
+        return
 
     # Enrich entities and sub_entities with immutable unique_ids from entity registry
     ent_reg = er.async_get(hass)
@@ -593,17 +604,9 @@ async def handle_save_group(hass, connection, msg):
 
         # 2. Update group entity in entity registry (light or switch, clean slug)
         g_cat = (group.get("category") or "leuchte").strip()
-        target_domain = "light" if g_cat in ("leuchte", "light") else "switch"
+        target_domain = "light" if g_cat in ("leuchte", "light") else "cover" if g_cat in ("cover", "jalousie") else "switch"
         unique_id = f"smarthome_companion_group_{target_domain}_{group_id}"
         current_eid = ent_reg.async_get_entity_id(target_domain, DOMAIN, unique_id)
-        if not current_eid:
-            alt_dom = "switch" if target_domain == "light" else "light"
-            alt_uid = f"smarthome_companion_group_{alt_dom}_{group_id}"
-            alt_eid = ent_reg.async_get_entity_id(alt_dom, DOMAIN, alt_uid)
-            if alt_eid:
-                current_eid = alt_eid
-                target_domain = alt_dom
-                unique_id = alt_uid
         if current_eid:
             clean_name = slugify_ha(group_name)
             area_name = ""
@@ -760,6 +763,7 @@ async def handle_save_category(hass, connection, msg):
     if not success:
         connection.send_error(msg["id"], "save_failed", "Failed to save category.")
         return
+    safe_fire_event(hass, f"{DOMAIN}_dashboard_updated")
     connection.send_result(msg["id"], {"success": True})
 
 @websocket_api.websocket_command({
@@ -778,6 +782,7 @@ async def handle_delete_category(hass, connection, msg):
     if not success:
         connection.send_error(msg["id"], "save_failed", "Failed to delete category.")
         return
+    safe_fire_event(hass, f"{DOMAIN}_dashboard_updated")
     connection.send_result(msg["id"], {"success": True})
 
 

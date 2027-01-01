@@ -446,7 +446,7 @@ export function toggleEntity(hass, entityId) {
     case 'cover':
       return hass.callService('cover', 'toggle', { entity_id: entityId });
     case 'valve':
-      return hass.callService('valve', 'toggle', { entity_id: entityId });
+      return hass.callService('valve', ['open', 'opening'].includes(st?.state) ? 'close_valve' : 'open_valve', { entity_id: entityId });
     case 'script': return hass.callService('script', 'turn_on', { entity_id: entityId });
     case 'button': return hass.callService('button', 'press', { entity_id: entityId });
     case 'lock':

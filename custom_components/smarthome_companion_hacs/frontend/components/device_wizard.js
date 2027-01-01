@@ -2840,8 +2840,10 @@ export class DeviceWizard {
     this._renderFoot();
 
     const d = this.selectedDevice;
-    const isMultiDevice = this.channels.length > 1;
-    const activeChannels = this.channels.filter((c) => c.enabled);
+    const sensorOnly = ['rauchmelder', 'bewegungsmelder', 'bodenmessgeraet', 'raummessgeraet', 'solar'].includes(this.selectedCategory)
+      && !this.channels.some((ch) => ch.enabled && ch.category !== this.selectedCategory);
+    const isMultiDevice = !sensorOnly && this.channels.length > 1;
+    const activeChannels = sensorOnly ? [] : this.channels.filter((c) => c.enabled);
     const isMulti = isMultiDevice || activeChannels.length > 1;
 
     try {
@@ -2897,10 +2899,10 @@ export class DeviceWizard {
           sub_entities,
         };
       } else {
-        const primary = activeChannels[0] || this.channels[0];
+        const primary = sensorOnly ? null : activeChannels[0] || this.channels[0];
         const fallbackPrimaryId = primary?.entity_id
-          || (this.selectedCategory === 'rauchmelder' ? (this.primaryEntityId || this.smokeEntityId) : undefined)
-          || (this.selectedCategory === 'solar' ? (this.powerEntityId || this.energyEntityId || this.sensorEntities.find((s) => s.type !== 'ignore')?.entity_id) : undefined)
+          || (this.selectedCategory === 'rauchmelder' ? this.smokeEntityId : undefined)
+          || (this.selectedCategory === 'solar' ? (this.powerEntityId || this.energyEntityId || this.sensorEntities.find((s) => s.type !== 'ignore' && domainOf(s.entity_id) === 'sensor')?.entity_id) : undefined)
           || (this.selectedCategory === 'bodenmessgeraet' && this.sensorPlacement === 'tile'
             ? (this.sensorEntities.find((s) => s.type === 'moisture')?.entity_id || this.sensorEntities.find((s) => s.type !== 'ignore')?.entity_id)
             : undefined)

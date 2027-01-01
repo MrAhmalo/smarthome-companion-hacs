@@ -37,7 +37,7 @@ from homeassistant.helpers import (
 )
 
 from .const import DOMAIN, VERSION
-from .relay_lights import relay_key
+from .device_domains import effective_id
 from .entity_sync import (
     _suppress_internal_rename_event,
     async_sync_renamed_entities,
@@ -551,14 +551,6 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                 return
         tiles_by_area.setdefault(valid_area(area_id) or NO_AREA_ID, []).append(tile)
 
-    def effective_entity(entity_id, category, entry):
-        if category in ("leuchte", "light") and entity_id.startswith("switch."):
-            key = relay_key(entity_id, entry)
-            light = by_uid.get(("light", key))
-            if light and not light.disabled_by:
-                return light.entity_id
-        return entity_id
-
     def make_tile(
         key, entry, entity_id, name, category, icon, device,
         power=None, energy=None, force_own_row=False, area_override=None, sub_sensors=None, hybrid_id=None,
@@ -571,7 +563,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
         tile_obj = {
             "key": key,
             "device_id": device.id if device else (key.split(":")[0] if ":" in key else None),
-            "entity_id": effective_entity(entity_id, category, entry),
+            "entity_id": effective_id(ent_reg, entity_id, category, DOMAIN, categories),
             "name": name or "",
             "icon": _clean_icon(icon),
             "category": category,
@@ -736,7 +728,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                     or (category in ("bodenmessgeraet", "rauchmelder", "raummessgeraet", "bewegungsmelder") and sensor_placement == "room")
                 )
                 _record_configured_entity(
-                    effective_entity(entity_id, category, entry), device_id, category,
+                    effective_id(ent_reg, entity_id, category, DOMAIN, categories), device_id, category,
                     device_name or (entry.name or entry.original_name if entry else entity_id),
                     p_area,
                     tile_key=None if skip_tile else primary_tile_key,
@@ -963,7 +955,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                         if _is_utility_entity(hass, e_entry, eid):
                             continue
                         st = hass.states.get(eid)
-                        eid = effective_entity(eid, g_cat, e_entry)
+                        eid = effective_id(ent_reg, eid, g_cat, DOMAIN, categories)
                         descendant_eids.append(eid)
                         raw_fn = st.attributes.get("friendly_name") or eid
                         g_area_obj = areas.get(g.get("area_id")) if g.get("area_id") else None
@@ -982,7 +974,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                     e_entry = ent_reg.async_get(ref)
                     if _is_utility_entity(hass, e_entry, ref):
                         continue
-                    group_entity = effective_entity(ref, g_cat, e_entry)
+                    group_entity = effective_id(ent_reg, ref, g_cat, DOMAIN, categories)
                     descendant_eids.append(group_entity)
                     raw_fn = hass.states.get(ref).attributes.get("friendly_name") or ref
                     g_area_obj = areas.get(g.get("area_id")) if g.get("area_id") else None
@@ -1009,7 +1001,8 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                         matching_ents = [e for e in dev_ents if (e.domain == "light" if g_cat in ("leuchte", "light") else e.domain in ("switch", "light"))]
                         ents_to_use = matching_ents or dev_ents
                         for e_item in ents_to_use:
-                            descendant_eids.append(e_item.entity_id)
+                            group_entity = effective_id(ent_reg, e_item.entity_id, g_cat, DOMAIN, categories)
+                            descendant_eids.append(group_entity)
                             ent_st = hass.states.get(e_item.entity_id)
                             item_name = (
                                 (ent_st.attributes.get("friendly_name") if ent_st else None)
@@ -1020,7 +1013,7 @@ def build_layout(hass, store, config: dict, user_id: str | None, edit: bool = Fa
                             child_specs.append({
                                 "key": f"d:{ref}:{e_item.entity_id}",
                                 "device_id": ref,
-                                "entity_id": e_item.entity_id,
+                                "entity_id": group_entity,
                                 "name": item_name,
                                 "category": g_cat,
                                 "icon": g.get("icon") or cat_info.get("icon"),

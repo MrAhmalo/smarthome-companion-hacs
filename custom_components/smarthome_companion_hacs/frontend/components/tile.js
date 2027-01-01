@@ -405,8 +405,9 @@ export class Tile {
     const moving = state === 'opening' || state === 'closing';
     this.btnUp.disabled = unavailable;
     this.btnDown.disabled = unavailable;
-    this.btnStop.disabled = unavailable;
-    this.btnStop.hidden = false;
+    const canStop = !!(Number(st?.attributes?.supported_features) & 8);
+    this.btnStop.disabled = unavailable || !canStop;
+    this.btnStop.hidden = !canStop;
     if (moving) {
       this.btnStop.style.color = 'var(--cd-active, #ffc107)';
       this.btnStop.style.background = 'color-mix(in srgb, var(--cd-active) 25%, transparent)';

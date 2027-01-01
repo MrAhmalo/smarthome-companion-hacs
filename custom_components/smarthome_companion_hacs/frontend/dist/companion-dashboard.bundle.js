@@ -500,6 +500,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 @media (hover: hover) {
   .mini-btn:not(:disabled):hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 18%, transparent); }
 }
+.tile-btns .mini-btn[hidden] { display: none; }
 .mini-btn::after { content: ''; position: absolute; inset: -4px; }
 .mini-btn:disabled { opacity: .35; cursor: default; }
 .mini-btn:not(:disabled):active { transform: scale(0.9); }
@@ -3207,7 +3208,7 @@ function toggleEntity(hass, entityId) {
     case 'cover':
       return hass.callService('cover', 'toggle', { entity_id: entityId });
     case 'valve':
-      return hass.callService('valve', 'toggle', { entity_id: entityId });
+      return hass.callService('valve', ['open', 'opening'].includes(st?.state) ? 'close_valve' : 'open_valve', { entity_id: entityId });
     case 'script': return hass.callService('script', 'turn_on', { entity_id: entityId });
     case 'button': return hass.callService('button', 'press', { entity_id: entityId });
     case 'lock':
@@ -6298,8 +6299,9 @@ class Tile {
     const moving = state === 'opening' || state === 'closing';
     this.btnUp.disabled = unavailable;
     this.btnDown.disabled = unavailable;
-    this.btnStop.disabled = unavailable;
-    this.btnStop.hidden = false;
+    const canStop = !!(Number(st?.attributes?.supported_features) & 8);
+    this.btnStop.disabled = unavailable || !canStop;
+    this.btnStop.hidden = !canStop;
     if (moving) {
       this.btnStop.style.color = 'var(--cd-active, #ffc107)';
       this.btnStop.style.background = 'color-mix(in srgb, var(--cd-active) 25%, transparent)';
@@ -6929,6 +6931,7 @@ class GroupedCoverTile {
     const byDomain = {};
     for (const id of this.entityIds) {
       const d = domainOf(id);
+      if (cmd === 'stop' && d === 'cover' && !(this.hass.states[id]?.attributes?.supported_features & 8)) continue;
       (byDomain[d] ||= []).push(id);
     }
     for (const [dom, ids] of Object.entries(byDomain)) {
@@ -13847,8 +13850,10 @@ class DeviceWizard {
     this._renderFoot();
 
     const d = this.selectedDevice;
-    const isMultiDevice = this.channels.length > 1;
-    const activeChannels = this.channels.filter((c) => c.enabled);
+    const sensorOnly = ['rauchmelder', 'bewegungsmelder', 'bodenmessgeraet', 'raummessgeraet', 'solar'].includes(this.selectedCategory)
+      && !this.channels.some((ch) => ch.enabled && ch.category !== this.selectedCategory);
+    const isMultiDevice = !sensorOnly && this.channels.length > 1;
+    const activeChannels = sensorOnly ? [] : this.channels.filter((c) => c.enabled);
     const isMulti = isMultiDevice || activeChannels.length > 1;
 
     try {
@@ -13904,10 +13909,10 @@ class DeviceWizard {
           sub_entities,
         };
       } else {
-        const primary = activeChannels[0] || this.channels[0];
+        const primary = sensorOnly ? null : activeChannels[0] || this.channels[0];
         const fallbackPrimaryId = primary?.entity_id
-          || (this.selectedCategory === 'rauchmelder' ? (this.primaryEntityId || this.smokeEntityId) : undefined)
-          || (this.selectedCategory === 'solar' ? (this.powerEntityId || this.energyEntityId || this.sensorEntities.find((s) => s.type !== 'ignore')?.entity_id) : undefined)
+          || (this.selectedCategory === 'rauchmelder' ? this.smokeEntityId : undefined)
+          || (this.selectedCategory === 'solar' ? (this.powerEntityId || this.energyEntityId || this.sensorEntities.find((s) => s.type !== 'ignore' && domainOf(s.entity_id) === 'sensor')?.entity_id) : undefined)
           || (this.selectedCategory === 'bodenmessgeraet' && this.sensorPlacement === 'tile'
             ? (this.sensorEntities.find((s) => s.type === 'moisture')?.entity_id || this.sensorEntities.find((s) => s.type !== 'ignore')?.entity_id)
             : undefined)

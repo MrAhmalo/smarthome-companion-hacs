@@ -24,6 +24,7 @@ from homeassistant.helpers import entity_registry as er
 # pyrefly: ignore [missing-import]
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .power_source import PowerSource, setup_power_entities
 from .const import DOMAIN
 from .device_helpers import (
     build_group_device_info,
@@ -43,6 +44,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return
 
     module = (getattr(entry, "data", None) or {}).get("module", "legacy")
+    if store and module in ("hub", "legacy"):
+        setup_power_entities(hass, entry, store, async_add_entities, "cover", CompanionPowerCoverEntity)
     entry_id = getattr(entry, "entry_id", "default")
     domain_data = hass.data.setdefault(DOMAIN, {})
 
@@ -462,3 +465,18 @@ class HybridCover(CoverEntity):
         if self._unsub_tracker:
             self._unsub_tracker()
             self._unsub_tracker = None
+
+
+class CompanionPowerCoverEntity(PowerSource, CoverEntity):
+    _attr_supported_features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE
+    _attr_assumed_state = True
+
+    @property
+    def is_closed(self):
+        return not self.is_on
+
+    async def async_open_cover(self, **kwargs):
+        await self.async_turn_on()
+
+    async def async_close_cover(self, **kwargs):
+        await self.async_turn_off()

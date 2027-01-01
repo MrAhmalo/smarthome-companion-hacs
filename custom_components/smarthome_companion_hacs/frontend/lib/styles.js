@@ -495,6 +495,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 @media (hover: hover) {
   .mini-btn:not(:disabled):hover { background: color-mix(in srgb, var(--primary-text-color, #fff) 18%, transparent); }
 }
+.tile-btns .mini-btn[hidden] { display: none; }
 .mini-btn::after { content: ''; position: absolute; inset: -4px; }
 .mini-btn:disabled { opacity: .35; cursor: default; }
 .mini-btn:not(:disabled):active { transform: scale(0.9); }
