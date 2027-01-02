@@ -148,6 +148,9 @@ export class Settings {
   _syncFooter() {
     if (!this.saveBtn || !this.cancelBtn) return;
     const isStandalone = (this.tab === 'devices' || this.tab === 'automations') && !this._isDirty();
+    if (this.footerEl) {
+      this.footerEl.hidden = this.tab === 'automations' && !this._isDirty();
+    }
     this.cancelBtn.hidden = isStandalone;
     this.status.textContent = this._dirty ? 'Ungespeicherte Änderungen' : '';
     this.saveBtn.replaceChildren(
@@ -173,6 +176,8 @@ export class Settings {
         this._save();
       },
     }, icon('mdi:content-save'), 'Speichern');
+    this.footerEl = h('div', { class: 'dialog-foot' }, this.status,
+      h('div', { class: 'dialog-foot-actions' }, this.cancelBtn, this.saveBtn));
     this.el = h('div', { class: 'overlay', onClick: (e) => { if (e.target === this.el) this._close(); } },
       h('div', { class: 'dialog settings-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Einstellungen' },
         h('div', { class: 'dialog-head' },
@@ -180,8 +185,7 @@ export class Settings {
           h('h2', {}, 'Einstellungen'),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Schließen', title: 'Schließen', onClick: () => this._close() }, icon('mdi:close'))),
         h('div', { class: 'settings-main' }, this.tabBar, this.body),
-        h('div', { class: 'dialog-foot' }, this.status,
-          h('div', { class: 'dialog-foot-actions' }, this.cancelBtn, this.saveBtn))));
+        this.footerEl));
     this._onKeyDown = (e) => {
       if (e.key === 'Escape') this._close();
     };

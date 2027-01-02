@@ -664,10 +664,15 @@ async def async_upsert_managed_automation(
     else:
         ha_automations.append(ha_auto)
 
-    await async_write_ha_automations(hass, ha_automations)
+    prev_records = copy.deepcopy(records)
     records[rec_id] = record_spec
     if not await store.save_managed_automations(records):
         raise RuntimeError("Failed to save managed_automations store.")
+    try:
+        await async_write_ha_automations(hass, ha_automations)
+    except Exception:
+        await store.save_managed_automations(prev_records)
+        raise
     await async_reload_ha_automations(hass)
 
     result_record = copy.deepcopy(record_spec)
@@ -711,14 +716,19 @@ async def async_reset_managed_automation(
     else:
         ha_automations.append(ha_auto)
 
-    await async_write_ha_automations(hass, ha_automations)
     updated = copy.deepcopy(existing)
     updated["ha_id"] = ha_auto["id"]
     updated["generated_hash"] = gen_hash
     updated["updated_at"] = datetime.now().astimezone().isoformat()
+    prev_records = copy.deepcopy(records)
     records[rec_id] = updated
     if not await store.save_managed_automations(records):
         raise RuntimeError("Failed to persist reset managed automation.")
+    try:
+        await async_write_ha_automations(hass, ha_automations)
+    except Exception:
+        await store.save_managed_automations(prev_records)
+        raise
     await async_reload_ha_automations(hass)
 
     result_record = copy.deepcopy(updated)
@@ -729,10 +739,14 @@ async def async_reset_managed_automation(
 @_serialized
 async def async_delete_managed_automation(hass, store, rec_id: str) -> dict[str, Any]:
     """Delete a managed automation from both `automations.yaml` and CompanionStore."""
-    records = dict(store.get_managed_automations() or {})
+    prev_records = copy.deepcopy(store.get_managed_automations() or {})
+    records = dict(prev_records)
     existing = records.pop(rec_id, None)
     if existing is None:
         return {"deleted": False, "error": "not_found", "id": rec_id}
+
+    if not await store.save_managed_automations(records):
+        raise RuntimeError("Die Änderung konnte nicht gespeichert werden.")
 
     ha_id = str(existing.get("ha_id") or "")
     if ha_id:
@@ -740,9 +754,11 @@ async def async_delete_managed_automation(hass, store, rec_id: str) -> dict[str,
         idx, _ = _find_by_id(ha_automations, ha_id)
         if idx >= 0:
             ha_automations.pop(idx)
-            await async_write_ha_automations(hass, ha_automations)
+            try:
+                await async_write_ha_automations(hass, ha_automations)
+            except Exception:
+                await store.save_managed_automations(prev_records)
+                raise
             await async_reload_ha_automations(hass)
 
-    if not await store.save_managed_automations(records):
-        raise RuntimeError("Die Änderung konnte nicht gespeichert werden.")
     return {"deleted": True, "id": rec_id, "ha_id": ha_id}
