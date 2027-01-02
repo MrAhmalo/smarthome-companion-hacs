@@ -88,6 +88,7 @@ def async_register_websockets(hass):
     websocket_api.async_register_command(hass, handle_save_health_config)
     # Managed Native HA Automations
     websocket_api.async_register_command(hass, handle_list_managed_automations)
+    websocket_api.async_register_command(hass, handle_learn_signal)
     websocket_api.async_register_command(hass, handle_save_managed_automation)
     websocket_api.async_register_command(hass, handle_reset_managed_automation)
     websocket_api.async_register_command(hass, handle_delete_managed_automation)
@@ -1686,8 +1687,23 @@ async def handle_save_health_config(hass, connection, msg):
 # ═══════════════════════════════════════════════
 
 @websocket_api.websocket_command({
+    vol.Required("type"): "smarthome_companion/managed_automations/learn",
+    vol.Required("protocol"): vol.In(["mqtt", "zha_event", "shelly.click"]),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def handle_learn_signal(hass, connection, msg):
+    from .routines import learn_signal
+    try:
+        connection.send_result(msg["id"], await learn_signal(hass, msg["protocol"]))
+    except Exception as err:
+        connection.send_error(msg["id"], "learn_failed", str(err))
+
+
+@websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/managed_automations/list",
 })
+@websocket_api.require_admin
 @websocket_api.async_response
 async def handle_list_managed_automations(hass, connection, msg):
     """List managed native HA automations with live SHA-256 drift status."""
@@ -1700,10 +1716,13 @@ async def handle_list_managed_automations(hass, connection, msg):
         return
     try:
         items = await async_list_managed_automations(hass, store)
+        from .routines import overview
         entity_sets = get_configured_automation_entity_sets(hass, store)
+        details = await overview(hass, store, items, entity_sets)
         connection.send_result(msg["id"], {
             "automations": items,
             **entity_sets,
+            **details,
         })
     except Exception as err:  # noqa: BLE001
         _LOGGER.exception("Failed listing managed automations: %s", err)
@@ -1740,7 +1759,7 @@ async def handle_save_managed_automation(hass, connection, msg):
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/managed_automations/reset",
-    vol.Required("id"): str,
+    vol.Required("record_id"): str,
     vol.Optional("force_overwrite", default=False): bool,
 })
 @websocket_api.require_admin
@@ -1755,7 +1774,7 @@ async def handle_reset_managed_automation(hass, connection, msg):
         res = await async_reset_managed_automation(
             hass,
             store,
-            msg["id"],
+            msg["record_id"],
             force_overwrite=bool(msg.get("force_overwrite", False)),
         )
         connection.send_result(msg["id"], res)
@@ -1768,7 +1787,7 @@ async def handle_reset_managed_automation(hass, connection, msg):
 
 @websocket_api.websocket_command({
     vol.Required("type"): "smarthome_companion/managed_automations/delete",
-    vol.Required("id"): str,
+    vol.Required("record_id"): str,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -1779,7 +1798,7 @@ async def handle_delete_managed_automation(hass, connection, msg):
     if store is None:
         return
     try:
-        res = await async_delete_managed_automation(hass, store, msg["id"])
+        res = await async_delete_managed_automation(hass, store, msg["record_id"])
         connection.send_result(msg["id"], res)
     except Exception as err:  # noqa: BLE001
         _LOGGER.exception("Failed deleting managed automation: %s", err)

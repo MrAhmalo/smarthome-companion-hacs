@@ -68,7 +68,7 @@ export class Tile {
       onClick: () => {
         if (this.ctx?.isEditMode?.()) {
           const targetId = this.deviceId || this.spec?.device_id || this.entityId;
-          this.ctx.onOpenDevice?.(targetId);
+          this.ctx.onOpenDevice?.(targetId, this.spec);
           return;
         }
         const lockInfo = evaluatePowerLockClient(this.hass, this.spec);
@@ -109,7 +109,7 @@ export class Tile {
         e.stopPropagation();
         e.preventDefault();
         const targetId = this.deviceId || this.spec?.device_id || this.entityId;
-        this.ctx.onOpenDevice?.(targetId);
+        this.ctx.onOpenDevice?.(targetId, this.spec);
         return;
       }
       if (this.kind === 'media_player' && !e.target.closest('button') && !e.target.closest('.tile-info')) {
@@ -259,7 +259,7 @@ export class Tile {
   _onIcon() {
     if (this.ctx?.isEditMode?.()) {
       const targetId = this.deviceId || this.spec?.device_id || this.entityId;
-      this.ctx.onOpenDevice?.(targetId);
+      this.ctx.onOpenDevice?.(targetId, this.spec);
       return;
     }
     if (!this.hass) return;
@@ -535,7 +535,7 @@ export class GroupTile {
 
   _handleInfoOrRowClick(e) {
     if (this.ctx?.isEditMode?.()) {
-      if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id);
+      if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id, this.spec);
       else this.ctx.onOpenGroup?.(this.spec.group_id);
       return;
     }
@@ -559,7 +559,7 @@ export class GroupTile {
       onClick: (e) => {
         e.stopPropagation();
         if (this.ctx?.isEditMode?.()) {
-          if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id);
+          if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id, this.spec);
           else this.ctx.onOpenGroup?.(this.spec.group_id);
           return;
         }
@@ -680,7 +680,7 @@ export class GroupTile {
         e.stopPropagation();
         e.preventDefault();
         if (this.spec.device_id && !this.spec.group_id) {
-          this.ctx.onOpenDevice?.(this.spec.device_id);
+          this.ctx.onOpenDevice?.(this.spec.device_id, this.spec);
         } else {
           this.ctx.onOpenGroup?.(this.spec.group_id);
         }

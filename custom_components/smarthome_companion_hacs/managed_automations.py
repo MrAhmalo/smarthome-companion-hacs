@@ -13,15 +13,17 @@ Overwriting or resetting a modified automation requires explicit confirmation
 """
 from __future__ import annotations
 
+import asyncio
 import copy
-from datetime import datetime
 import hashlib
 import json
 import logging
 import os
 import re
 import tempfile
+from datetime import datetime
 from typing import Any
+from uuid import uuid4
 
 from .const import DOMAIN
 from .entity_resolver import (
@@ -30,6 +32,7 @@ from .entity_resolver import (
     get_hidden_hybrid_ids,
     resolve_to_master,
 )
+from .routines import build_routine, catalog
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -209,6 +212,9 @@ def build_ha_automation_dict(store, record: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(record, dict):
         raise ValueError("Automation record must be a dict.")
 
+    if record.get("kind"):
+        return build_routine(store, record)
+
     rec_id = _slugify_id(record.get("id") or "")
     ha_id = str(record.get("ha_id") or f"smc_managed_{rec_id}").strip()
     name = str(record.get("name") or rec_id).strip()
@@ -364,7 +370,7 @@ def get_configured_automation_entity_sets(hass, store) -> dict[str, list[str]]:
 
             ent_reg = er.async_get(hass)
             entries = getattr(ent_reg, "entities", None)
-            if isinstance(entries, dict):
+            if hasattr(entries, "values"):
                 for entry in entries.values():
                     if getattr(entry, "disabled_by", None):
                         continue
@@ -404,7 +410,53 @@ def _read_yaml_sync(path: str) -> list[dict[str, Any]]:
         return []
     if not isinstance(raw, list):
         raise ValueError(f"Expected list in {path}, got {type(raw).__name__}")
-    return [item for item in raw if isinstance(item, dict)]
+    if any(not isinstance(item, dict) for item in raw):
+        raise ValueError("Unbekanntes Format in automations.yaml")
+    return _Snapshot(raw)
+
+
+class _Snapshot(list):
+    """Keep the original list to detect concurrent HA edits before replacement."""
+
+    def __init__(self, rows):
+        super().__init__(rows)
+        self.original = copy.deepcopy(rows)
+
+
+def _patch_text(text, before, after):
+    """Splice exactly one managed entry, retaining all unrelated YAML bytes."""
+    import yaml
+    def dump(rows):
+        return yaml.safe_dump(rows, allow_unicode=True, sort_keys=False)
+
+    if not before:
+        if text.strip() and yaml.safe_load(text) == []:
+            text = text[:yaml.compose(text).start_mark.index]
+        result = text + ("\n" if text and not text.endswith("\n") else "") + dump(after)
+    else:
+        index = next((i for i, pair in enumerate(zip(before, after)) if pair[0] != pair[1]), min(len(before), len(after)))
+        if before == after:
+            return text
+        node = yaml.compose(text)
+        if node.flow_style:
+            raise ValueError("Bitte automations.yaml als YAML-Blockliste speichern.")
+        entries = [t.start_mark.index for t in yaml.scan(text)
+                   if isinstance(t, yaml.tokens.BlockEntryToken) and t.start_mark.column == node.start_mark.column]
+        if len(entries) != len(before):
+            raise ValueError("Einträge in automations.yaml sind nicht eindeutig.")
+        start = entries[index] if index < len(entries) else len(text)
+        end = entries[index+1] if index+1 < len(entries) else len(text)
+        # Keep blank lines and comments introducing the next rule.
+        while end > start:
+            line = text.rfind("\n", start, end-1)+1
+            if line <= start or text[line:end].strip() and not text[line:end].lstrip().startswith("#"):
+                break
+            end = line
+        replace = "" if len(after)<len(before) else dump([after[index]])
+        result = text[:start] + ("\n" if start and text[start-1] != "\n" else "") + replace + text[end:]
+    if (yaml.safe_load(result) or []) != after:
+        raise ValueError("Änderung nicht eindeutig. Datei unverändert.")
+    return result
 
 
 def _write_yaml_sync(path: str, automations: list[dict[str, Any]]) -> None:
@@ -412,16 +464,19 @@ def _write_yaml_sync(path: str, automations: list[dict[str, Any]]) -> None:
 
     parent = os.path.dirname(path) or "."
     os.makedirs(parent, exist_ok=True)
-    rendered = yaml.safe_dump(
-        automations,
-        allow_unicode=True,
-        sort_keys=False,
-        default_flow_style=False,
-    )
+    from pathlib import Path
+    old = Path(path).read_bytes() if os.path.exists(path) else b""
+    text = old.decode("utf-8")
+    before = getattr(automations, "original", [])
+    if (yaml.safe_load(text) or []) != before:
+        raise ValueError("Automationen wurden zwischenzeitlich geändert. Bitte neu laden.")
+    rendered = _patch_text(text, before, automations)
     fd, tmp_path = tempfile.mkstemp(prefix=".automations_", suffix=".yaml", dir=parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(rendered)
+        if (Path(path).read_bytes() if os.path.exists(path) else b"") != old:
+            raise ValueError("Datei geändert. Bitte neu laden.")
         os.replace(tmp_path, path)
     except Exception:
         try:
@@ -501,6 +556,16 @@ async def async_list_managed_automations(hass, store) -> list[dict[str, Any]]:
     return out
 
 
+def _serialized(fn):
+    async def run(hass, store, *args, **kwargs):
+        if not hasattr(store, "_routine_lock"):
+            store._routine_lock = asyncio.Lock()
+        async with store._routine_lock:
+            return await fn(hass, store, *args, **kwargs)
+    return run
+
+
+@_serialized
 async def async_upsert_managed_automation(
     hass,
     store,
@@ -512,12 +577,21 @@ async def async_upsert_managed_automation(
     if not isinstance(payload, dict):
         raise ValueError("Automation payload must be a dict.")
 
+    if payload.get("kind") == "button":
+        btn_inputs = payload.get("inputs")
+        if not isinstance(btn_inputs, dict):
+            raise ValueError("Angaben zur Taster-Automatisierung fehlen.")
+        payload = {
+            **payload,
+            **{k: btn_inputs.get(k) for k in ("trigger_entity", "bindings")},
+            "kind": None,
+        }
     records = dict(store.get_managed_automations() or {})
     raw_id = payload.get("id")
     if raw_id and str(raw_id).strip():
         rec_id = _slugify_id(str(raw_id))
     else:
-        rec_id = _slugify_id(f"{payload.get('name', 'btn')}_{int(datetime.now().timestamp() * 1000)}")
+        rec_id = _slugify_id(f"{payload.get('name', 'btn')}_{uuid4().hex}")
 
     existing = records.get(rec_id)
     ha_automations = await async_read_ha_automations(hass)
@@ -536,9 +610,17 @@ async def async_upsert_managed_automation(
     ha_id = (
         str(existing.get("ha_id"))
         if isinstance(existing, dict) and existing.get("ha_id")
-        else str(payload.get("ha_id") or f"smc_managed_{rec_id}")
+        else f"smc_managed_{rec_id}"
     )
 
+    if not existing and _find_by_id(ha_automations, ha_id)[0] >= 0:
+        raise ValueError("Diese ID ist bereits vergeben.")
+    if payload.get("kind"):
+        template = (await hass.async_add_executor_job(catalog)).get(payload["kind"])
+        if not template or template.get("native"):
+            raise ValueError("Unbekannte Automatisierung")
+        if not isinstance(payload.get("inputs"), dict):
+            raise ValueError("Angaben zur Automatisierung fehlen.")
     clean_bindings: list[dict[str, Any]] = []
     for b in payload.get("bindings") or []:
         if not isinstance(b, dict):
@@ -567,6 +649,8 @@ async def async_upsert_managed_automation(
         "bindings": clean_bindings,
         "updated_at": datetime.now().astimezone().isoformat(),
     }
+    if payload.get("kind"):
+        record_spec.update(kind=payload["kind"], inputs=copy.deepcopy(payload["inputs"]))
     if record_spec["mode"] not in VALID_MODES:
         record_spec["mode"] = "single"
 
@@ -591,6 +675,7 @@ async def async_upsert_managed_automation(
     return {"saved": True, "drift_status": "clean", "record": result_record}
 
 
+@_serialized
 async def async_reset_managed_automation(
     hass,
     store,
@@ -615,6 +700,8 @@ async def async_reset_managed_automation(
             "ha_id": existing.get("ha_id"),
         }
 
+    if existing.get("kind"):
+        await hass.async_add_executor_job(catalog)
     ha_auto = build_ha_automation_dict(store, existing)
     gen_hash = compute_automation_hash(ha_auto)
 
@@ -639,6 +726,7 @@ async def async_reset_managed_automation(
     return {"reset": True, "drift_status": "clean", "record": result_record}
 
 
+@_serialized
 async def async_delete_managed_automation(hass, store, rec_id: str) -> dict[str, Any]:
     """Delete a managed automation from both `automations.yaml` and CompanionStore."""
     records = dict(store.get_managed_automations() or {})
@@ -655,5 +743,6 @@ async def async_delete_managed_automation(hass, store, rec_id: str) -> dict[str,
             await async_write_ha_automations(hass, ha_automations)
             await async_reload_ha_automations(hass)
 
-    await store.save_managed_automations(records)
+    if not await store.save_managed_automations(records):
+        raise RuntimeError("Die Änderung konnte nicht gespeichert werden.")
     return {"deleted": True, "id": rec_id, "ha_id": ha_id}

@@ -1,0 +1,3083 @@
+{
+  "light": {
+    "name": "Lichtsteuerung",
+    "icon": "mdi:weather-sunset",
+    "description": "Uhrzeit und Sonnenstand",
+    "group": "Licht",
+    "fields": [
+      {
+        "key": "target_entity",
+        "label": "Lichter und Schalter",
+        "section": "Beleuchtung",
+        "type": "entity",
+        "required": true,
+        "domains": [
+          "light",
+          "switch"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "brightness",
+        "type": "number",
+        "label": "Helligkeit beim Einschalten",
+        "section": "Beleuchtung",
+        "unit": "%",
+        "min": 1,
+        "max": 100,
+        "default": null
+      },
+      {
+        "key": "color",
+        "type": "color",
+        "label": "Lichtfarbe",
+        "section": "Beleuchtung",
+        "default": ""
+      },
+      {
+        "key": "sunset_state",
+        "label": "Zustand bei Sonnenuntergang",
+        "section": "Sonnenstand",
+        "type": "select",
+        "default": "on",
+        "options": {
+          "on": "Einschalten",
+          "off": "Ausschalten",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "sunset_offset",
+        "label": "Versatz zum Sonnenuntergang",
+        "section": "Sonnenstand",
+        "type": "number",
+        "default": 0,
+        "unit": "min",
+        "min": -720,
+        "max": 720,
+        "step": 1,
+        "unless": [
+          "sunset_state",
+          "none"
+        ]
+      },
+      {
+        "key": "sunrise_state",
+        "label": "Zustand bei Sonnenaufgang",
+        "section": "Sonnenstand",
+        "type": "select",
+        "default": "off",
+        "options": {
+          "on": "Einschalten",
+          "off": "Ausschalten",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "sunrise_offset",
+        "label": "Versatz zum Sonnenaufgang",
+        "section": "Sonnenstand",
+        "type": "number",
+        "default": 0,
+        "unit": "min",
+        "min": -720,
+        "max": 720,
+        "step": 1,
+        "unless": [
+          "sunrise_state",
+          "none"
+        ]
+      },
+      {
+        "key": "enable_fixed_on",
+        "label": "Einschalten",
+        "section": "Erster Zeitplan",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "fixed_time_on",
+        "label": "Einschaltzeit",
+        "section": "Erster Zeitplan",
+        "type": "time",
+        "default": "06:00:00",
+        "when": [
+          "enable_fixed_on",
+          true
+        ]
+      },
+      {
+        "key": "enable_fixed_off",
+        "label": "Ausschalten",
+        "section": "Erster Zeitplan",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "fixed_time_off",
+        "label": "Ausschaltzeit",
+        "section": "Erster Zeitplan",
+        "type": "time",
+        "default": "23:00:00",
+        "when": [
+          "enable_fixed_off",
+          true
+        ]
+      },
+      {
+        "key": "days_slot_1",
+        "label": "Wochentage",
+        "section": "Erster Zeitplan",
+        "type": "select",
+        "default": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "options": {
+          "mon": "Montag",
+          "tue": "Dienstag",
+          "wed": "Mittwoch",
+          "thu": "Donnerstag",
+          "fri": "Freitag",
+          "sat": "Samstag",
+          "sun": "Sonntag"
+        },
+        "multiple": true
+      },
+      {
+        "key": "enable_fixed_on_2",
+        "label": "Einschalten",
+        "section": "Zweiter Zeitplan",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "fixed_time_on_2",
+        "label": "Einschaltzeit",
+        "section": "Zweiter Zeitplan",
+        "type": "time",
+        "default": "08:00:00",
+        "when": [
+          "enable_fixed_on_2",
+          true
+        ]
+      },
+      {
+        "key": "enable_fixed_off_2",
+        "label": "Ausschalten",
+        "section": "Zweiter Zeitplan",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "fixed_time_off_2",
+        "label": "Ausschaltzeit",
+        "section": "Zweiter Zeitplan",
+        "type": "time",
+        "default": "00:00:00",
+        "when": [
+          "enable_fixed_off_2",
+          true
+        ]
+      },
+      {
+        "key": "days_slot_2",
+        "label": "Wochentage",
+        "section": "Zweiter Zeitplan",
+        "type": "select",
+        "default": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "options": {
+          "mon": "Montag",
+          "tue": "Dienstag",
+          "wed": "Mittwoch",
+          "thu": "Donnerstag",
+          "fri": "Freitag",
+          "sat": "Samstag",
+          "sun": "Sonntag"
+        },
+        "multiple": true
+      },
+      {
+        "key": "condition_on",
+        "label": "Nur einschalten, wenn",
+        "section": "Bedingungen",
+        "type": "condition",
+        "default": []
+      },
+      {
+        "key": "condition_off",
+        "label": "Nur ausschalten, wenn",
+        "section": "Bedingungen",
+        "type": "condition",
+        "default": []
+      },
+      {
+        "key": "actions_on",
+        "label": "Aktionen beim Einschalten",
+        "section": "Zusätzliche Aktionen",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "actions_off",
+        "label": "Aktionen beim Ausschalten",
+        "section": "Zusätzliche Aktionen",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "manual_override_check",
+        "label": "Manuelle Änderungen beibehalten",
+        "section": "Manuelle Bedienung",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "override_duration",
+        "label": "Dauer",
+        "section": "Manuelle Bedienung",
+        "type": "number",
+        "default": 30,
+        "min": 1.0,
+        "max": 360.0,
+        "unit": "min",
+        "step": 1.0,
+        "when": [
+          "manual_override_check",
+          true
+        ]
+      }
+    ],
+    "source": "https://github.com/MrAhmalo/Ahmalo-Blueprint-Pack/blob/main/blueprints/automation/ahmalo/Lichtsteuerung.yaml",
+    "body": {
+      "mode": "restart",
+      "trigger": [
+        {
+          "platform": "sun",
+          "event": "sunset",
+          "offset": {
+            "$input": "sunset_offset"
+          },
+          "id": "trigger_sunset"
+        },
+        {
+          "platform": "sun",
+          "event": "sunrise",
+          "offset": {
+            "$input": "sunrise_offset"
+          },
+          "id": "trigger_sunrise"
+        },
+        {
+          "platform": "time",
+          "at": {
+            "$input": "fixed_time_on"
+          },
+          "id": "trigger_time_on_1"
+        },
+        {
+          "platform": "time",
+          "at": {
+            "$input": "fixed_time_off"
+          },
+          "id": "trigger_time_off_1"
+        },
+        {
+          "platform": "time",
+          "at": {
+            "$input": "fixed_time_on_2"
+          },
+          "id": "trigger_time_on_2"
+        },
+        {
+          "platform": "time",
+          "at": {
+            "$input": "fixed_time_off_2"
+          },
+          "id": "trigger_time_off_2"
+        },
+        {
+          "platform": "time_pattern",
+          "minutes": "/7",
+          "id": "trigger_watchdog"
+        }
+      ],
+      "variables": {
+        "entities": {
+          "$input": "target_entity"
+        },
+        "req_sunset": {
+          "$input": "sunset_state"
+        },
+        "req_sunrise": {
+          "$input": "sunrise_state"
+        },
+        "use_on_1": {
+          "$input": "enable_fixed_on"
+        },
+        "time_on_1": {
+          "$input": "fixed_time_on"
+        },
+        "use_off_1": {
+          "$input": "enable_fixed_off"
+        },
+        "time_off_1": {
+          "$input": "fixed_time_off"
+        },
+        "days_1": {
+          "$input": "days_slot_1"
+        },
+        "use_on_2": {
+          "$input": "enable_fixed_on_2"
+        },
+        "time_on_2": {
+          "$input": "fixed_time_on_2"
+        },
+        "use_off_2": {
+          "$input": "enable_fixed_off_2"
+        },
+        "time_off_2": {
+          "$input": "fixed_time_off_2"
+        },
+        "days_2": {
+          "$input": "days_slot_2"
+        },
+        "override_enabled": {
+          "$input": "manual_override_check"
+        },
+        "override_min": {
+          "$input": "override_duration"
+        }
+      },
+      "action": [
+        {
+          "condition": "template",
+          "value_template": "{% if trigger.id == 'trigger_watchdog' and override_enabled %}\n  {% set limit = now() - timedelta(minutes=override_min) %}\n  {% set recently_changed = expand(entities) | selectattr('last_changed', 'gt', limit) | list | length > 0 %}\n  {{ not recently_changed }}\n{% else %}\n  true\n{% endif %}\n"
+        },
+        {
+          "choose": [
+            {
+              "conditions": [
+                {
+                  "or": [
+                    "{{ trigger.id == 'trigger_sunset' and req_sunset == 'on' }}",
+                    "{{ trigger.id == 'trigger_sunrise' and req_sunrise == 'on' }}",
+                    "{{ trigger.id == 'trigger_time_on_1' and use_on_1 and now().strftime('%a')[:3].lower() in days_1 }}",
+                    "{{ trigger.id == 'trigger_time_on_2' and use_on_2 and now().strftime('%a')[:3].lower() in days_2 }}",
+                    {
+                      "and": [
+                        "{{ trigger.id == 'trigger_watchdog' }}",
+                        "{{ req_sunset == 'on' }}",
+                        {
+                          "condition": "sun",
+                          "after": "sunset",
+                          "after_offset": {
+                            "$input": "sunset_offset"
+                          }
+                        },
+                        {
+                          "condition": "template",
+                          "value_template": "{% set t_now = now() %} {% set day = t_now.strftime('%a')[:3].lower() %} {# Logik für Slot 1 #} {% set t_off_1 = today_at(time_off_1) %} {% if t_off_1 < today_at(\"12:00\") and t_now > today_at(\"12:00\") %}\n  {% set t_off_1 = t_off_1 + timedelta(days=1) %}\n{% endif %} {% set off_1_reached = use_off_1 and day in days_1 and t_now >= t_off_1 %} {# Logik für Slot 2 #} {% set t_off_2 = today_at(time_off_2) %} {% if t_off_2 < today_at(\"12:00\") and t_now > today_at(\"12:00\") %}\n  {% set t_off_2 = t_off_2 + timedelta(days=1) %}\n{% endif %} {% set off_2_reached = use_off_2 and day in days_2 and t_now >= t_off_2 %} {{ not off_1_reached and not off_2_reached }}\n"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "sequence": [
+                {
+                  "condition": {
+                    "$input": "condition_on"
+                  }
+                },
+                {
+                  "service": "homeassistant.turn_on",
+                  "target": {
+                    "entity_id": {
+                      "$input": "target_entity"
+                    }
+                  }
+                },
+                {
+                  "choose": [],
+                  "default": {
+                    "$input": "actions_on"
+                  }
+                }
+              ]
+            },
+            {
+              "conditions": [
+                {
+                  "or": [
+                    "{{ trigger.id == 'trigger_sunset' and req_sunset == 'off' }}",
+                    "{{ trigger.id == 'trigger_sunrise' and req_sunrise == 'off' }}",
+                    "{{ trigger.id == 'trigger_time_off_1' and use_off_1 and now().strftime('%a')[:3].lower() in days_1 }}",
+                    "{{ trigger.id == 'trigger_time_off_2' and use_off_2 and now().strftime('%a')[:3].lower() in days_2 }}",
+                    {
+                      "and": [
+                        "{{ trigger.id == 'trigger_watchdog' }}",
+                        {
+                          "or": [
+                            {
+                              "and": [
+                                "{{ req_sunrise == 'off' }}",
+                                {
+                                  "condition": "sun",
+                                  "after": "sunrise",
+                                  "after_offset": {
+                                    "$input": "sunrise_offset"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "condition": "template",
+                              "value_template": "{% set t_now = now() %} {% set day = t_now.strftime('%a')[:3].lower() %} {% set t_off_1 = today_at(time_off_1) %} {# Zeit gilt nur als erreicht, wenn wir nach der Uhrzeit sind UND (entweder es ist Nachmittag oder die Zeit ist vormittags und wir sind auch noch vormittags) #} {{ use_off_1 and day in days_1 and t_now >= t_off_1 and (t_now < today_at(\"12:00\") if t_off_1 < today_at(\"12:00\") else true) }}\n"
+                            },
+                            {
+                              "condition": "template",
+                              "value_template": "{% set t_now = now() %} {% set day = t_now.strftime('%a')[:3].lower() %} {% set t_off_2 = today_at(time_off_2) %} {{ use_off_2 and day in days_2 and t_now >= t_off_2 and (t_now < today_at(\"12:00\") if t_off_2 < today_at(\"12:00\") else true) }}\n"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "sequence": [
+                {
+                  "condition": {
+                    "$input": "condition_off"
+                  }
+                },
+                {
+                  "service": "homeassistant.turn_off",
+                  "target": {
+                    "entity_id": {
+                      "$input": "target_entity"
+                    }
+                  }
+                },
+                {
+                  "choose": [],
+                  "default": {
+                    "$input": "actions_off"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "presence": {
+    "name": "Anwesenheit",
+    "icon": "mdi:account-multiple-outline",
+    "description": "Wenn jemand kommt oder geht",
+    "group": "Zuhause",
+    "fields": [
+      {
+        "key": "presence_trigger",
+        "label": "Personen und Anwesenheitssensoren",
+        "section": "Anwesenheit",
+        "type": "entity",
+        "required": true,
+        "domains": [
+          "device_tracker",
+          "person",
+          "input_boolean",
+          "binary_sensor",
+          "input_button"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "presence_state",
+        "label": "Wenn",
+        "section": "Anwesenheit",
+        "type": "select",
+        "required": true,
+        "options": {
+          "home_any": "jemand nach Hause kommt",
+          "home_first": "die erste Person nach Hause kommt",
+          "not_home_any": "jemand das Haus verlässt",
+          "not_home_last": "alle das Haus verlassen haben"
+        },
+        "default": "home_any"
+      },
+      {
+        "key": "time_condition",
+        "label": "Tageszeit",
+        "section": "Anwesenheit",
+        "type": "select",
+        "default": "always",
+        "options": {
+          "always": "Immer ausführen",
+          "night_only": "Nur bei Nacht",
+          "day_only": "Nur bei Tag"
+        }
+      },
+      {
+        "key": "additional_conditions",
+        "label": "Weitere Bedingungen",
+        "section": "Anwesenheit",
+        "type": "condition",
+        "default": []
+      },
+      {
+        "key": "actions_to_execute",
+        "label": "Aktionen",
+        "section": "Anwesenheit",
+        "type": "action",
+        "default": [],
+        "required": true
+      }
+    ],
+    "source": "https://github.com/MrAhmalo/Ahmalo-Blueprint-Pack/blob/main/blueprints/automation/ahmalo/Anwesenheitssteuerung.yaml",
+    "body": {
+      "mode": "restart",
+      "variables": {
+        "presence_entities": {
+          "$input": "presence_trigger"
+        },
+        "presence_state": {
+          "$input": "presence_state"
+        },
+        "time_condition": {
+          "$input": "time_condition"
+        }
+      },
+      "trigger": [
+        {
+          "platform": "state",
+          "entity_id": {
+            "$input": "presence_trigger"
+          }
+        }
+      ],
+      "condition": [
+        {
+          "condition": "template",
+          "value_template": "{% set old = trigger.from_state %}\n{% set new = trigger.to_state %}\n{{ old is not none and new is not none\n   and old.state not in ['unknown', 'unavailable']\n   and new.state not in ['unknown', 'unavailable']\n   and (new.domain == 'input_button' or\n        ((old.state in ['home', 'on']) != (new.state in ['home', 'on']))) }}\n"
+        },
+        {
+          "condition": "template",
+          "value_template": "{{ (time_condition == 'always') or\n   (time_condition == 'night_only' and is_state('sun.sun', 'below_horizon')) or\n   (time_condition == 'day_only' and is_state('sun.sun', 'above_horizon')) }}\n"
+        },
+        {
+          "condition": "and",
+          "conditions": {
+            "$input": "additional_conditions"
+          }
+        }
+      ],
+      "action": [
+        {
+          "choose": [
+            {
+              "conditions": [
+                "{{ presence_state == 'home_any' }}",
+                "{{ trigger.to_state.domain == 'input_button' or\n   trigger.to_state.state in ['home', 'on'] }}\n"
+              ],
+              "sequence": {
+                "$input": "actions_to_execute"
+              }
+            },
+            {
+              "conditions": [
+                "{{ presence_state == 'home_first' }}",
+                "{{ trigger.to_state.domain == 'input_button' or\n   trigger.to_state.state in ['home', 'on'] }}\n",
+                "{{ trigger.to_state.domain == 'input_button' or\n   expand(presence_entities) | selectattr('state', 'in', ['home', 'on']) | list | count == 1 }}\n"
+              ],
+              "sequence": {
+                "$input": "actions_to_execute"
+              }
+            },
+            {
+              "conditions": [
+                "{{ presence_state == 'not_home_any' }}",
+                "{{ trigger.to_state.domain == 'input_button' or\n   trigger.to_state.state not in ['home', 'on'] }}\n"
+              ],
+              "sequence": {
+                "$input": "actions_to_execute"
+              }
+            },
+            {
+              "conditions": [
+                "{{ presence_state == 'not_home_last' }}",
+                "{{ trigger.to_state.domain == 'input_button' or\n   trigger.to_state.state not in ['home', 'on'] }}\n",
+                "{{ trigger.to_state.domain == 'input_button' or\n   expand(presence_entities) | selectattr('state', 'in', ['home', 'on']) | list | count == 0 }}\n"
+              ],
+              "sequence": {
+                "$input": "actions_to_execute"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "night": {
+    "name": "Nachtruhe",
+    "icon": "mdi:weather-night",
+    "description": "Licht nach einer Wartezeit ausschalten",
+    "group": "Zuhause",
+    "fields": [
+      {
+        "key": "target_floors",
+        "label": "Etagen",
+        "section": "Geräte und Ausnahmen",
+        "type": "floor",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "target_areas",
+        "label": "Räume",
+        "section": "Geräte und Ausnahmen",
+        "type": "area",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "target_entities",
+        "label": "Geräte",
+        "section": "Geräte und Ausnahmen",
+        "type": "target",
+        "default": [],
+        "domains": [
+          "light",
+          "switch"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "exclude_entities",
+        "label": "Geräte ausnehmen",
+        "section": "Geräte und Ausnahmen",
+        "type": "entity",
+        "default": [],
+        "domains": [],
+        "multiple": true
+      },
+      {
+        "key": "exclude_label",
+        "label": "Ausgenommene Geräte mit Label",
+        "section": "Geräte und Ausnahmen",
+        "type": "label",
+        "default": ""
+      },
+      {
+        "key": "blocker_label",
+        "label": "Blockierendes Label",
+        "section": "Erkennung",
+        "type": "label",
+        "default": "blocker"
+      },
+      {
+        "key": "light_switch_label",
+        "label": "Label für Lichtschalter",
+        "section": "Erkennung",
+        "type": "label",
+        "default": "leuchte"
+      },
+      {
+        "key": "timeout_presence",
+        "label": "Wartezeit mit Präsenzmelder",
+        "section": "Erkennung",
+        "type": "number",
+        "default": 5,
+        "min": 1,
+        "max": 120,
+        "unit": "min",
+        "step": 1
+      },
+      {
+        "key": "timeout_no_presence",
+        "label": "Wartezeit ohne Präsenzmelder",
+        "section": "Erkennung",
+        "type": "number",
+        "default": 30,
+        "min": 1,
+        "max": 240,
+        "unit": "min",
+        "step": 1
+      },
+      {
+        "key": "veto_group_1",
+        "label": "Gruppe 1",
+        "section": "Verknüpfte Räume",
+        "type": "area",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "veto_group_2",
+        "label": "Gruppe 2",
+        "section": "Verknüpfte Räume",
+        "type": "area",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "veto_group_3",
+        "label": "Gruppe 3",
+        "section": "Verknüpfte Räume",
+        "type": "area",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "veto_group_4",
+        "label": "Gruppe 4",
+        "section": "Verknüpfte Räume",
+        "type": "area",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "veto_group_5",
+        "label": "Gruppe 5",
+        "section": "Verknüpfte Räume",
+        "type": "area",
+        "default": [],
+        "multiple": true
+      },
+      {
+        "key": "time_weekday",
+        "label": "Beginn unter der Woche",
+        "section": "Zeitplan",
+        "type": "time",
+        "default": "23:00:00"
+      },
+      {
+        "key": "time_weekend",
+        "label": "Beginn am Wochenende",
+        "section": "Zeitplan",
+        "type": "time",
+        "default": "01:00:00"
+      },
+      {
+        "key": "time_end",
+        "label": "Ende der Nachtruhe",
+        "section": "Zeitplan",
+        "type": "time",
+        "default": "06:00:00"
+      },
+      {
+        "key": "watchdog_interval",
+        "label": "Prüfintervall",
+        "section": "Zeitplan",
+        "type": "number",
+        "default": 10,
+        "min": 5,
+        "max": 60,
+        "unit": "min",
+        "step": 1
+      },
+      {
+        "key": "notify_active",
+        "label": "Benachrichtigung senden",
+        "section": "Benachrichtigung",
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "source": "Intelligente Nachtabschaltung.yaml",
+    "body": {
+      "variables": {
+        "sel_floors": {
+          "$input": "target_floors"
+        },
+        "sel_areas": {
+          "$input": "target_areas"
+        },
+        "sel_targets": {
+          "$input": "target_entities"
+        },
+        "excl_entities": {
+          "$input": "exclude_entities"
+        },
+        "excl_label": {
+          "$input": "exclude_label"
+        },
+        "lbl_blocker": {
+          "$input": "blocker_label"
+        },
+        "lbl_is_light": {
+          "$input": "light_switch_label"
+        },
+        "g1": {
+          "$input": "veto_group_1"
+        },
+        "g2": {
+          "$input": "veto_group_2"
+        },
+        "g3": {
+          "$input": "veto_group_3"
+        },
+        "g4": {
+          "$input": "veto_group_4"
+        },
+        "g5": {
+          "$input": "veto_group_5"
+        },
+        "time_p": {
+          "$input": "timeout_presence"
+        },
+        "time_np": {
+          "$input": "timeout_no_presence"
+        },
+        "t_wd": {
+          "$input": "time_weekday"
+        },
+        "t_we": {
+          "$input": "time_weekend"
+        },
+        "t_end": {
+          "$input": "time_end"
+        },
+        "interval": {
+          "$input": "watchdog_interval"
+        },
+        "notify_on": {
+          "$input": "notify_active"
+        },
+        "is_weekend": "{{ now().weekday() in [4, 5] }}",
+        "start_time": "{{ t_we if is_weekend else t_wd }}",
+        "is_active_time": "{% set now_t = now().time() %} {% set start_t = strptime(start_time, '%H:%M:%S').time() %} {% set end_t = strptime(t_end, '%H:%M:%S').time() %} {% if start_t > end_t %} \n  {{ now_t >= start_t or now_t < end_t }}\n{% else %} \n  {{ start_t <= now_t < end_t }} \n{% endif %}\n",
+        "is_manual_run": "{{ trigger is not defined or trigger.platform is not defined or trigger.platform == null }}"
+      },
+      "trigger": [
+        {
+          "platform": "time",
+          "at": {
+            "$input": "time_weekday"
+          }
+        },
+        {
+          "platform": "time",
+          "at": {
+            "$input": "time_weekend"
+          }
+        },
+        {
+          "platform": "time_pattern",
+          "minutes": "/1"
+        }
+      ],
+      "condition": [
+        {
+          "condition": "template",
+          "value_template": "{% if trigger is defined and trigger.platform == 'time_pattern' %}\n   {# Prüfen ob Zeit aktiv UND Intervall erreicht ist #}\n   {{ is_active_time and (now().minute % interval == 0) }}\n{% elif trigger is defined and trigger.platform == 'time' %}\n  {# Nur den zur Tagesart passenden Startzeit-Trigger erlauben #}\n  {% set is_weekend_now = now().weekday() in [4, 5] %}\n  {% set now_hms = now().strftime('%H:%M:%S') %}\n  {{ (is_weekend_now and now_hms == t_we) or ((not is_weekend_now) and now_hms == t_wd) }}\n{% else %}\n   {# Manueller Lauf ist immer erlaubt #}\n   {{ true }}\n{% endif %}\n"
+        }
+      ],
+      "action": [
+        {
+          "variables": {
+            "all_targets": "{% set ns = namespace(e=[]) %} {% for f in sel_floors %}{% for a in floor_areas(f) %}{% set ns.e = ns.e + area_entities(a) %}{% endfor %}{% endfor %} {% for a in sel_areas %}{% set ns.e = ns.e + area_entities(a) %}{% endfor %} {# Targets Selector Handling - sicherstellen dass entity_id existiert #} {% if sel_targets.entity_id is defined %}\n   {% set ns.e = ns.e + expand(sel_targets.entity_id) | map(attribute='entity_id') | list %}\n{% endif %} {{ ns.e | unique | list }}\n",
+            "ignore_list": "{% set manual = excl_entities %} {% set labeled = label_entities(excl_label) | default([]) %} {{ (manual + labeled) | unique | list }}\n",
+            "active_blockers": "{{ label_entities(lbl_blocker) | expand | rejectattr('state', 'in', ['off', 'unavailable', 'unknown']) | map(attribute='entity_id') | list }}\n"
+          }
+        },
+        {
+          "variables": {
+            "result_data": "{% set ns = namespace(shutdown=[], debug=[]) %} {% set groups = [g1, g2, g3, g4, g5] %} {% set now_ts = as_timestamp(now()) %}\n{# --- Schleife durch alle Zielgeräte --- #} {% for eid in all_targets if eid not in ignore_list and states(eid) in ['on', 'open'] %}\n  {% set e = states[eid] %}\n  \n  {# Nur Lights oder Switches mit Label #}\n  {% if e.domain == 'light' or (e.domain == 'switch' and lbl_is_light in labels(eid)) %}\n    \n    {% set area = area_id(eid) %}\n    {% set entity_name = state_attr(eid, 'friendly_name') | default(eid) %}\n    \n    {# --- A: Veto-Check-Bereiche ermitteln --- #}\n    {% set check_areas = [area] if area else [] %}\n    {% for g in groups if area in g %}\n      {% set check_areas = check_areas + g %}\n    {% endfor %}\n    {% set check_areas = check_areas | unique | list %}\n    \n    {# --- B: Blocker Prüfung --- #}\n    {% set blocker_hit = false %}\n    {% set blocker_reason = \"\" %}\n    \n    {% for b_id in active_blockers %}\n      {% if area_id(b_id) in check_areas %}\n        {% set blocker_hit = true %}\n        {% set blocker_reason = \"Geräte-Blocker aktiv: \" ~ state_attr(b_id, 'friendly_name') %}\n      {% endif %}\n    {% endfor %}\n    \n    {# --- C: Sensoren Prüfung (FIX: Nur verfügbare Sensoren!) --- #}\n    {% set room_sensors = [] %}\n    {% if not blocker_hit %}\n       {% for c_area in check_areas %}\n         {% set area_devs = area_entities(c_area) %}\n         {% for dev in area_devs %}\n            {% if states[dev] is not none and states[dev].domain == 'binary_sensor' \n                  and state_attr(dev, 'device_class') in ['motion', 'occupancy', 'presence'] \n                  and states(dev) not in ['unavailable', 'unknown', 'none'] %}\n               {% set room_sensors = room_sensors + [dev] %}\n            {% endif %}\n         {% endfor %}\n       {% endfor %}\n       \n       {# Live Status prüfen #}\n       {% for s in room_sensors %}\n         {% if states(s) in ['on', 'home'] %}\n            {% set blocker_hit = true %}\n            {% set blocker_reason = \"Bewegung erkannt: \" ~ state_attr(s, 'friendly_name') %}\n         {% endif %}\n       {% endfor %}\n    {% endif %}\n\n    {# --- D: Timeout Prüfung --- #}\n    {% if not blocker_hit %}\n      {% set timeout_reached = false %}\n      {% set time_diff = 0 %}\n      \n      {# Wenn Sensoren da sind UND verfügbar sind #}\n      {% if room_sensors | count > 0 %}\n        \n        {% set ns_sens = namespace(last_change=0) %}\n        {% for s in room_sensors %}\n           {% set s_ts = as_timestamp(states[s].last_changed) %}\n           {% if s_ts and s_ts > ns_sens.last_change %}\n              {% set ns_sens.last_change = s_ts %}\n           {% endif %}\n        {% endfor %}\n        \n        {% if ns_sens.last_change > 0 %}\n            {% set time_diff = (now_ts - ns_sens.last_change) / 60 %}\n        {% else %}\n            {% set l_ts = as_timestamp(e.last_changed) %}\n            {% set time_diff = (now_ts - l_ts) / 60 %}\n        {% endif %}\n\n        {% if time_diff > time_p %}\n          {% set timeout_reached = true %}\n        {% else %}\n           {% set blocker_reason = \"Wartezeit Präsenz nicht erreicht (\" ~ time_diff|round(1) ~ \" / \" ~ time_p ~ \" Min)\" %}\n        {% endif %}\n        \n      {% else %}\n        {# Fall 2: Keine Sensoren -> Prüfe Licht-Laufzeit #}\n        {% set l_ts = as_timestamp(e.last_changed) %}\n        {% set time_diff = (now_ts - l_ts) / 60 %}\n        \n        {% if time_diff > time_np %}\n          {% set timeout_reached = true %}\n        {% else %}\n           {% set blocker_reason = \"Wartezeit (Licht an) nicht erreicht (\" ~ time_diff|round(1) ~ \" / \" ~ time_np ~ \" Min)\" %}\n        {% endif %}\n      {% endif %}\n      \n      {% if timeout_reached %}\n        {% set ns.shutdown = ns.shutdown + [eid] %}\n        {% set ns.debug = ns.debug + [\"🔴 AUSSCHALTEN: \" ~ entity_name ~ \" (Bereich: \" ~ (area|default('Keiner')) ~ \")\"] %}\n      {% else %}\n        {% set ns.debug = ns.debug + [\"🟢 BLEIBT AN: \" ~ entity_name ~ \" -> \" ~ blocker_reason] %}\n      {% endif %}\n    \n    {% else %}\n       {% set ns.debug = ns.debug + [\"🟢 BLEIBT AN: \" ~ entity_name ~ \" -> \" ~ blocker_reason] %}\n    {% endif %}\n  \n  {% endif %}\n{% endfor %}\n{{ {'shutdown': ns.shutdown, 'debug': ns.debug} }}\n"
+          }
+        },
+        {
+          "if": [
+            {
+              "condition": "template",
+              "value_template": "{{ is_manual_run }}"
+            }
+          ],
+          "then": [
+            {
+              "action": "persistent_notification.create",
+              "data": {
+                "title": "🔎 Diagnose: Smarte Nachtruhe",
+                "notification_id": "smart_night_debug",
+                "message": "**Debug Bericht** Zeit: {{ now().strftime('%H:%M:%S') }}\n**Gefundene Geräte:** {% if result_data.debug | count == 0 %} Keine aktiven Lichter gefunden. {% else %} {% for line in result_data.debug %} {{ line }} {% endfor %} {% endif %}\n**Aktion:** Es würden jetzt **{{ result_data.shutdown | count }}** Geräte ausgeschaltet werden.\n"
+              }
+            }
+          ]
+        },
+        {
+          "if": [
+            {
+              "condition": "template",
+              "value_template": "{{ not is_manual_run and result_data.shutdown | count > 0 }}"
+            }
+          ],
+          "then": [
+            {
+              "action": "homeassistant.turn_off",
+              "target": {
+                "entity_id": "{{ result_data.shutdown }}"
+              }
+            },
+            {
+              "if": [
+                {
+                  "condition": "template",
+                  "value_template": "{{ notify_on }}"
+                }
+              ],
+              "then": [
+                {
+                  "action": "persistent_notification.create",
+                  "data": {
+                    "title": "Smarte Nachtruhe",
+                    "notification_id": "smart_night_off_{{ now().strftime('%Y%m%d') }}",
+                    "message": "Um {{ now().strftime('%H:%M') }} Uhr wurden folgende vergessene Geräte ausgeschaltet:\n{% for entity in result_data.shutdown %} - {{ state_attr(entity, 'friendly_name') | default(entity) }} {% endfor %}\n"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "mode": "single"
+    }
+  },
+  "adaptive": {
+    "name": "Adaptives Licht",
+    "icon": "mdi:brightness-6",
+    "description": "Helligkeit im Tagesverlauf",
+    "group": "Licht",
+    "fields": [
+      {
+        "key": "target_label",
+        "label": "Label der Lampen",
+        "section": "Lichtgruppe",
+        "type": "label",
+        "required": true
+      },
+      {
+        "key": "poll_interval",
+        "label": "Prüfintervall",
+        "section": "Lichtgruppe",
+        "type": "number",
+        "default": 5,
+        "min": 1.0,
+        "max": 60.0,
+        "unit": "s",
+        "step": 1.0
+      },
+      {
+        "key": "manual_threshold",
+        "label": "Toleranz für manuellen Eingriff",
+        "section": "Lichtgruppe",
+        "type": "number",
+        "default": 15,
+        "min": 5.0,
+        "max": 50.0,
+        "unit": "%",
+        "step": 1.0
+      },
+      {
+        "key": "force_time",
+        "label": "Erzwingen beim Einschalten",
+        "section": "Lichtgruppe",
+        "type": "number",
+        "default": 15,
+        "min": 0.0,
+        "max": 60.0,
+        "unit": "s",
+        "step": 1.0
+      },
+      {
+        "key": "brightness_morning",
+        "label": "Morgens",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "number",
+        "default": 20,
+        "min": 1.0,
+        "max": 100.0,
+        "unit": "%",
+        "step": 1.0
+      },
+      {
+        "key": "time_morning",
+        "label": "Morgens ab",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "time",
+        "default": "07:00:00"
+      },
+      {
+        "key": "brightness_noon",
+        "label": "Mittags",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "number",
+        "default": 100,
+        "min": 1.0,
+        "max": 100.0,
+        "unit": "%",
+        "step": 1.0
+      },
+      {
+        "key": "time_noon",
+        "label": "Mittags ab",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "time",
+        "default": "13:00:00"
+      },
+      {
+        "key": "brightness_evening",
+        "label": "Abends",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "number",
+        "default": 40,
+        "min": 1.0,
+        "max": 100.0,
+        "unit": "%",
+        "step": 1.0
+      },
+      {
+        "key": "time_evening",
+        "label": "Abends ab",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "time",
+        "default": "20:00:00"
+      },
+      {
+        "key": "brightness_night",
+        "label": "Nachts",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "number",
+        "default": 10,
+        "min": 1.0,
+        "max": 100.0,
+        "unit": "%",
+        "step": 1.0
+      },
+      {
+        "key": "time_night",
+        "label": "Nachts ab",
+        "section": "Helligkeit im Tagesverlauf",
+        "type": "time",
+        "default": "23:00:00"
+      }
+    ],
+    "source": "https://github.com/MrAhmalo/Ahmalo-Blueprint-Pack/blob/main/blueprints/automation/ahmalo/Adaptives-Licht.yaml",
+    "body": {
+      "mode": "restart",
+      "max_exceeded": "silent",
+      "trigger": [
+        {
+          "platform": "time_pattern",
+          "seconds": "/1"
+        }
+      ],
+      "variables": {
+        "label_var": {
+          "$input": "target_label"
+        },
+        "interval_sec": {
+          "$input": "poll_interval"
+        },
+        "threshold_var": {
+          "$input": "manual_threshold"
+        },
+        "force_time_var": {
+          "$input": "force_time"
+        },
+        "t_m": {
+          "$input": "time_morning"
+        },
+        "b_m": {
+          "$input": "brightness_morning"
+        },
+        "t_n": {
+          "$input": "time_noon"
+        },
+        "b_n": {
+          "$input": "brightness_noon"
+        },
+        "t_e": {
+          "$input": "time_evening"
+        },
+        "b_e": {
+          "$input": "brightness_evening"
+        },
+        "t_nt": {
+          "$input": "time_night"
+        },
+        "b_nt": {
+          "$input": "brightness_night"
+        },
+        "ts_now": "{{ as_timestamp(now()) }}",
+        "ts_m": "{{ as_timestamp(today_at(t_m)) }}",
+        "ts_n": "{{ as_timestamp(today_at(t_n)) }}",
+        "ts_e": "{{ as_timestamp(today_at(t_e)) }}",
+        "ts_nt": "{{ as_timestamp(today_at(t_nt)) }}",
+        "target_brightness": "{% if ts_m <= ts_now < ts_n and (ts_n - ts_m) > 0 %}\n  {% set p = (ts_now - ts_m) / (ts_n - ts_m) %}\n  {{ ((b_m + (b_n - b_m) * p) | round(0)) | int }}\n{% elif ts_n <= ts_now < ts_e and (ts_e - ts_n) > 0 %}\n  {% set p = (ts_now - ts_n) / (ts_e - ts_n) %}\n  {{ ((b_n + (b_e - b_n) * p) | round(0)) | int }}\n{% elif ts_e <= ts_now < ts_nt and (ts_nt - ts_e) > 0 %}\n  {% set p = (ts_now - ts_e) / (ts_nt - ts_e) %}\n  {{ ((b_e + (b_nt - b_e) * p) | round(0)) | int }}\n{% else %}\n  {{ b_nt | int }}\n{% endif %}\n",
+        "active_lights": "{{ label_entities(label_var) | select('match', '^light\\.') | select('is_state', 'on') | list }}"
+      },
+      "action": [
+        {
+          "condition": "template",
+          "value_template": "{{ (now().second % (interval_sec | int)) == 0 }}"
+        },
+        {
+          "condition": "template",
+          "value_template": "{{ active_lights | count > 0 }}"
+        },
+        {
+          "repeat": {
+            "for_each": "{{ active_lights }}",
+            "sequence": [
+              {
+                "variables": {
+                  "current_entity": "{{ repeat.item }}",
+                  "brightness_attr": "{{ state_attr(current_entity, 'brightness') | default(0) }}",
+                  "current_pct": "{{ ((brightness_attr | float(0) / 255.0) * 100.0) | round(0) | int(0) }}",
+                  "diff": "{{ ((current_pct - target_brightness) | abs) | int(0) }}",
+                  "last_changed_sec": "{{ ((now() - states[current_entity].last_changed).total_seconds()) | int(0) }}",
+                  "is_forced": "{{ last_changed_sec < (force_time_var | int) }}",
+                  "is_within_threshold": "{{ diff <= (threshold_var | int) }}",
+                  "should_update": "{{ is_forced or is_within_threshold }}"
+                }
+              },
+              {
+                "if": "{{ should_update and (target_brightness | default(0) | int) > 0 }}",
+                "then": [
+                  {
+                    "service": "light.turn_on",
+                    "target": {
+                      "entity_id": "{{ current_entity }}"
+                    },
+                    "data": {
+                      "brightness_pct": "{{ target_brightness }}",
+                      "transition": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "blinds": {
+    "name": "Rollläden",
+    "icon": "mdi:window-shutter",
+    "description": "Öffnen, beschatten und lüften",
+    "group": "Zuhause",
+    "fields": [
+      {
+        "key": "shutter_entity",
+        "label": "Rollläden",
+        "section": "Auswahl",
+        "type": "entity",
+        "required": true,
+        "domains": [
+          "cover"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "time_open",
+        "label": "Öffnungszeit",
+        "section": "Öffnen & Schließen",
+        "type": "time",
+        "default": null
+      },
+      {
+        "key": "sunset_offset",
+        "label": "Versatz zum Sonnenuntergang",
+        "section": "Öffnen & Schließen",
+        "type": "number",
+        "default": null,
+        "unit": "min",
+        "min": -720,
+        "max": 720,
+        "step": 1
+      },
+      {
+        "key": "time_close",
+        "label": "Schließzeit",
+        "section": "Öffnen & Schließen",
+        "type": "time",
+        "default": null
+      },
+      {
+        "key": "heat_protection_enabled",
+        "label": "Hitzeschutz aktivieren",
+        "section": "Hitzeschutz",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "temp_sensor",
+        "label": "Außentemperatursensor",
+        "section": "Hitzeschutz",
+        "type": "entity",
+        "default": null,
+        "domains": [
+          "sensor"
+        ],
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "min_temp_heat",
+        "label": "Mindesttemperatur",
+        "section": "Hitzeschutz",
+        "type": "number",
+        "default": 10,
+        "min": 0,
+        "max": 30,
+        "unit": "°C",
+        "step": 1,
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "solar_intensity_sensor",
+        "label": "Sonnensensor",
+        "section": "Hitzeschutz",
+        "type": "entity",
+        "default": null,
+        "domains": [
+          "sensor"
+        ],
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "solar_threshold_start",
+        "label": "Beschatten ab",
+        "section": "Hitzeschutz",
+        "type": "number",
+        "default": 60,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "step": 1,
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "solar_threshold_stop",
+        "label": "Beschattung beenden unter",
+        "section": "Hitzeschutz",
+        "type": "number",
+        "default": 40,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "step": 1,
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "pos_shading",
+        "label": "Beschattungsposition",
+        "section": "Hitzeschutz",
+        "type": "number",
+        "default": 15,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "step": 1,
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "heat_protection_only_when_away",
+        "label": "Hitzeschutz nur bei Abwesenheit",
+        "section": "Hitzeschutz",
+        "type": "boolean",
+        "default": false,
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "heat_presence_entity",
+        "label": "Anwesenheitssensor",
+        "section": "Hitzeschutz",
+        "type": "entity",
+        "default": null,
+        "domains": [],
+        "when": [
+          "heat_protection_enabled",
+          true
+        ]
+      },
+      {
+        "key": "position_tolerance",
+        "label": "Positionstoleranz",
+        "section": "Lüftung & Toleranz",
+        "type": "number",
+        "default": 6,
+        "min": 0,
+        "max": 20,
+        "unit": "%",
+        "step": 1
+      },
+      {
+        "key": "ventilation_enabled",
+        "label": "Zum Lüften anhalten",
+        "section": "Lüftung & Toleranz",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "ventilation_position",
+        "label": "Lüftungsposition",
+        "section": "Lüftung & Toleranz",
+        "type": "number",
+        "default": 59,
+        "min": 0,
+        "max": 100,
+        "unit": "%",
+        "step": 1,
+        "when": [
+          "ventilation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "ventilation_morning_end",
+        "label": "Lüften bis",
+        "section": "Lüftung & Toleranz",
+        "type": "time",
+        "default": "11:00:00",
+        "when": [
+          "ventilation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "manual_override_duration",
+        "label": "Pause nach manueller Bedienung",
+        "section": "Lüftung & Toleranz",
+        "type": "number",
+        "default": 60,
+        "unit": "min",
+        "min": 0,
+        "max": 720,
+        "step": 1
+      },
+      {
+        "key": "simulation_enabled",
+        "label": "Anwesenheit simulieren",
+        "section": "Anwesenheitssimulation",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "simulation_require_global_switch",
+        "label": "Nur bei aktivem switch.anwesenheitssimulation",
+        "section": "Anwesenheitssimulation",
+        "type": "boolean",
+        "default": true,
+        "when": [
+          "simulation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "use_time_open_with_simulation",
+        "label": "Nur bei Simulation öffnen",
+        "section": "Anwesenheitssimulation",
+        "type": "boolean",
+        "default": false,
+        "when": [
+          "simulation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "use_time_close_with_simulation",
+        "label": "Nur bei Simulation schließen",
+        "section": "Anwesenheitssimulation",
+        "type": "boolean",
+        "default": false,
+        "when": [
+          "simulation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "random_min_minutes",
+        "label": "Frühester Versatz",
+        "section": "Anwesenheitssimulation",
+        "type": "number",
+        "default": -30,
+        "min": -120,
+        "max": 0,
+        "unit": "min",
+        "step": 1,
+        "when": [
+          "simulation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "random_max_minutes",
+        "label": "Spätester Versatz",
+        "section": "Anwesenheitssimulation",
+        "type": "number",
+        "default": 30,
+        "min": 0,
+        "max": 120,
+        "unit": "min",
+        "step": 1,
+        "when": [
+          "simulation_enabled",
+          true
+        ]
+      },
+      {
+        "key": "state_entity",
+        "label": "Vorlagensensor",
+        "section": "Status speichern",
+        "type": "entity",
+        "default": null,
+        "domains": [
+          "sensor",
+          "input_text"
+        ]
+      },
+      {
+        "key": "action_open",
+        "label": "Beim Öffnen",
+        "section": "Zusätzliche Aktionen",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "action_close",
+        "label": "Beim Schließen",
+        "section": "Zusätzliche Aktionen",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "action_shading_start",
+        "label": "Bei Beginn der Beschattung",
+        "section": "Zusätzliche Aktionen",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "action_shading_stop",
+        "label": "Am Ende der Beschattung",
+        "section": "Zusätzliche Aktionen",
+        "type": "action",
+        "default": []
+      }
+    ],
+    "source": "Ultimative Rollladen Steuerung.yaml",
+    "body": {
+      "mode": "parallel",
+      "max": 10,
+      "trigger_variables": {
+        "shutter_list": {
+          "$input": "shutter_entity"
+        },
+        "t_open": {
+          "$input": "time_open"
+        },
+        "t_close": {
+          "$input": "time_close"
+        },
+        "t_offset": {
+          "$input": "sunset_offset"
+        },
+        "use_time_open_with_simulation": {
+          "$input": "use_time_open_with_simulation"
+        },
+        "use_time_close_with_simulation": {
+          "$input": "use_time_close_with_simulation"
+        },
+        "sim_enabled": {
+          "$input": "simulation_enabled"
+        },
+        "sim_require_global_switch": {
+          "$input": "simulation_require_global_switch"
+        },
+        "sim_rand_min": {
+          "$input": "random_min_minutes"
+        },
+        "sim_rand_max": {
+          "$input": "random_max_minutes"
+        }
+      },
+      "trigger": [
+        {
+          "platform": "template",
+          "id": "smart_timer",
+          "value_template": "{% set ns = namespace(triggered=false) %} {% set now_str = now().strftime('%H:%M') %} {% set global_sim_active = states('switch.anwesenheitssimulation') == 'on' %} {% set sim_runtime_active = sim_enabled and (not sim_require_global_switch or global_sim_active) %}\n{# Schleife durch alle konfigurierten Rollläden dieser Automation #} {% for entity in shutter_list %}\n  {# 1. Zufalls-Offset berechnen (Identische Logik wie in Action) #}\n  {% if sim_runtime_active %}\n    {% set seed_str = (entity ~ now().date()) | string %}\n    {# SHA1 Funktion nutzen #}\n    {% set hex_hash = sha1(seed_str) %}\n    {% set seed_val = hex_hash[:6] | int(base=16) %}\n    {% set r_min = sim_rand_min | int %}\n    {% set r_max = sim_rand_max | int %}\n    {% set range_span = (r_max * 60) - (r_min * 60) %}\n    {% if range_span > 0 %}\n       {% set offset = (seed_val % (range_span + 1)) + (r_min * 60) %}\n    {% else %}\n       {% set offset = r_min * 60 %}\n    {% endif %}\n  {% else %}\n    {% set offset = 0 %}\n  {% endif %}\n\n  {# 2. Prüfen: Ist Öffnungszeit erreicht? #}\n  {% if t_open != none %}\n    {% if not use_time_open_with_simulation or (use_time_open_with_simulation and sim_runtime_active) %}\n       {% set target_open = today_at(t_open) + timedelta(seconds=offset) %}\n       {% if target_open.strftime('%H:%M') == now_str %}\n         {% set ns.triggered = true %}\n       {% endif %}\n    {% endif %}\n  {% endif %}\n\n  {# 3. Prüfen: Ist Schließzeit (Fest) erreicht? #}\n  {% if t_close != none %}\n    {% if not use_time_close_with_simulation or (use_time_close_with_simulation and sim_runtime_active) %}\n       {% set target_close = today_at(t_close) + timedelta(seconds=offset) %}\n       {% if target_close.strftime('%H:%M') == now_str %}\n         {% set ns.triggered = true %}\n       {% endif %}\n    {% endif %}\n  {% endif %}\n\n  {# 4. Prüfen: Ist Schließzeit (Sonnenuntergang) erreicht? #}\n  {% if t_offset != none %}\n    {% if not use_time_close_with_simulation or (use_time_close_with_simulation and sim_runtime_active) %}\n       {% set next_setting = state_attr('sun.sun', 'next_setting') %}\n       {% if next_setting != none %}\n         {% set next_dt = next_setting | as_datetime | as_local %}\n         {# Sonnenuntergang für heute ermitteln #}\n         {% set sunset_today = next_dt if next_dt.day == now().day else next_dt - timedelta(days=1) %}\n         {% set off_sec = (t_offset.hours|default(0)*3600) + (t_offset.minutes|default(0)*60) + (t_offset.seconds|default(0)) %}\n         {% set target_sunset = sunset_today + timedelta(seconds=off_sec) + timedelta(seconds=offset) %}\n         {% if target_sunset.strftime('%H:%M') == now_str %}\n           {% set ns.triggered = true %}\n         {% endif %}\n       {% endif %}\n    {% endif %}\n  {% endif %}\n{% endfor %}\n{{ ns.triggered }}\n"
+        },
+        {
+          "platform": "state",
+          "entity_id": {
+            "$input": "shutter_entity"
+          },
+          "attribute": "current_position",
+          "id": "manual_move"
+        },
+        {
+          "platform": "state",
+          "entity_id": {
+            "$input": "solar_intensity_sensor"
+          },
+          "id": "solar_change"
+        },
+        {
+          "platform": "time_pattern",
+          "minutes": "/20",
+          "id": "watchdog"
+        }
+      ],
+      "variables": {
+        "shutter_list": {
+          "$input": "shutter_entity"
+        },
+        "temp_sensor": {
+          "$input": "temp_sensor"
+        },
+        "heat_presence_entity": {
+          "$input": "heat_presence_entity"
+        },
+        "pos_vent": {
+          "$input": "ventilation_position"
+        },
+        "pos_shade": {
+          "$input": "pos_shading"
+        },
+        "vent_active": {
+          "$input": "ventilation_enabled"
+        },
+        "heat_enabled": {
+          "$input": "heat_protection_enabled"
+        },
+        "heat_only_when_away": {
+          "$input": "heat_protection_only_when_away"
+        },
+        "tol": {
+          "$input": "position_tolerance"
+        },
+        "override_dur": {
+          "$input": "manual_override_duration"
+        },
+        "vent_morning_end": {
+          "$input": "ventilation_morning_end"
+        },
+        "sim_local_enabled": {
+          "$input": "simulation_enabled"
+        },
+        "sim_require_global_switch": {
+          "$input": "simulation_require_global_switch"
+        },
+        "use_time_open_with_simulation": {
+          "$input": "use_time_open_with_simulation"
+        },
+        "use_time_close_with_simulation": {
+          "$input": "use_time_close_with_simulation"
+        },
+        "sim_rand_min": {
+          "$input": "random_min_minutes"
+        },
+        "sim_rand_max": {
+          "$input": "random_max_minutes"
+        },
+        "input_time_open": {
+          "$input": "time_open"
+        },
+        "input_sunset_offset": {
+          "$input": "sunset_offset"
+        },
+        "input_time_close": {
+          "$input": "time_close"
+        },
+        "min_temp_heat": {
+          "$input": "min_temp_heat"
+        },
+        "solar_sensor": {
+          "$input": "solar_intensity_sensor"
+        },
+        "solar_start": {
+          "$input": "solar_threshold_start"
+        },
+        "solar_stop": {
+          "$input": "solar_threshold_stop"
+        },
+        "state_entity": {
+          "$input": "state_entity"
+        },
+        "override_seconds": "{% set h = override_dur.hours | default(0) | int %} {% set m = override_dur.minutes | default(0) | int %} {% set s = override_dur.seconds | default(0) | int %} {{ (h * 3600) + (m * 60) + s }}\n",
+        "temp_val": "{% if temp_sensor != none and states(temp_sensor) not in ['unavailable', 'unknown', 'none'] %}\n  {{ states(temp_sensor) | float(0) }}\n{% else %} 0 {% endif %}\n",
+        "solar_val": "{% if solar_sensor != none and solar_sensor != [] and states(solar_sensor) not in ['unavailable', 'unknown', 'none'] %}\n  {{ states(solar_sensor) | float(0) }}\n{% else %} 0 {% endif %}\n",
+        "is_hot": "{% if solar_sensor != none and solar_sensor != [] %}\n  {{ heat_enabled and temp_val >= min_temp_heat and solar_val >= solar_start }}\n{% else %}\n  {{ heat_enabled and temp_val >= 25.0 }}\n{% endif %}\n",
+        "should_release_heat": "{% if solar_sensor != none and solar_sensor != [] %}\n  {{ not heat_enabled or temp_val < (min_temp_heat - 1.0) or solar_val < solar_stop }}\n{% else %}\n  {{ not heat_enabled or temp_val < 23.5 }}\n{% endif %}\n",
+        "heat_presence_ok": "{% if not heat_only_when_away %}\n  true\n{% elif heat_presence_entity == none %}\n  true\n{% else %}\n  {% set st = states(heat_presence_entity) | lower %}\n  {{ st in ['off', 'not_home', 'away', 'abwesend', 'unoccupied', 'unknown', 'unavailable'] }}\n{% endif %}\n"
+      },
+      "action": [
+        {
+          "variables": {
+            "target_entities": "{% if trigger.id == 'manual_move' %}\n  {{ [trigger.entity_id] }}\n{% else %}\n  {{ shutter_list }}\n{% endif %}\n"
+          }
+        },
+        {
+          "repeat": {
+            "for_each": "{{ target_entities }}",
+            "sequence": [
+              {
+                "variables": {
+                  "current_entity": "{{ repeat.item }}",
+                  "current_pos": "{{ state_attr(repeat.item, 'current_position') | int(0) }}",
+                  "is_sim_active": "{% set global_sim_active = states('switch.anwesenheitssimulation') == 'on' %} {{ sim_local_enabled and (not sim_require_global_switch or global_sim_active) }}\n",
+                  "random_offset_seconds": "{% if is_sim_active %}\n  {% set seed_str = (current_entity ~ now().date()) | string %}\n  {# Fehlerbehebung: sha1 Funktion statt Filter #}\n  {% set hex_hash = sha1(seed_str) %}\n  {% set seed_val = hex_hash[:6] | int(base=16) %}\n  {% set r_min = sim_rand_min | int %}\n  {% set r_max = sim_rand_max | int %}\n  {% set range_span = (r_max * 60) - (r_min * 60) %}\n  {% if range_span > 0 %}\n    {{ (seed_val % (range_span + 1)) + (r_min * 60) }}\n  {% else %} {{ r_min * 60 }} {% endif %}\n{% else %} 0 {% endif %}\n",
+                  "seconds_since_change": "{% set s_obj = states[repeat.item] %} {% if s_obj is defined and s_obj is not none and s_obj.last_changed is defined %}\n  {{ (now() - s_obj.last_changed).total_seconds() }}\n{% else %} {{ override_seconds + 100 }} {% endif %}\n",
+                  "is_recently_moved": "{{ seconds_since_change < override_seconds }}",
+                  "saved_state": "{% if state_entity != none and states(state_entity) not in ['unknown', 'unavailable'] %}\n  {% set attrs = state_attr(state_entity, 'states') %}\n  {% if attrs is mapping %}\n    {{ attrs.get(current_entity, 'unknown') }}\n  {% else %}\n    unknown\n  {% endif %}\n{% else %}\n  unknown\n{% endif %}\n",
+                  "was_shaded": "{% if state_entity != none and saved_state != 'unknown' %}\n  {{ saved_state == 'shaded' }}\n{% else %}\n  {{ (current_pos - pos_shade) | abs <= tol and current_pos > tol }}\n{% endif %}\n"
+                }
+              },
+              {
+                "choose": [
+                  {
+                    "conditions": [
+                      {
+                        "condition": "template",
+                        "value_template": "{{ trigger.id in ['smart_timer', 'watchdog'] }}"
+                      },
+                      {
+                        "condition": "template",
+                        "value_template": "{% set h_sunset = input_sunset_offset != none %} {% set h_close = input_time_close != none %} {% set use_sim = use_time_close_with_simulation %} {% set sim_ok = not use_sim or (use_sim and is_sim_active) %}\n{% set triggered_by_timer = (trigger.id == 'smart_timer') %} {% set now_str = now().strftime('%H:%M') %}\n{% set close_sunset = false %} {% if sim_ok and h_sunset %}\n  {% set next_set_raw = state_attr('sun.sun', 'next_setting') %}\n  {% if next_set_raw != none %}\n    {% set next_set = next_set_raw | as_datetime | as_local %}\n    {% set today_sunset = next_set if next_set.day == now().day else next_set - timedelta(days=1) %}\n    {% set d = input_sunset_offset %}\n    {% set off_sec = (d.hours|default(0)*3600) + (d.minutes|default(0)*60) + (d.seconds|default(0)) %}\n    {% set target_time = today_sunset + timedelta(seconds=off_sec) + timedelta(seconds=random_offset_seconds) %}\n    {% set close_sunset = (now() >= target_time) or (triggered_by_timer and now_str == target_time.strftime('%H:%M')) %}\n  {% endif %}\n{% endif %}\n{% set close_fixed = false %} {% if sim_ok and h_close %}\n  {% set target_time = today_at(input_time_close) + timedelta(seconds=random_offset_seconds) %}\n  {% set close_fixed = (now() >= target_time) or (triggered_by_timer and now_str == target_time.strftime('%H:%M')) %}\n{% endif %}\n{{ close_sunset or close_fixed }}\n"
+                      },
+                      {
+                        "condition": "template",
+                        "value_template": "{{ current_pos > 0 and not is_recently_moved }}"
+                      }
+                    ],
+                    "sequence": [
+                      {
+                        "choose": [],
+                        "default": {
+                          "$input": "action_close"
+                        }
+                      },
+                      {
+                        "action": "cover.close_cover",
+                        "target": {
+                          "entity_id": "{{ current_entity }}"
+                        }
+                      },
+                      {
+                        "event": "ultimative_shutter_state",
+                        "event_data": {
+                          "entity_id": "{{ current_entity }}",
+                          "state": "closed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "conditions": [
+                      {
+                        "condition": "trigger",
+                        "id": "manual_move"
+                      },
+                      {
+                        "condition": "template",
+                        "value_template": "{{ vent_active and now().strftime('%H:%M:%S') < vent_morning_end }}"
+                      },
+                      {
+                        "condition": "template",
+                        "value_template": "{% if trigger.from_state and trigger.to_state %}\n  {% set from_p = trigger.from_state.attributes.current_position | int(0) %}\n  {% set to_p = trigger.to_state.attributes.current_position | int(0) %}\n  {{ from_p < pos_vent and to_p >= pos_vent and to_p > from_p }}\n{% else %} false {% endif %}\n"
+                      }
+                    ],
+                    "sequence": [
+                      {
+                        "action": "cover.stop_cover",
+                        "target": {
+                          "entity_id": "{{ current_entity }}"
+                        }
+                      },
+                      {
+                        "event": "ultimative_shutter_state",
+                        "event_data": {
+                          "entity_id": "{{ current_entity }}",
+                          "state": "ventilating"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "conditions": [
+                      {
+                        "condition": "template",
+                        "value_template": "{{ trigger.id in ['smart_timer', 'watchdog', 'solar_change'] }}"
+                      },
+                      {
+                        "condition": "template",
+                        "value_template": "{% set use_sim = use_time_open_with_simulation %} {% set sim_ok = not use_sim or (use_sim and is_sim_active) %}\n{% if sim_ok and input_time_open != none %}\n  {% set target_time = today_at(input_time_open) + timedelta(seconds=random_offset_seconds) %}\n  {{ now() >= target_time or (trigger.id == 'smart_timer' and now().strftime('%H:%M') == target_time.strftime('%H:%M')) }}\n{% elif sim_ok %}\n  true\n{% else %}\n  false\n{% endif %}\n"
+                      },
+                      {
+                        "condition": "template",
+                        "value_template": "{# Verhindern, dass morgens geöffnet wird, wenn es schon Schließzeit ist #} {% set next_set_raw = state_attr('sun.sun', 'next_setting') %} {% if next_set_raw != none %} {% set next_set = next_set_raw | as_datetime | as_local %} {% set today_sunset = next_set if next_set.day == now().day else next_set - timedelta(days=1) %} {% set d = input_sunset_offset %} {% set off_sec = (d.hours|default(0)*3600) + (d.minutes|default(0)*60) + (d.seconds|default(0)) if d != none else 0 %} {% set target_close = today_sunset + timedelta(seconds=off_sec) + timedelta(seconds=random_offset_seconds) %} {{ now() < target_close }} {% else %} true {% endif %}\n"
+                      }
+                    ],
+                    "sequence": [
+                      {
+                        "choose": [
+                          {
+                            "conditions": [
+                              {
+                                "condition": "template",
+                                "value_template": "{{ is_hot }}"
+                              },
+                              {
+                                "condition": "template",
+                                "value_template": "{{ heat_presence_ok }}"
+                              },
+                              {
+                                "condition": "template",
+                                "value_template": "{{ current_pos > (pos_shade + tol) and not is_recently_moved }}"
+                              }
+                            ],
+                            "sequence": [
+                              {
+                                "choose": [],
+                                "default": {
+                                  "$input": "action_shading_start"
+                                }
+                              },
+                              {
+                                "action": "cover.set_cover_position",
+                                "data": {
+                                  "position": {
+                                    "$input": "pos_shading"
+                                  }
+                                },
+                                "target": {
+                                  "entity_id": "{{ current_entity }}"
+                                }
+                              },
+                              {
+                                "event": "ultimative_shutter_state",
+                                "event_data": {
+                                  "entity_id": "{{ current_entity }}",
+                                  "state": "shaded"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "conditions": [
+                              {
+                                "condition": "template",
+                                "value_template": "{{ should_release_heat and vent_active }}"
+                              },
+                              {
+                                "condition": "time",
+                                "before": {
+                                  "$input": "ventilation_morning_end"
+                                }
+                              },
+                              {
+                                "condition": "template",
+                                "value_template": "{{ (current_pos - pos_vent) | abs > tol and not is_recently_moved }}"
+                              }
+                            ],
+                            "sequence": [
+                              {
+                                "choose": [
+                                  {
+                                    "conditions": [
+                                      {
+                                        "condition": "template",
+                                        "value_template": "{{ was_shaded }}"
+                                      }
+                                    ],
+                                    "sequence": {
+                                      "$input": "action_shading_stop"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "action": "cover.set_cover_position",
+                                "data": {
+                                  "position": {
+                                    "$input": "ventilation_position"
+                                  }
+                                },
+                                "target": {
+                                  "entity_id": "{{ current_entity }}"
+                                }
+                              },
+                              {
+                                "event": "ultimative_shutter_state",
+                                "event_data": {
+                                  "entity_id": "{{ current_entity }}",
+                                  "state": "ventilating"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "conditions": [
+                              {
+                                "condition": "template",
+                                "value_template": "{{ should_release_heat }}"
+                              },
+                              {
+                                "condition": "template",
+                                "value_template": "{{ current_pos < (100 - tol) and not is_recently_moved }}"
+                              },
+                              {
+                                "condition": "or",
+                                "conditions": [
+                                  {
+                                    "condition": "time",
+                                    "after": {
+                                      "$input": "ventilation_morning_end"
+                                    }
+                                  },
+                                  {
+                                    "condition": "template",
+                                    "value_template": "{{ not vent_active }}"
+                                  }
+                                ]
+                              }
+                            ],
+                            "sequence": [
+                              {
+                                "choose": [
+                                  {
+                                    "conditions": [
+                                      {
+                                        "condition": "template",
+                                        "value_template": "{{ was_shaded }}"
+                                      }
+                                    ],
+                                    "sequence": {
+                                      "$input": "action_shading_stop"
+                                    }
+                                  }
+                                ],
+                                "default": {
+                                  "$input": "action_open"
+                                }
+                              },
+                              {
+                                "action": "cover.open_cover",
+                                "target": {
+                                  "entity_id": "{{ current_entity }}"
+                                }
+                              },
+                              {
+                                "event": "ultimative_shutter_state",
+                                "event_data": {
+                                  "entity_id": "{{ current_entity }}",
+                                  "state": "open"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "shelly": {
+    "name": "Shelly Schalter & Taster",
+    "icon": "mdi:gesture-tap-button",
+    "description": "Ein oder zwei Eingänge belegen",
+    "group": "Tasten",
+    "fields": [
+      {
+        "key": "inputs",
+        "label": "Eingänge",
+        "section": "Schalter",
+        "type": "select",
+        "default": "left",
+        "options": {
+          "left": "Eingang 0",
+          "right": "Eingang 1",
+          "both": "Beide Eingänge"
+        }
+      },
+      {
+        "key": "shelly_input_left",
+        "label": "Taster oder Schalter",
+        "section": "Eingang 0",
+        "type": "entity",
+        "default": "",
+        "domains": [
+          "event",
+          "binary_sensor",
+          "switch"
+        ]
+      },
+      {
+        "key": "left_mode_single",
+        "label": "Einfachklick",
+        "section": "Eingang 0",
+        "type": "select",
+        "default": "smart_toggle",
+        "options": {
+          "smart_toggle": "Gemeinsam umschalten",
+          "cycle_dim": "Helligkeitsstufen",
+          "hold_dim": "Stufenlos dimmen",
+          "label_toggle": "Label umschalten",
+          "room_kill": "Raum ausschalten",
+          "custom": "Eigene Aktion",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "left_click_type",
+        "label": "Auslösen",
+        "section": "Eingang 0",
+        "type": "select",
+        "default": "push",
+        "options": {
+          "push": "Sofort beim Drücken",
+          "release": "Beim Loslassen"
+        }
+      },
+      {
+        "key": "left_mode_double",
+        "label": "Doppelklick",
+        "section": "Eingang 0",
+        "type": "select",
+        "default": "cycle_dim",
+        "options": {
+          "smart_toggle": "Gemeinsam umschalten",
+          "cycle_dim": "Helligkeitsstufen",
+          "hold_dim": "Stufenlos dimmen",
+          "label_toggle": "Label umschalten",
+          "room_kill": "Raum ausschalten",
+          "custom": "Eigene Aktion",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "left_mode_long",
+        "label": "Gedrückt halten",
+        "section": "Eingang 0",
+        "type": "select",
+        "default": "hold_dim",
+        "options": {
+          "smart_toggle": "Gemeinsam umschalten",
+          "cycle_dim": "Helligkeitsstufen",
+          "hold_dim": "Stufenlos dimmen",
+          "label_toggle": "Label umschalten",
+          "room_kill": "Raum ausschalten",
+          "custom": "Eigene Aktion",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "left_lights",
+        "label": "Lichter",
+        "section": "Eingang 0",
+        "type": "target",
+        "default": [],
+        "domains": [
+          "light"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "left_switches",
+        "label": "Schalter",
+        "section": "Eingang 0",
+        "type": "target",
+        "default": [],
+        "domains": [
+          "switch"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "left_area",
+        "label": "Raum",
+        "section": "Eingang 0",
+        "type": "area",
+        "default": ""
+      },
+      {
+        "key": "left_label",
+        "label": "Label",
+        "section": "Eingang 0",
+        "type": "label",
+        "default": ""
+      },
+      {
+        "key": "left_exclude_label",
+        "label": "Label für Ausnahmen",
+        "section": "Eingang 0",
+        "type": "label",
+        "default": ""
+      },
+      {
+        "key": "left_custom_action_single",
+        "label": "Zusatzaktion bei einfachem Druck",
+        "section": "Eingang 0",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "left_custom_action_double",
+        "label": "Zusatzaktion bei Doppeldruck",
+        "section": "Eingang 0",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "left_custom_action_long",
+        "label": "Zusatzaktion bei langem Druck",
+        "section": "Eingang 0",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "shelly_input_right",
+        "label": "Taster oder Schalter",
+        "section": "Eingang 1",
+        "type": "entity",
+        "default": "",
+        "domains": [
+          "event",
+          "binary_sensor",
+          "switch"
+        ]
+      },
+      {
+        "key": "right_mode_single",
+        "label": "Einfachklick",
+        "section": "Eingang 1",
+        "type": "select",
+        "default": "label_toggle",
+        "options": {
+          "smart_toggle": "Gemeinsam umschalten",
+          "cycle_dim": "Helligkeitsstufen",
+          "hold_dim": "Stufenlos dimmen",
+          "label_toggle": "Label umschalten",
+          "room_kill": "Raum ausschalten",
+          "custom": "Eigene Aktion",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "right_click_type",
+        "label": "Auslösen",
+        "section": "Eingang 1",
+        "type": "select",
+        "default": "push",
+        "options": {
+          "push": "Sofort beim Drücken",
+          "release": "Beim Loslassen"
+        }
+      },
+      {
+        "key": "right_mode_double",
+        "label": "Doppelklick",
+        "section": "Eingang 1",
+        "type": "select",
+        "default": "custom",
+        "options": {
+          "smart_toggle": "Gemeinsam umschalten",
+          "cycle_dim": "Helligkeitsstufen",
+          "hold_dim": "Stufenlos dimmen",
+          "label_toggle": "Label umschalten",
+          "room_kill": "Raum ausschalten",
+          "custom": "Eigene Aktion",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "right_mode_long",
+        "label": "Gedrückt halten",
+        "section": "Eingang 1",
+        "type": "select",
+        "default": "room_kill",
+        "options": {
+          "smart_toggle": "Gemeinsam umschalten",
+          "cycle_dim": "Helligkeitsstufen",
+          "hold_dim": "Stufenlos dimmen",
+          "label_toggle": "Label umschalten",
+          "room_kill": "Raum ausschalten",
+          "custom": "Eigene Aktion",
+          "none": "Keine Aktion"
+        }
+      },
+      {
+        "key": "right_lights",
+        "label": "Lichter",
+        "section": "Eingang 1",
+        "type": "target",
+        "default": [],
+        "domains": [
+          "light"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "right_switches",
+        "label": "Schalter",
+        "section": "Eingang 1",
+        "type": "target",
+        "default": [],
+        "domains": [
+          "switch"
+        ],
+        "multiple": true
+      },
+      {
+        "key": "right_area",
+        "label": "Raum",
+        "section": "Eingang 1",
+        "type": "area",
+        "default": ""
+      },
+      {
+        "key": "right_label",
+        "label": "Label",
+        "section": "Eingang 1",
+        "type": "label",
+        "default": ""
+      },
+      {
+        "key": "right_exclude_label",
+        "label": "Label für Ausnahmen",
+        "section": "Eingang 1",
+        "type": "label",
+        "default": ""
+      },
+      {
+        "key": "right_custom_action_single",
+        "label": "Zusatzaktion bei einfachem Druck",
+        "section": "Eingang 1",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "right_custom_action_double",
+        "label": "Zusatzaktion bei Doppeldruck",
+        "section": "Eingang 1",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "right_custom_action_long",
+        "label": "Zusatzaktion bei langem Druck",
+        "section": "Eingang 1",
+        "type": "action",
+        "default": []
+      }
+    ],
+    "source": "Ultimative Shelly Taster Steuerung.yaml",
+    "body": {
+      "mode": "restart",
+      "max_exceeded": "silent",
+      "triggers": [
+        {
+          "trigger": "state",
+          "entity_id": {
+            "$input": "shelly_input_left"
+          },
+          "id": "left",
+          "not_from": [
+            "unavailable",
+            "unknown"
+          ]
+        },
+        {
+          "trigger": "state",
+          "entity_id": {
+            "$input": "shelly_input_right"
+          },
+          "id": "right",
+          "not_from": [
+            "unavailable",
+            "unknown"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "variables": {
+            "l_mode_single": {
+              "$input": "left_mode_single"
+            },
+            "l_click_type": {
+              "$input": "left_click_type"
+            },
+            "l_mode_double": {
+              "$input": "left_mode_double"
+            },
+            "l_mode_long": {
+              "$input": "left_mode_long"
+            },
+            "l_lights": {
+              "$input": "left_lights"
+            },
+            "l_switches": {
+              "$input": "left_switches"
+            },
+            "l_label": {
+              "$input": "left_label"
+            },
+            "l_area": {
+              "$input": "left_area"
+            },
+            "l_exclude": {
+              "$input": "left_exclude_label"
+            },
+            "r_mode_single": {
+              "$input": "right_mode_single"
+            },
+            "r_click_type": {
+              "$input": "right_click_type"
+            },
+            "r_mode_double": {
+              "$input": "right_mode_double"
+            },
+            "r_mode_long": {
+              "$input": "right_mode_long"
+            },
+            "r_lights": {
+              "$input": "right_lights"
+            },
+            "r_switches": {
+              "$input": "right_switches"
+            },
+            "r_label": {
+              "$input": "right_label"
+            },
+            "r_area": {
+              "$input": "right_area"
+            },
+            "r_exclude": {
+              "$input": "right_exclude_label"
+            },
+            "trigger_id": "{{ trigger.id }}",
+            "trigger_entity": "{{ trigger.entity_id }}",
+            "trigger_entity_domain": "{{ trigger.entity_id.split('.')[0] }}",
+            "mode_single": "{{ l_mode_single if trigger_id == 'left' else r_mode_single }}",
+            "mode_double": "{{ l_mode_double if trigger_id == 'left' else r_mode_double }}",
+            "mode_long": "{{ l_mode_long   if trigger_id == 'left' else r_mode_long }}",
+            "click_type": "{{ l_click_type  if trigger_id == 'left' else r_click_type }}",
+            "target_lights": "{{ l_lights  if trigger_id == 'left' else r_lights }}",
+            "target_switches": "{{ l_switches if trigger_id == 'left' else r_switches }}",
+            "target_label": "{{ l_label   if trigger_id == 'left' else r_label }}",
+            "target_area": "{{ l_area    if trigger_id == 'left' else r_area }}",
+            "target_exclude": "{{ l_exclude if trigger_id == 'left' else r_exclude }}",
+            "event_type": "{% if trigger_entity_domain == 'event' %}\n  {{ trigger.to_state.attributes.event_type }}\n{% elif trigger_entity_domain in ['binary_sensor', 'switch'] %}\n  {{ 'btn_down' if click_type == 'push' else 'single_push' }}\n{% else %}\n  none\n{% endif %}\n",
+            "active_mode": "{% if (click_type == 'push' and event_type == 'btn_down') or (click_type == 'release' and event_type in ['single_push', 'single']) %} {{ mode_single }} {% elif event_type in ['double_push', 'double'] %} {{ mode_double }} {% elif event_type in ['long_push', 'long'] %} {{ mode_long }} {% else %} none {% endif %}\n",
+            "light_ents": "{{ target_lights.entity_id if target_lights is mapping and 'entity_id' in target_lights else [] }}",
+            "switch_ents": "{{ target_switches.entity_id if target_switches is mapping and 'entity_id' in target_switches else [] }}",
+            "all_ents": "{{ light_ents | list + switch_ents | list }}"
+          }
+        },
+        {
+          "choose": [
+            {
+              "conditions": "{{ active_mode == 'smart_toggle' }}",
+              "sequence": [
+                {
+                  "if": [
+                    {
+                      "condition": "template",
+                      "value_template": "{{ expand(all_ents) | selectattr('state', 'eq', 'on') | list | count > 0 }}\n"
+                    }
+                  ],
+                  "then": [
+                    {
+                      "if": [
+                        {
+                          "condition": "template",
+                          "value_template": "{{ light_ents | length > 0 }}"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "action": "light.turn_off",
+                          "target": {
+                            "entity_id": "{{ light_ents }}"
+                          },
+                          "data": {
+                            "transition": 0.5
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "if": [
+                        {
+                          "condition": "template",
+                          "value_template": "{{ switch_ents | length > 0 }}"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "action": "switch.turn_off",
+                          "target": {
+                            "entity_id": "{{ switch_ents }}"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "else": [
+                    {
+                      "if": [
+                        {
+                          "condition": "template",
+                          "value_template": "{{ light_ents | length > 0 }}"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "action": "light.turn_on",
+                          "target": {
+                            "entity_id": "{{ light_ents }}"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "if": [
+                        {
+                          "condition": "template",
+                          "value_template": "{{ switch_ents | length > 0 }}"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "action": "switch.turn_on",
+                          "target": {
+                            "entity_id": "{{ switch_ents }}"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "conditions": "{{ active_mode == 'cycle_dim' }}",
+              "sequence": [
+                {
+                  "variables": {
+                    "current_brightness": "{% set all_lights = expand(light_ents) | list %} {% if all_lights | count > 0 %}{{ all_lights[0].attributes.brightness | default(0) | int(0) }}{% else %}0{% endif %}\n"
+                  }
+                },
+                {
+                  "choose": [
+                    {
+                      "conditions": "{{ current_brightness > 150 }}",
+                      "sequence": [
+                        {
+                          "action": "light.turn_on",
+                          "target": {
+                            "entity_id": "{{ light_ents }}"
+                          },
+                          "data": {
+                            "brightness_pct": 10,
+                            "transition": 0.5
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "conditions": "{{ current_brightness > 50 }}",
+                      "sequence": [
+                        {
+                          "action": "light.turn_on",
+                          "target": {
+                            "entity_id": "{{ light_ents }}"
+                          },
+                          "data": {
+                            "brightness_pct": 100,
+                            "transition": 0.5
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "conditions": "{{ current_brightness > 0 }}",
+                      "sequence": [
+                        {
+                          "action": "light.turn_on",
+                          "target": {
+                            "entity_id": "{{ light_ents }}"
+                          },
+                          "data": {
+                            "brightness_pct": 50,
+                            "transition": 0.5
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "default": [
+                    {
+                      "action": "light.turn_on",
+                      "target": {
+                        "entity_id": "{{ light_ents }}"
+                      },
+                      "data": {
+                        "brightness_pct": 10,
+                        "transition": 0.5
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "conditions": "{{ active_mode == 'label_toggle' }}",
+              "sequence": [
+                {
+                  "variables": {
+                    "target_entities_list": "{% if target_area != \"\" and target_area is not none %}\n  {{ area_entities(target_area) | select('in', label_entities(target_label)) | list }}\n{% else %}\n  {{ label_entities(target_label) | list }}\n{% endif %}\n"
+                  }
+                },
+                {
+                  "if": [
+                    {
+                      "condition": "template",
+                      "value_template": "{{ expand(target_entities_list) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+                    }
+                  ],
+                  "then": [
+                    {
+                      "action": "homeassistant.turn_off",
+                      "target": {
+                        "entity_id": "{{ target_entities_list }}"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "action": "homeassistant.turn_on",
+                      "target": {
+                        "entity_id": "{{ target_entities_list }}"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "conditions": "{{ active_mode == 'room_kill' }}",
+              "sequence": [
+                {
+                  "action": "homeassistant.turn_off",
+                  "target": {
+                    "entity_id": "{% if target_exclude != \"\" and target_exclude is not none %}\n  {{ area_entities(target_area) | select('match', 'light|switch|media_player|fan|input_boolean') | reject('in', label_entities(target_exclude)) | list }}\n{% else %}\n  {{ area_entities(target_area) | select('match', 'light|switch|media_player|fan|input_boolean') | list }}\n{% endif %}\n"
+                  }
+                }
+              ]
+            },
+            {
+              "conditions": "{{ active_mode == 'hold_dim' }}",
+              "sequence": [
+                {
+                  "variables": {
+                    "start_is_bright": "{% set all_lights = expand(light_ents) | list %} {% if all_lights | count > 0 %}{{ all_lights[0].attributes.brightness | default(0) | int(0) > 128 }}{% else %}false{% endif %}\n",
+                    "step_sign": "{{ -1 if start_is_bright else 1 }}"
+                  }
+                },
+                {
+                  "repeat": {
+                    "while": [
+                      {
+                        "condition": "template",
+                        "value_template": "{{ repeat.index <= 12 and (is_state_attr(trigger_entity, 'event_type', 'long_push') or is_state_attr(trigger_entity, 'event_type', 'long')) }}"
+                      }
+                    ],
+                    "sequence": [
+                      {
+                        "action": "light.turn_on",
+                        "target": {
+                          "entity_id": "{{ light_ents }}"
+                        },
+                        "data": {
+                          "brightness_step_pct": "{{ 10 * step_sign }}",
+                          "transition": 0.4
+                        }
+                      },
+                      {
+                        "delay": 0.4
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "choose": [
+            {
+              "conditions": "{{ (click_type == 'push' and event_type == 'btn_down') or (click_type == 'release' and event_type in ['single_push', 'single']) }}",
+              "sequence": [
+                {
+                  "choose": [
+                    {
+                      "conditions": "{{ trigger_id == 'left' }}",
+                      "sequence": {
+                        "$input": "left_custom_action_single"
+                      }
+                    },
+                    {
+                      "conditions": "{{ trigger_id == 'right' }}",
+                      "sequence": {
+                        "$input": "right_custom_action_single"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "conditions": "{{ event_type in ['double_push', 'double'] }}",
+              "sequence": [
+                {
+                  "choose": [
+                    {
+                      "conditions": "{{ trigger_id == 'left' }}",
+                      "sequence": {
+                        "$input": "left_custom_action_double"
+                      }
+                    },
+                    {
+                      "conditions": "{{ trigger_id == 'right' }}",
+                      "sequence": {
+                        "$input": "right_custom_action_double"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "conditions": "{{ event_type in ['long_push', 'long'] }}",
+              "sequence": [
+                {
+                  "choose": [
+                    {
+                      "conditions": [
+                        {
+                          "condition": "template",
+                          "value_template": "{{ trigger_id == 'left' }}"
+                        }
+                      ],
+                      "sequence": {
+                        "$input": "left_custom_action_long"
+                      }
+                    },
+                    {
+                      "conditions": [
+                        {
+                          "condition": "template",
+                          "value_template": "{{ trigger_id == 'right' }}"
+                        }
+                      ],
+                      "sequence": {
+                        "$input": "right_custom_action_long"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "aqara": {
+    "name": "Aqara H1",
+    "icon": "mdi:light-switch",
+    "description": "Beide Tasten über ZHA belegen",
+    "group": "Tasten",
+    "fields": [
+      {
+        "key": "aqara_h1_switch",
+        "label": "Aqara H1",
+        "section": "Fernbedienung",
+        "type": "device",
+        "required": true
+      },
+      {
+        "key": "button_single_press_left",
+        "label": "Einfach",
+        "section": "Links",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_double_press_left",
+        "label": "Doppelt",
+        "section": "Links",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_triple_press_left",
+        "label": "Dreifach",
+        "section": "Links",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_long_press_left",
+        "label": "Gedrückt halten",
+        "section": "Links",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_single_press_right",
+        "label": "Einfach",
+        "section": "Rechts",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_double_press_right",
+        "label": "Doppelt",
+        "section": "Rechts",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_triple_press_right",
+        "label": "Dreifach",
+        "section": "Rechts",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_long_press_right",
+        "label": "Gedrückt halten",
+        "section": "Rechts",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_single_press_both",
+        "label": "Einfach",
+        "section": "Beide Tasten",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_double_press_both",
+        "label": "Doppelt",
+        "section": "Beide Tasten",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_triple_press_both",
+        "label": "Dreifach",
+        "section": "Beide Tasten",
+        "type": "action",
+        "default": []
+      },
+      {
+        "key": "button_long_press_both",
+        "label": "Gedrückt halten",
+        "section": "Beide Tasten",
+        "type": "action",
+        "default": []
+      }
+    ],
+    "source": "https://gist.githubusercontent.com/Vogete/50972e21cb79c649c9a505000498ece0/raw/a3751514d9661e4ec5438fc4fb7d9c6e139f0340/ha-zha-aqara-h1-double-rocker.yaml",
+    "body": {
+      "mode": "restart",
+      "max_exceeded": "silent",
+      "trigger": [
+        {
+          "platform": "event",
+          "event_type": "zha_event",
+          "event_data": {
+            "device_id": {
+              "$input": "aqara_h1_switch"
+            }
+          }
+        }
+      ],
+      "action": [
+        {
+          "variables": {
+            "command": "{{ trigger.event.data.command }}"
+          }
+        },
+        {
+          "choose": [
+            {
+              "conditions": [
+                "{{ command == '1_single' }}"
+              ],
+              "sequence": {
+                "$input": "button_single_press_left"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '1_double' }}"
+              ],
+              "sequence": {
+                "$input": "button_double_press_left"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '1_triple' }}"
+              ],
+              "sequence": {
+                "$input": "button_triple_press_left"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '1_hold' }}"
+              ],
+              "sequence": {
+                "$input": "button_long_press_left"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '2_single' }}"
+              ],
+              "sequence": {
+                "$input": "button_single_press_right"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '2_double' }}"
+              ],
+              "sequence": {
+                "$input": "button_double_press_right"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '2_triple' }}"
+              ],
+              "sequence": {
+                "$input": "button_triple_press_right"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '2_hold' }}"
+              ],
+              "sequence": {
+                "$input": "button_long_press_right"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '3_single' }}"
+              ],
+              "sequence": {
+                "$input": "button_single_press_both"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '3_double' }}"
+              ],
+              "sequence": {
+                "$input": "button_double_press_both"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '3_triple' }}"
+              ],
+              "sequence": {
+                "$input": "button_triple_press_both"
+              }
+            },
+            {
+              "conditions": [
+                "{{ command == '3_hold' }}"
+              ],
+              "sequence": {
+                "$input": "button_long_press_both"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "learn": {
+    "name": "Taste anlernen",
+    "icon": "mdi:remote",
+    "description": "ZHA, Shelly oder Zigbee2MQTT",
+    "group": "Tasten",
+    "fields": [
+      {
+        "key": "signal",
+        "label": "Tastendruck",
+        "section": "Taste",
+        "type": "signal",
+        "required": true
+      },
+      {
+        "key": "actions",
+        "label": "Beim Drücken",
+        "section": "Belegung",
+        "type": "action",
+        "required": true,
+        "default": []
+      }
+    ]
+  },
+  "native_blinds": {
+    "native": true,
+    "name": "Rollladensteuerung",
+    "icon": "mdi:window-shutter",
+    "fields": [
+      {
+        "section": "Öffnen und Schließen",
+        "key": "use_fixed_open_time",
+        "label": "Feste Öffnungszeit",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "fixed_open_time",
+        "label": "Öffnen um",
+        "type": "time",
+        "default": "07:00"
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "use_sunrise",
+        "label": "Sonnenaufgang",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "sunrise_offset",
+        "label": "Versatz",
+        "type": "number",
+        "default": 0,
+        "min": -720,
+        "max": 720,
+        "unit": "min"
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "use_fixed_close_time",
+        "label": "Feste Schließzeit",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "fixed_close_time",
+        "label": "Schließen um",
+        "type": "time",
+        "default": "22:00"
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "use_sunset",
+        "label": "Sonnenuntergang",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Öffnen und Schließen",
+        "key": "sunset_offset",
+        "label": "Versatz",
+        "type": "number",
+        "default": 0,
+        "min": -720,
+        "max": 720,
+        "unit": "min"
+      },
+      {
+        "section": "Komfort",
+        "key": "enable_random_delay",
+        "label": "Zufällige Verzögerung",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "section": "Komfort",
+        "key": "enable_shading",
+        "label": "Beschattung",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Komfort",
+        "key": "enable_ventilation",
+        "label": "Lüftung",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Komfort",
+        "key": "ventilation_position",
+        "label": "Lüftungsposition",
+        "type": "number",
+        "default": 59,
+        "min": 0,
+        "max": 100,
+        "unit": "%"
+      },
+      {
+        "section": "Komfort",
+        "key": "ventilation_until",
+        "label": "Lüften bis",
+        "type": "time",
+        "default": "10:00"
+      }
+    ]
+  },
+  "native_adaptive": {
+    "native": true,
+    "name": "Adaptives Licht",
+    "icon": "mdi:brightness-6",
+    "fields": [
+      {
+        "section": "Beleuchtung",
+        "key": "enabled",
+        "label": "Aktiv",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "section": "Beleuchtung",
+        "key": "entity_mode",
+        "label": "Auswahl",
+        "type": "select",
+        "default": "label",
+        "options": {
+          "label": "Über Label",
+          "specific": "Einzelne Lichter"
+        }
+      },
+      {
+        "section": "Beleuchtung",
+        "key": "label_filter",
+        "label": "Label",
+        "type": "label",
+        "default": "",
+        "when": [
+          "entity_mode",
+          "label"
+        ]
+      },
+      {
+        "section": "Beleuchtung",
+        "key": "entities",
+        "label": "Lichter",
+        "type": "entity",
+        "default": [],
+        "multiple": true,
+        "domains": [
+          "light"
+        ],
+        "when": [
+          "entity_mode",
+          "specific"
+        ]
+      },
+      {
+        "section": "Beleuchtung",
+        "key": "transition_seconds",
+        "label": "Übergang",
+        "type": "number",
+        "default": 30,
+        "min": 0,
+        "max": 3600,
+        "unit": "s"
+      }
+    ]
+  },
+  "button": {
+    "name": "Weitere Taster",
+    "description": "Über eine Ereignis- oder Sensorentität",
+    "group": "Tasten",
+    "icon": "mdi:button-pointer",
+    "fields": [
+      {
+        "key": "trigger_entity",
+        "label": "Taste",
+        "type": "entity",
+        "domains": [
+          "event",
+          "binary_sensor",
+          "button",
+          "input_button"
+        ],
+        "required": true,
+        "section": "Taste"
+      },
+      {
+        "key": "bindings",
+        "label": "Belegung",
+        "type": "action",
+        "section": "Taste",
+        "required": true,
+        "default": []
+      }
+    ]
+  }
+}

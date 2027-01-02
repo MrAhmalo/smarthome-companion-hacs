@@ -55,6 +55,21 @@ export class MockHass {
   }
 
   async callWS(msg) {
+    if (msg.type.startsWith('smarthome_companion/managed_automations/')) {
+      this.routines ||= [];
+      if (msg.type.endsWith('/list')) {
+        const templates = await (await fetch('/routines.json')).json();
+        return {templates, native: [], automations:this.routines,
+          choices:{label:{licht:'Leuchten'},area:{garten:'Garten'},floor:{eg:'Erdgeschoss'},device:{zha:'Aqara H1'}},
+          configured_target_ids:Object.keys(this.states),configured_trigger_ids:Object.keys(this.states)};
+      }
+      if (msg.type.endsWith('/learn')) return {kind:'zha_event',data:{device_id:'zha',command:'1_single'}};
+      const id=msg.record_id||msg.automation?.id||String(Date.now());
+      if (msg.type.endsWith('/reset')) return {reset:true};
+      this.routines=this.routines.filter(i=>i.id!==id);
+      if(msg.automation)this.routines.push({...structuredClone(msg.automation),id,entity_ids:Object.keys(this.states).filter(e=>JSON.stringify(msg.automation).includes(e))});
+      return {saved:true,deleted:true};
+    }
     if (msg.type === 'smarthome_companion/dashboard/get') {
       return {
         config: JSON.parse(JSON.stringify(this.configData || MOCK_DATA.config)),

@@ -906,8 +906,9 @@ class CompanionDashboardPanel extends HTMLElement {
       onOpenRoom: (areaId) => this._openRoom(areaId),
       onEditRoom: (roomSpec) => this._openRoomEdit(roomSpec),
       onAddDevice: () => this._openWizard(null),
-      onOpenDevice: (deviceId) => {
-        this._openWizard(deviceId);
+      onOpenDevice: (deviceId, spec) => {
+        if (this._editMode) this._openAutomations('device', { deviceId, spec });
+        else this._openWizard(deviceId);
       },
       onOpenGroup: (groupId) => {
         this._openWizard(null, groupId);
@@ -1261,7 +1262,7 @@ class CompanionDashboardPanel extends HTMLElement {
     }
     this._closePlusMenu();
 
-    const makeItem = (ic, title, sub, onSelect) => h('button', {
+    const makeItem = (ic, title, onSelect) => h('button', {
       type: 'button',
       class: 'plus-menu-item',
       role: 'menuitem',
@@ -1271,20 +1272,18 @@ class CompanionDashboardPanel extends HTMLElement {
       },
     },
     h('span', { class: 'plus-menu-icon' }, icon(ic)),
-    h('span', { class: 'plus-menu-text' },
-      h('span', { class: 'plus-menu-title' }, title),
-      h('span', { class: 'plus-menu-sub' }, sub)));
+    h('span', { class: 'plus-menu-title' }, title));
 
     const menuEl = h('div', { class: 'plus-menu', role: 'menu', 'aria-label': 'Hinzufügen' },
-      makeItem('mdi:devices', 'Gerät einrichten', 'Geräte, Gruppen & Hybride', () => this._openWizard()),
-      makeItem('mdi:gesture-tap-button', 'Neue Automatisierung', 'Schalter & Taster ohne Blueprints', () => this._openAutomations('create')),
-      makeItem('mdi:tune-variant', 'Automatisierungen verwalten', 'Bestehende Taster bearbeiten', () => this._openAutomations('list')));
+      makeItem('mdi:devices', 'Gerät einrichten', () => this._openWizard()),
+      makeItem('mdi:folder-multiple-outline', 'Gruppe erstellen', () => this._openWizard(null, null, true)),
+      makeItem('mdi:lightning-bolt-outline', 'Automatisierung einrichten', () => this._openAutomations('create')));
 
     this.shadowRoot.append(menuEl);
     this._plusMenuEl = menuEl;
     this._plusMenuAnchor = anchorEl;
     this._plusMenuPortalCleanup = positionFloatingMenu(anchorEl, menuEl, {
-      minWidth: 268,
+      minWidth: 300, portalHost: this.shadowRoot,
       maxHeight: 280,
       matchWidth: false,
       alignRight: true,
@@ -1314,6 +1313,11 @@ class CompanionDashboardPanel extends HTMLElement {
       hass: this._hass,
       initialView,
       initialId,
+      onDevice: (id) => {
+        this._autoModal?.destroy();
+        this._autoModal = null;
+        this._openWizard(id);
+      },
       onClose: () => {
         this._autoModal?.destroy?.();
         this._autoModal = null;
@@ -1324,14 +1328,14 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   // ── device wizard ──
-  _openWizard(deviceId = null, groupId = null) {
+  _openWizard(deviceId = null, groupId = null, createGroup = false) {
     if (!this._isAdmin()) return;
     this._saveCurrentScroll();
     this._wizard?.destroy?.();
     this._wizard = new DeviceWizard({
       hass: this._hass,
       initialDeviceId: deviceId,
-      initialGroupId: groupId,
+      initialGroupId: groupId, createGroup,
       onClose: () => {
         this._wizard?.destroy?.();
         this._wizard = null;
@@ -1507,12 +1511,12 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   _maybeShowWhatsNew() {
-    if (this._whatsNew || this._whatsNewTimer || this._wizard || this._settings || this._roomModal) return;
+    if (this._whatsNew || this._whatsNewTimer || this._wizard || this._settings || this._roomModal || this._autoModal || this._plusMenuEl) return;
     const userId = this._hass?.user?.id || this._data?.user?.id;
     if (!shouldShowWhatsNew(userId)) return;
     this._whatsNewTimer = setTimeout(() => {
       this._whatsNewTimer = null;
-      if (!this.isConnected || this._whatsNew || this._wizard || this._settings || this._roomModal) return;
+      if (!this.isConnected || this._whatsNew || this._wizard || this._settings || this._roomModal || this._autoModal || this._plusMenuEl) return;
       if (!shouldShowWhatsNew(userId)) return;
       recordWhatsNewShown(userId);
       this._whatsNew = new WhatsNewModal({

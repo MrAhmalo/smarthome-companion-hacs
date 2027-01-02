@@ -711,7 +711,7 @@ export function positionFloatingMenu(anchorEl, menuEl, opts = {}) {
 
   const originalParent = menuEl.parentNode;
   const originalNextSibling = menuEl.nextSibling;
-  const portalHost = anchorEl.closest?.('.overlay') || anchorEl.getRootNode?.() || originalParent;
+  const portalHost = opts.portalHost || anchorEl.closest?.('.overlay') || anchorEl.getRootNode?.() || originalParent;
 
   menuEl.classList.add('cd-portal-menu');
   if (portalHost && portalHost.appendChild && menuEl.parentNode !== portalHost) {

@@ -72,7 +72,7 @@ export class Settings {
       ['infos', 'Infos & Dienste', () => this._tabInfos(), 'mdi:weather-partly-cloudy', 'Infos'],
       ['nav', 'Navigation & Design', () => this._tabNavAndDesign(), 'mdi:palette-outline', 'Design'],
       ['devices', 'Geräte', () => this._tabDevices(), 'mdi:devices', 'Geräte'],
-      ['automations', 'Automationen', () => this._tabAutomations(), 'mdi:gesture-tap-button', 'Auto'],
+      ['automations', 'Automatisierungen', () => this._tabAutomations(), 'mdi:lightning-bolt-outline', 'Auto'],
     ];
     this._build();
     this.hass?.callWS?.({ type: 'smarthome_companion/hybrids/get' })
@@ -80,7 +80,7 @@ export class Settings {
         const pref = res?.hybrid_settings?.preferred_protocol;
         if (pref) this.hybridPreferredProtocol = pref;
         this._hybridSettingsLoaded = true;
-        if (this.tab === 'nav' && this.el) this._renderBody(true);
+        if (this.tab === 'nav' && this.el && !this._dirty) this._renderBody(true);
       })
       ?.catch(() => {});
   }
@@ -1153,13 +1153,7 @@ export class Settings {
       toastAnchor: this.el,
       embedded: true,
     }));
-    return [
-      this._title('Automatisierungen'),
-      h('div', { class: 'inline-notice' },
-        icon('mdi:information-outline'),
-        h('span', {}, 'Änderungen werden direkt in Home Assistant gespeichert.')),
-      view.el,
-    ];
+    return [view.el];
   }
 
   // ═══════════ TAB 5: Geräte & Gruppen ═══════════

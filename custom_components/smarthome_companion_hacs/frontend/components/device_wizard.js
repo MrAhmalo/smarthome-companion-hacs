@@ -14,9 +14,10 @@ export class DeviceWizard {
   /**
    * @param {{hass:object, initialDeviceId?:string, onClose:Function, onSaved:Function}} opts
    */
-  constructor({ hass, initialDeviceId, initialGroupId, onClose, onSaved }) {
+  constructor({ hass, initialDeviceId, initialGroupId, createGroup = false, onClose, onSaved }) {
     this.hass = hass;
     this.initialDeviceId = initialDeviceId || null;
+    this.createGroup = createGroup;
     this.initialGroupId = initialGroupId || null;
     this.directMode = !!(this.initialDeviceId || this.initialGroupId);
     this.onClose = onClose;
@@ -156,6 +157,11 @@ export class DeviceWizard {
         }
       }
 
+      if (!preserveStep0 && this.createGroup) {
+        this.dialog.style.display = 'none';
+        this._openGroupModal(null, true);
+        return;
+      }
       if (!preserveStep0 && this.initialGroupId) {
         if (this.groups?.[this.initialGroupId]) {
           this.dialog.hidden = true;
@@ -1030,7 +1036,7 @@ export class DeviceWizard {
 
   _openGroupModal(existingGroup = null, isDirect = false) {
     let selectedIds = existingGroup ? [...(existingGroup.children || [])] : Array.from(this.selectedDevices);
-    if (!existingGroup && selectedIds.length < 2) return;
+    if (!existingGroup && !isDirect && selectedIds.length < 2) return;
     const isMultiGroup = !existingGroup && selectedIds.some((id) => !!this.groups[id]);
 
     let groupName = existingGroup ? existingGroup.name : (isMultiGroup ? 'Hauptgruppe' : 'Lichtgruppe');
@@ -1277,7 +1283,7 @@ export class DeviceWizard {
             class: 'btn primary',
             onClick: async () => {
               if (!groupName) { showToast(this.el, 'Name fehlt', { error: true }); return; }
-              if (selectedIds.length === 0) { showToast(this.el, 'Mind. 1 Element wählen', { error: true }); return; }
+              if (selectedIds.length < (existingGroup ? 1 : 2)) { showToast(this.el, existingGroup ? 'Element auswählen' : 'Mindestens zwei Geräte auswählen', { error: true }); return; }
               try {
                 const saveRes = await this.hass.callWS({
                   type: 'smarthome_companion/groups/save',

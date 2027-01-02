@@ -1,6 +1,8 @@
 // Apple-style "Neu in deinem Smart Home" welcome modal with strict per-user frequency limits.
 import { h, icon } from '../lib/util.js';
 
+// Re-enable together with new highlights and a fresh storage version.
+const WHATS_NEW_ENABLED = false;
 export const WHATS_NEW_MAX_SHOWS = 3;
 export const WHATS_NEW_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000; // 10,800,000 ms (3 hours)
 export const WHATS_NEW_STORAGE_PREFIX = 'smarthome_companion.whats_new.v1.';
@@ -84,7 +86,7 @@ function writeWhatsNewState(userId, state, storage = null) {
  * 2) At least 3 hours (10,800,000 ms) since last show/dismiss.
  */
 export function shouldShowWhatsNew(userId, now = Date.now(), storage = null) {
-  if (!userId) return false;
+  if (!WHATS_NEW_ENABLED || !userId) return false;
   const state = readWhatsNewState(userId, storage);
   if (state.count >= WHATS_NEW_MAX_SHOWS) return false;
   if (state.lastShownAt > 0 && (now - state.lastShownAt) < WHATS_NEW_MIN_INTERVAL_MS) {

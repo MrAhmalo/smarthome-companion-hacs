@@ -2773,396 +2773,91 @@ details.adv-options summary {
 .plus-menu {
   position: fixed;
   z-index: 1200;
-  min-width: 268px;
+  overflow-y: auto;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--cd-card);
   border: 1px solid var(--cd-border);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 .plus-menu-item {
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--cd-text);
   display: flex;
   align-items: center;
-  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cd-text);
+  font: inherit;
   text-align: left;
   cursor: pointer;
-}
-@media (hover: hover) {
-  .plus-menu-item:hover {
-    background: color-mix(in srgb, var(--cd-text) 7%, transparent);
-  }
 }
 .plus-menu-icon {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: 10px;
   flex: none;
   display: grid;
   place-items: center;
-  background: var(--cd-tile-bg);
+  background: color-mix(in srgb,var(--cd-accent) 11%,transparent);
   color: var(--cd-accent);
 }
-.plus-menu-icon ha-icon { --mdc-icon-size: 19px; }
-.plus-menu-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 1px;
+.plus-menu-icon ha-icon { --mdc-icon-size: 21px; }
+.plus-menu-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.ma-dialog {width:min(740px,100%);height:min(740px,calc(100dvh - 40px));}
+.rt, .rt-stack, .rt-list {display:flex;flex-direction:column;gap:10px;min-width:0;}
+.rt {gap:12px; flex:none;}
+.rt > * {flex:none;}
+.rt h3,.rt h4 {margin:0;color:var(--cd-text);font-size:18px;}
+.rt h4 {font-size:15px;margin-top:8px;}
+.rt-grid,.rt-fields,.rt-search {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.rt-row,.rt-heading {font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;color:var(--cd-text);border:0;gap:12px;background:transparent;min-width:0;width:100%;padding:14px;}
+.rt-grid .rt-row,.rt > .rt-row,.rt-section {border:1px solid var(--cd-border);background:color-mix(in srgb,var(--cd-text) 3%, transparent);border-radius:15px;}
+.rt-symbol {width:40px;height:40px;display:grid;place-items:center;flex:none;border-radius:12px;color:var(--rt-color);background:color-mix(in srgb,var(--rt-color) 14%,transparent);}
+.rt-text {display:grid;gap:4px;line-height:1.35;flex:1;min-width:0;overflow-wrap:anywhere;}
+.rt-text strong,.rt-heading {font-size:15px;font-weight:600;}
+.rt-text small,.rt-row>ha-icon,.rt-heading ha-icon {font-size:13px;color:var(--cd-secondary);}
+.rt-bar,.rt-switch,.rt-heading,.rt-item,.rt-step,.rt-input {display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;}
+.rt-item {border-bottom:1px solid var(--cd-border);padding-right:8px;}
+.rt-list {gap:0;}
+.rt-bar h4 {margin:0;}
+.rt .btn {border-radius:12px;}
+.rt .rt-link {background:none;color:var(--cd-text);padding:0 4px;align-self:center;}
+.rt-fields {gap:16px;padding:4px 16px 18px;align-items:start;}
+.rt-field:has(.rt-stack),.rt-field:has(.rt-days),.rt-switch,.rt-fields>:only-child {grid-column:1/-1;}
+.rt-switch {font-size:14px;min-height:36px;}
+.rt-toggle {display:flex;align-items:center;position:relative;cursor:pointer;min-height:44px;}
+.rt-toggle:focus-within {outline:2px solid var(--cd-accent);outline-offset:2px;border-radius:999px;}
+.rt-section:has([aria-expanded=true]) {border-color:color-mix(in srgb,var(--cd-accent) 40%,transparent);}
+.rt input:not([type=checkbox]) {border:1px solid var(--cd-border);border-radius:10px;background:var(--cd-card);color:var(--cd-text);font:inherit;font-size:15px;height:44px;width:100%;min-width:0;padding:0 10px;color-scheme:inherit;}
+.rt .field-label {line-height:1.4;font-size:13px;}
+.rt-days {display:flex;gap:4px;}
+.rt-days button {flex:1;min-width:0;border:1px solid var(--cd-border);background:transparent;color:var(--cd-secondary);border-radius:10px;cursor:pointer;height:42px;padding:0;}
+.rt-days button[aria-pressed=true] {background:color-mix(in srgb,var(--cd-accent) 16%,transparent);color:var(--cd-text);border-color:var(--cd-accent);}
+.rt-step {align-items:flex-start;}
+.rt-step .rt-stack {flex:1;}
+.rt .user-chips button {overflow-wrap:anywhere;height:auto;}
+.rt-field:has(.rt-colors) {grid-column:1/-1;}
+.rt-colors {display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.rt-colors button,.rt-colors label {position:relative;display:grid;place-items:center;cursor:pointer;background:var(--swatch);border:1px solid var(--cd-border);border-radius:50%;width:32px;height:32px;padding:0;box-sizing:border-box;color:var(--cd-secondary);margin:4px 2px;}
+.rt-colors button::after,.rt-colors label::after {content:'';position:absolute;inset:-6px;}
+.rt-colors [aria-pressed=true],.rt-colors label:focus-within {outline:2px solid var(--cd-accent);outline-offset:2px;}
+.rt .rt-colors input[type=color] {opacity:0;cursor:pointer;width:100%;height:100%;position:absolute;inset:0;padding:0;}
+.dialog-body:has(.rt-save) {padding-bottom:0!important;scroll-padding-bottom:72px;}
+.rt-save {display:flex;justify-content:flex-end;position:sticky;bottom:0;background:var(--cd-card);padding:12px 0 max(12px,var(--safe-bottom));border-top:1px solid var(--cd-border);z-index:2;}
+.rt-save .btn {min-height:44px;padding-inline:24px;}
+@media (hover:hover) {
+  .rt-row:hover,.rt-heading:hover,.plus-menu-item:hover {background:color-mix(in srgb,var(--cd-accent) 10%,transparent);border-radius:14px;}
 }
-.plus-menu-title {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--cd-text);
-}
-.plus-menu-sub {
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--cd-secondary);
-}
-
-/* ── Managed Automations Editor & List (Anti-AI-Slop) ── */
-.ma-dialog {
-  width: min(760px, 100%);
-  height: min(740px, calc(100vh - 32px));
-  height: min(740px, calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom)));
-}
-.ma-dialog-body {
-  padding: 18px 20px 22px;
-}
-.ma-view {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-.ma-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.ma-toolbar-caption {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--cd-secondary);
-}
-.ma-search {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-.ma-create-btn {
-  flex: none;
-  min-height: 40px;
-  border-radius: 10px;
-}
-.ma-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--cd-border);
-}
-.ma-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 6px;
-  min-height: 60px;
-  border-bottom: 1px solid var(--cd-border);
-  cursor: pointer;
-  outline: none;
-}
-.ma-row:focus-visible {
-  background: color-mix(in srgb, var(--cd-accent) 8%, transparent);
-}
-@media (hover: hover) {
-  .ma-row:hover {
-    background: color-mix(in srgb, var(--cd-text) 4%, transparent);
-  }
-}
-.ma-row-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.ma-row-title-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.ma-row-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--cd-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ma-row-sub {
-  font-size: 12px;
-  color: var(--cd-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ma-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--cd-secondary);
-  flex: none;
-}
-.ma-status.clean { color: #10b981; }
-.ma-status.modified { color: #f59e0b; }
-.ma-status.missing { color: #ef4444; }
-.ma-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--cd-secondary);
-}
-.ma-status-dot.clean { background: #10b981; }
-.ma-status-dot.modified { background: #f59e0b; }
-.ma-status-dot.missing { background: #ef4444; }
-.ma-row-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-}
-.ma-action-btn {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: 10px;
-  color: var(--cd-secondary);
-}
-.ma-action-btn.ma-warn { color: #f59e0b; }
-.ma-action-btn.ma-danger { color: #ef4444; }
-.ma-action-btn.ma-subtle { opacity: 0.72; }
-.ma-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 40px 16px;
-}
-.ma-empty-inline {
-  padding: 28px 12px;
-  font-size: 13px;
-}
-.ma-empty-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--cd-text);
-}
-.ma-editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.ma-ha-link {
-  color: var(--cd-secondary);
-}
-.ma-inline-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--cd-border);
-  background: var(--cd-tile-bg);
-  font-size: 12px;
-  color: var(--cd-text);
-}
-.ma-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--cd-border);
-}
-.ma-section:first-of-type {
-  padding-top: 4px;
-  border-top: 0;
-}
-.ma-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.ma-bindings {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.ma-binding {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--cd-border);
-  background: var(--cd-tile-bg);
-}
-.ma-binding-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ma-binding-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--cd-text);
-}
-.ma-brightness-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-}
-.ma-toggle-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--cd-text);
-  cursor: pointer;
-  user-select: none;
-  position: relative;
-}
-.ma-switch-track {
-  width: 36px;
-  height: 22px;
-  border-radius: 999px;
-  background: rgba(128, 128, 128, 0.34);
-  position: relative;
-  flex: none;
-  transition: background 0.15s;
-}
-.ma-switch-track::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.15s;
-}
-.ma-switch-track.on {
-  background: var(--cd-accent);
-}
-.ma-switch-track.on::after {
-  transform: translateX(14px);
-}
-.ma-pct-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.ma-pct-input {
-  width: 72px;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid var(--cd-border);
-  background: var(--cd-card);
-  color: var(--cd-text);
-  font: inherit;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  outline: none;
-}
-.ma-pct-input:focus {
-  border-color: var(--cd-accent);
-}
-.ma-pct-unit {
-  font-size: 12px;
-  color: var(--cd-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.ma-targets-field {
-  gap: 8px;
-}
-.ma-target-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ma-target-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  min-height: 34px;
-  padding: 0 4px 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--cd-border);
-  background: var(--cd-card);
-  color: var(--cd-text);
-  font-size: 12px;
-  font-weight: 500;
-}
-.ma-target-chip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ma-chip-remove {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--cd-secondary);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex: none;
-}
-.ma-chip-remove ha-icon { --mdc-icon-size: 15px; }
-.ma-no-targets {
-  font-size: 12px;
-  color: var(--cd-secondary);
-}
-.ma-editor-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--cd-border);
-}
-.ma-editor-foot .btn {
-  min-height: 44px;
-  border-radius: 12px;
+@media (max-width:740px) {
+  .rt-grid,.rt-fields,.rt-search {grid-template-columns:minmax(0,1fr);}
+  .rt-row {padding:12px 10px;}
+  .rt-save .btn {flex:1;}
+  .rt-fields {padding-inline:12px;}
+  .rt {gap:9px;}
 }
 `;
 // ─── END: lib/styles.js ───
@@ -3865,7 +3560,7 @@ function positionFloatingMenu(anchorEl, menuEl, opts = {}) {
 
   const originalParent = menuEl.parentNode;
   const originalNextSibling = menuEl.nextSibling;
-  const portalHost = anchorEl.closest?.('.overlay') || anchorEl.getRootNode?.() || originalParent;
+  const portalHost = opts.portalHost || anchorEl.closest?.('.overlay') || anchorEl.getRootNode?.() || originalParent;
 
   menuEl.classList.add('cd-portal-menu');
   if (portalHost && portalHost.appendChild && menuEl.parentNode !== portalHost) {
@@ -6358,7 +6053,7 @@ class Tile {
       onClick: () => {
         if (this.ctx?.isEditMode?.()) {
           const targetId = this.deviceId || this.spec?.device_id || this.entityId;
-          this.ctx.onOpenDevice?.(targetId);
+          this.ctx.onOpenDevice?.(targetId, this.spec);
           return;
         }
         const lockInfo = evaluatePowerLockClient(this.hass, this.spec);
@@ -6399,7 +6094,7 @@ class Tile {
         e.stopPropagation();
         e.preventDefault();
         const targetId = this.deviceId || this.spec?.device_id || this.entityId;
-        this.ctx.onOpenDevice?.(targetId);
+        this.ctx.onOpenDevice?.(targetId, this.spec);
         return;
       }
       if (this.kind === 'media_player' && !e.target.closest('button') && !e.target.closest('.tile-info')) {
@@ -6549,7 +6244,7 @@ class Tile {
   _onIcon() {
     if (this.ctx?.isEditMode?.()) {
       const targetId = this.deviceId || this.spec?.device_id || this.entityId;
-      this.ctx.onOpenDevice?.(targetId);
+      this.ctx.onOpenDevice?.(targetId, this.spec);
       return;
     }
     if (!this.hass) return;
@@ -6825,7 +6520,7 @@ class GroupTile {
 
   _handleInfoOrRowClick(e) {
     if (this.ctx?.isEditMode?.()) {
-      if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id);
+      if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id, this.spec);
       else this.ctx.onOpenGroup?.(this.spec.group_id);
       return;
     }
@@ -6849,7 +6544,7 @@ class GroupTile {
       onClick: (e) => {
         e.stopPropagation();
         if (this.ctx?.isEditMode?.()) {
-          if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id);
+          if (this.spec.device_id && !this.spec.group_id) this.ctx.onOpenDevice?.(this.spec.device_id, this.spec);
           else this.ctx.onOpenGroup?.(this.spec.group_id);
           return;
         }
@@ -6970,7 +6665,7 @@ class GroupTile {
         e.stopPropagation();
         e.preventDefault();
         if (this.spec.device_id && !this.spec.group_id) {
-          this.ctx.onOpenDevice?.(this.spec.device_id);
+          this.ctx.onOpenDevice?.(this.spec.device_id, this.spec);
         } else {
           this.ctx.onOpenGroup?.(this.spec.group_id);
         }
@@ -9594,895 +9289,855 @@ class RoomSettingsForm {
 
 
 // ─── START: components/managed_automations_modal.js ───
-// Managed Native HA Automations Editor & List (reusable in Modal & Settings Tab).
-// Zero-blueprint switch/button editor strictly referencing Companion-configured entities.
-const MA_PRESS_OPTIONS = [
-  { value: 'single_press', label: 'Einfachdruck' },
-  { value: 'double_press', label: 'Doppeldruck' },
-  { value: 'triple_press', label: 'Dreifachdruck' },
-  { value: 'long_press', label: 'Langdruck' },
-  { value: 'long_release', label: 'Langdruck Loslassen' },
-];
-
-const MA_ACTION_OPTIONS = [
-  { value: 'toggle', label: 'Umschalten' },
-  { value: 'turn_on', label: 'Einschalten' },
-  { value: 'turn_off', label: 'Ausschalten (Watt-geschützt)' },
-  { value: 'cover_open', label: 'Rollladen hoch' },
-  { value: 'cover_close', label: 'Rollladen runter' },
-  { value: 'cover_stop', label: 'Rollladen stopp' },
-  { value: 'cover_toggle', label: 'Rollladen umschalten' },
-  { value: 'scene', label: 'Szene aktivieren' },
-  { value: 'script', label: 'Skript starten' },
-];
-
-const MA_MODE_OPTIONS = [
-  { value: 'single', label: 'Einzeln' },
-  { value: 'restart', label: 'Neu starten' },
-  { value: 'queued', label: 'Warteschlange' },
-  { value: 'parallel', label: 'Parallel' },
-];
-
-const MA_DRIFT_META = {
-  clean: { label: 'Synchron', cls: 'clean' },
-  modified: { label: 'In HA bearbeitet', cls: 'modified' },
-  missing: { label: 'In HA gelöscht', cls: 'missing' },
+const routineActions = {
+  toggle: 'Umschalten',
+  turn_on: 'Einschalten',
+  turn_off: 'Ausschalten',
+  cover_open: 'Öffnen',
+  cover_close: 'Schließen',
+  cover_stop: 'Stoppen',
+  cover_toggle: 'Rollladen umschalten',
+  scene: 'Szene aktivieren',
+  script: 'Skript starten',
 };
-
-const MA_TRIGGER_DOMAINS = ['event', 'binary_sensor', 'button', 'input_button'];
-
-function _maLabelFrom(options, value, fallback = '') {
-  const hit = options.find((o) => o.value === value);
-  return hit ? hit.label : (fallback || value || '');
-}
-
-function _maDomainsForAction(action) {
-  switch (action) {
-    case 'cover_open':
-    case 'cover_close':
-    case 'cover_stop':
-    case 'cover_toggle':
-      return ['cover'];
-    case 'scene':
-      return ['scene'];
-    case 'script':
-      return ['script'];
-    default:
-      return ['light', 'switch', 'cover', 'fan', 'media_player'];
-  }
-}
-
-function _maFriendlyName(hass, entityId) {
-  if (!entityId) return '';
-  return hass?.states?.[entityId]?.attributes?.friendly_name || entityId;
-}
-
-function _maNextFreePress(bindings) {
-  const used = new Set((bindings || []).map((b) => b.press_type));
-  for (const opt of MA_PRESS_OPTIONS) {
-    if (!used.has(opt.value)) return opt.value;
-  }
-  return 'single_press';
-}
-
-function _maCloneBinding(b) {
-  const targets = Array.isArray(b?.targets)
-    ? b.targets.map((t) => String(t)).filter(Boolean)
-    : [];
-  const rawBright = b?.brightness_pct;
-  const parsedBright = (rawBright !== null && rawBright !== undefined && Number.isFinite(Number(rawBright)))
-    ? Math.max(5, Math.min(100, Math.round(Number(rawBright))))
-    : null;
-  return {
-    press_type: String(b?.press_type || 'single_press'),
-    action: String(b?.action || 'toggle'),
-    targets,
-    brightness_pct: parsedBright,
-  };
-}
+const routinePress = {
+  single_press: 'Einfach',
+  double_press: 'Doppelt',
+  triple_press: 'Dreifach',
+  long_press: 'Gedrückt halten',
+  long_release: 'Loslassen',
+};
+const routineButton = (text, glyph, click, cls = 'secondary') =>
+  h('button', { type: 'button', class: 'btn ' + cls, onClick: click }, glyph ? icon('mdi:' + glyph) : null, text);
+const routineRow = (glyph, name, sub, click, color = 'var(--cd-accent)') =>
+  h(
+    'button',
+    {
+      type: 'button',
+      class: 'rt-row',
+      onClick: click,
+      style: { '--rt-color': color },
+    },
+    h('span', { class: 'rt-symbol' }, icon(glyph)),
+    h('span', { class: 'rt-text' }, h('strong', {}, name), sub ? h('small', {}, sub) : null),
+    icon('mdi:chevron-right'),
+  );
+const routineColors = {
+  light: '#db9021',
+  adaptive: '#db9021',
+  presence: '#299d7b',
+  night: '#8970d6',
+  blinds: '#697edb',
+  learn: '#299d7b',
+};
 class ManagedAutomationsView {
-  /**
-   * @param {{
-   *   hass: object,
-   *   initialView?: 'list'|'create'|'edit',
-   *   initialId?: string|null,
-   *   embedded?: boolean,
-   *   toastAnchor?: Element|ShadowRoot|null,
-   *   onHeaderChange?: (info:{title:string, view:string}) => void,
-   *   onRequestClose?: () => void,
-   * }} opts
-   */
-  constructor({
-    hass,
-    initialView = 'list',
-    initialId = null,
-    embedded = false,
-    toastAnchor = null,
-    onHeaderChange = null,
-    onRequestClose = null,
-  }) {
+  constructor({ hass, initialView = 'list', initialId, onDevice, toastAnchor, onHeaderChange }) {
     this.hass = hass;
-    this.embedded = !!embedded;
-    this.toastAnchor = toastAnchor;
-    this.onHeaderChange = onHeaderChange;
-    this.onRequestClose = onRequestClose;
-
-    this._destroyed = false;
-    this._controls = [];
-    this.view = initialView === 'create' ? 'create' : 'list';
-    this._initialId = initialId || null;
-    this._searchQuery = '';
-    this._loading = true;
-    this._saving = false;
-    this._error = null;
-
-    this.items = [];
-    this.configuredTriggerIds = new Set();
-    this.configuredTargetIds = new Set();
-    this.draft = null;
-    this._editingItem = null;
-    this._directCreate = initialView === 'create';
-
-    this.el = h('div', { class: `ma-view${this.embedded ? ' ma-embedded' : ''}` });
-    this._load();
+    this.context = initialView === 'device' ? initialId : null;
+    this.onDevice = onDevice;
+    this.header = onHeaderChange;
+    this.anchor = toastAnchor;
+    this.page = initialView === 'create' ? 'catalog' : 'list';
+    this.el = h('div', { class: 'rt' });
+    this.controls = [];
+    this.load();
   }
-
-  _trackControl(ctrl) {
-    if (ctrl) this._controls.push(ctrl);
-    return ctrl;
+  clear() {
+    for (const c of this.controls) c.destroy?.();
+    this.controls = [];
   }
-
-  _cleanupControls() {
-    for (const c of this._controls) {
-      try { c?.destroy?.(); } catch (_) { /* ignore */ }
-    }
-    this._controls = [];
-  }
-
   destroy() {
-    this._destroyed = true;
-    this._cleanupControls();
-    this.el?.remove();
+    this.dead = true;
+    this.clear();
+    this.el.remove();
   }
-
-  _toast(msg, error = false) {
-    showToast(this.toastAnchor || this.el, msg, { error });
+  call(path, body = {}) {
+    return this.hass.callWS({ type: 'smarthome_companion/' + path, ...body });
   }
-
-  _confirmRoot() {
-    return this.toastAnchor || this.el || document.body;
+  name(id) {
+    if (!id) return '';
+    return this.hass.states[id]?.attributes?.friendly_name || this.data.device_names?.[id] || id;
   }
-
-  async _load({ keepView = false } = {}) {
-    if (this._destroyed) return;
-    this._loading = true;
-    this._error = null;
-    if (!this.items.length && this.view === 'list') {
-      this._render();
-    }
+  error(err) {
+    showToast(this.anchor || this.el, err.message || String(err), { error: true });
+  }
+  async load() {
+    this.el.replaceChildren(h('div', { class: 'hint' }, 'Automatisierungen werden geladen …'));
     try {
-      const res = await this.hass.callWS({ type: 'smarthome_companion/managed_automations/list' });
-      if (this._destroyed) return;
-      this.items = Array.isArray(res?.automations) ? res.automations : [];
-      this.configuredTriggerIds = new Set(Array.isArray(res?.configured_trigger_ids) ? res.configured_trigger_ids : []);
-      this.configuredTargetIds = new Set(Array.isArray(res?.configured_target_ids) ? res.configured_target_ids : []);
-
-      if (!keepView && this._initialId) {
-        const match = this.items.find((it) => it.id === this._initialId);
-        this._initialId = null;
-        if (match) {
-          this._openEditor(match);
-          this._loading = false;
-          return;
-        }
-      }
-      if (!keepView && this.view === 'create' && !this.draft) {
-        this.draft = this._emptyDraft();
-        this._editingItem = null;
-      }
+      this.data = await this.call('managed_automations/list');
+      if (this.dead) return;
+      this.templates = this.data.templates;
+      if (!this.templates) throw Error('Bitte die Companion-Integration aktualisieren und neu laden.');
+      this.items = [...this.data.automations, ...this.data.native];
+      this.render();
     } catch (err) {
-      if (this._destroyed) return;
-      this._error = err?.message || 'Laden fehlgeschlagen';
-    } finally {
-      this._loading = false;
-      if (!this._destroyed) this._render();
+      if (!this.dead)
+        this.el.replaceChildren(
+          h('div', { class: 'hint' }, err.message || String(err)),
+          routineButton('Erneut laden', 'refresh', () => this.load()),
+        );
     }
   }
-
-  _emptyDraft() {
-    return {
-      id: null,
-      name: '',
-      trigger_entity: '',
-      mode: 'single',
-      bindings: [
-        { press_type: 'single_press', action: 'toggle', targets: [], brightness_pct: null },
-      ],
-    };
-  }
-
-  _openEditor(item = null) {
-    this._directCreate = false;
-    this._editingItem = item || null;
-    if (item) {
-      this.view = 'edit';
-      this.draft = {
-        id: item.id,
-        name: String(item.name || ''),
-        trigger_entity: String(item.trigger_entity || ''),
-        mode: String(item.mode || 'single'),
-        bindings: (Array.isArray(item.bindings) && item.bindings.length)
-          ? item.bindings.map(_maCloneBinding)
-          : [{ press_type: 'single_press', action: 'toggle', targets: [], brightness_pct: null }],
-      };
-    } else {
-      this.view = 'create';
-      this.draft = this._emptyDraft();
-    }
-    this._render();
-  }
-
-  _backToList() {
-    if (this._directCreate && this.onRequestClose) {
-      this.onRequestClose();
-      return;
-    }
-    this.view = 'list';
+  go(page) {
+    this.learning = null;
+    this.page = page;
     this.draft = null;
-    this._editingItem = null;
-    this._render();
+    this.render();
   }
-
-  _summarizeBindings(item) {
-    const bindings = Array.isArray(item?.bindings) ? item.bindings : [];
-    const isEvent = String(item?.trigger_entity || '').startsWith('event.');
-    const parts = [];
-    for (const b of bindings) {
-      const targets = Array.isArray(b?.targets) ? b.targets : [];
-      const targetText = targets.length
-        ? targets.map((eid) => _maFriendlyName(this.hass, eid)).join(', ')
-        : _maLabelFrom(MA_ACTION_OPTIONS, b?.action, 'Aktion');
-      if (isEvent) {
-        parts.push(`${_maLabelFrom(MA_PRESS_OPTIONS, b?.press_type)}: ${targetText}`);
-      } else {
-        parts.push(`${_maLabelFrom(MA_ACTION_OPTIONS, b?.action)}: ${targetText}`);
+  render(keep = false) {
+    this.clear();
+    const scroller = this.el.closest('.dialog-body');
+    const y = keep ? scroller?.scrollTop : 0;
+    this.el.replaceChildren();
+    const draftTpl = this.draft ? this.templates?.[this.draft.kind] : null;
+    const title =
+      this.page === 'catalog'
+        ? 'Automatisierung einrichten'
+        : this.draft
+          ? draftTpl?.name || this.draft.name || 'Automatisierung'
+          : this.context
+            ? this.context.spec?.name || this.name(this.context.deviceId)
+            : 'Automatisierungen';
+    if (this.header) this.header(title);
+    else this.el.append(h('h3', {}, title));
+    if (this.page === 'catalog') this.catalog();
+    else if (this.draft) this.edit();
+    else this.list();
+    if (scroller) scroller.scrollTop = y || 0;
+  }
+  catalog() {
+    for (const group of ['Licht', 'Zuhause', 'Tasten']) {
+      const rows = Object.entries(this.templates).filter(([, v]) => v.group === group);
+      this.el.append(
+        h('h4', {}, group),
+        h(
+          'div',
+          { class: 'rt-grid' },
+          ...rows.map(([key, t]) =>
+            routineRow(t.icon, t.name, t.description, () => this.start(key), routineColors[key]),
+          ),
+        ),
+      );
+    }
+    this.el.append(
+      routineButton('Automatisierungen verwalten', 'format-list-bulleted', () => this.go('list'), 'rt-link'),
+    );
+  }
+  list() {
+    const device = this.context?.deviceId;
+    if (device)
+      this.el.append(routineRow('mdi:tune-variant', 'Gerät bearbeiten', null, () => this.onDevice(device)));
+    if (this.context || this.items.length < 2) {
+      this.query = '';
+      this.area = '';
+    }
+    const items = this.items.filter(
+      (i) => !device || i.device_ids?.includes(device) || i.entity_ids?.includes(this.context.spec?.entity_id),
+    );
+    this.el.append(
+      h(
+        'div',
+        { class: 'rt-bar' },
+        h('h4', {}, device ? 'Automatisierungen' : 'Eingerichtet · ' + items.length),
+        routineButton('Neu', 'plus', () => this.go('catalog'), 'primary'),
+      ),
+    );
+    const list = h('div', { class: 'rt-list' });
+    const update = () => {
+      list.replaceChildren();
+      for (const i of items) {
+        const t = this.templates?.[i.kind];
+        if (!t) continue;
+        const ids = (i.entity_ids || []).filter((id) => id !== i.subject);
+        if (this.area && !i.area_ids?.includes(this.area)) continue;
+        if (
+          this.query &&
+          ![i.name, t.name, ...ids.map((x) => this.name(x)), ...(i.device_ids || []).map((x) => this.name(x))]
+            .join(' ')
+            .toLowerCase()
+            .includes(this.query)
+        )
+          continue;
+        const summary = this.summary(i, t);
+        const sub = [
+          i.name === summary ? '' : summary,
+          ...ids.slice(0, 2).map((x) => this.name(x)),
+          i.drift_status === 'modified'
+            ? 'In Home Assistant geändert'
+            : i.drift_status === 'missing'
+              ? 'In Home Assistant entfernt'
+              : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const row = routineRow(
+          t.icon,
+          i.name,
+          sub === i.name ? null : sub,
+          () => this.start(i.kind, i),
+          routineColors[i.kind],
+        );
+        const sw = i.automation_entity
+          ? this.toggle(`${i.name || t.name} aktivieren`, i.enabled, async (v, box) => {
+              box.disabled = true;
+              try {
+                await this.hass.callService('automation', v ? 'turn_on' : 'turn_off', {
+                  entity_id: i.automation_entity,
+                });
+                i.enabled = v;
+              } catch (e) {
+                box.checked = !v;
+                this.error(e);
+              } finally {
+                box.disabled = false;
+              }
+            })
+          : null;
+        list.append(h('div', { class: 'rt-item' }, row, sw));
       }
-    }
-    return parts.join(' · ');
-  }
-
-  async _handleReset(item) {
-    if (!item?.id) return;
-    let forceOverwrite = false;
-    if (item.drift_status === 'modified') {
-      const ok = await showConfirmDialog(this._confirmRoot(), {
-        title: 'Änderungen überschreiben?',
-        message: 'Manuelle HA-Anpassungen vorhanden.\nZurücksetzen stellt den Originalzustand wieder her.',
-        confirmLabel: 'Überschreiben',
-        cancelLabel: 'Abbrechen',
-        danger: true,
-      });
-      if (!ok || this._destroyed) return;
-      forceOverwrite = true;
-    }
-    try {
-      const res = await this.hass.callWS({
-        type: 'smarthome_companion/managed_automations/reset',
-        id: item.id,
-        force_overwrite: forceOverwrite,
-      });
-      if (res?.requires_confirmation && !forceOverwrite) {
-        const ok = await showConfirmDialog(this._confirmRoot(), {
-          title: 'Änderungen überschreiben?',
-          message: 'Manuelle HA-Anpassungen erkannt.\nZurücksetzen überschreibt den HA-Zustand.',
-          confirmLabel: 'Überschreiben',
-          cancelLabel: 'Abbrechen',
-          danger: true,
-        });
-        if (!ok || this._destroyed) return;
-        await this.hass.callWS({
-          type: 'smarthome_companion/managed_automations/reset',
-          id: item.id,
-          force_overwrite: true,
-        });
-      }
-      if (this._destroyed) return;
-      this._toast('Zurückgesetzt');
-      await this._load({ keepView: true });
-    } catch (err) {
-      if (!this._destroyed) this._toast(`Fehler: ${err?.message || err}`, true);
-    }
-  }
-
-  async _handleDelete(item) {
-    if (!item?.id) return;
-    const ok = await showConfirmDialog(this._confirmRoot(), {
-      title: 'Automatisierung löschen?',
-      message: `„${item.name || item.id}“ aus Home Assistant entfernen.`,
-      confirmLabel: 'Löschen',
-      cancelLabel: 'Abbrechen',
-      danger: true,
-    });
-    if (!ok || this._destroyed) return;
-    try {
-      await this.hass.callWS({
-        type: 'smarthome_companion/managed_automations/delete',
-        id: item.id,
-      });
-      if (this._destroyed) return;
-      this._toast('Gelöscht');
-      await this._load({ keepView: true });
-    } catch (err) {
-      if (!this._destroyed) this._toast(`Fehler: ${err?.message || err}`, true);
-    }
-  }
-
-  async _handleSave(forceOverwrite = false) {
-    if (!this.draft || this._saving) return;
-    const name = String(this.draft.name || '').trim();
-    const trigger = String(this.draft.trigger_entity || '').trim();
-    if (!name) {
-      this._toast('Name eingeben', true);
-      return;
-    }
-    if (!trigger) {
-      this._toast('Auslöser wählen', true);
-      return;
-    }
-    const validBindings = this.draft.bindings
-      .filter((b) => Array.isArray(b.targets) && b.targets.length > 0)
-      .map((b) => {
-        const entry = {
-          press_type: b.press_type || 'single_press',
-          action: b.action || 'toggle',
-          targets: [...b.targets],
-        };
-        if (entry.action === 'turn_on' && b.brightness_pct !== null && b.brightness_pct !== undefined) {
-          entry.brightness_pct = Math.max(1, Math.min(100, Math.round(Number(b.brightness_pct))));
-        }
-        return entry;
-      });
-    if (!validBindings.length) {
-      this._toast('Mindestens ein Zielgerät wählen', true);
-      return;
-    }
-
-    const payload = {
-      ...(this.draft.id ? { id: this.draft.id } : {}),
-      name,
-      trigger_entity: trigger,
-      mode: this.draft.mode || 'single',
-      bindings: validBindings,
+      if (!list.childElementCount)
+        list.append(
+          h(
+            'p',
+            { class: 'hint' },
+            items.length
+              ? 'Keine Treffer'
+              : device
+                ? 'Keine Automatisierungen für dieses Gerät.'
+                : 'Keine Automatisierungen.',
+          ),
+        );
     };
-
-    this._saving = true;
-    this._syncSaveButton();
-    try {
-      const res = await this.hass.callWS({
-        type: 'smarthome_companion/managed_automations/save',
-        automation: payload,
-        force_overwrite: forceOverwrite,
-      });
-      if (this._destroyed) return;
-      if (res?.requires_confirmation && !forceOverwrite) {
-        this._saving = false;
-        this._syncSaveButton();
-        const ok = await showConfirmDialog(this._confirmRoot(), {
-          title: 'Änderungen überschreiben?',
-          message: 'Manuelle HA-Anpassungen erkannt.\nSpeichern überschreibt den HA-Zustand.',
-          confirmLabel: 'Überschreiben',
-          cancelLabel: 'Abbrechen',
-          danger: true,
-        });
-        if (ok && !this._destroyed) {
-          await this._handleSave(true);
-        }
-        return;
-      }
-      if (res?.saved) {
-        this._toast('Gespeichert');
-        this.view = 'list';
-        this.draft = null;
-        this._editingItem = null;
-        this._directCreate = false;
-        await this._load({ keepView: true });
-      } else {
-        this._toast('Speichern fehlgeschlagen', true);
-      }
-    } catch (err) {
-      if (!this._destroyed) this._toast(`Fehler: ${err?.message || err}`, true);
-    } finally {
-      this._saving = false;
-      this._syncSaveButton();
-    }
-  }
-
-  _syncSaveButton() {
-    if (this._saveBtn) {
-      this._saveBtn.disabled = this._saving;
-      this._saveBtn.replaceChildren(
-        icon(this._saving ? 'mdi:loading' : 'mdi:content-save-outline'),
-        this._saving ? 'Speichern…' : 'Speichern',
+    if (items.length > 1 && !device) {
+      this.el.append(
+        h(
+          'div',
+          { class: 'rt-search' },
+          h('input', {
+            type: 'search',
+            placeholder: 'Name oder Gerät suchen',
+            value: this.query || '',
+            onInput: (e) => {
+              this.query = e.target.value.toLowerCase();
+              update();
+            },
+          }),
+          this.select({ '': 'Alle Räume', ...this.data.choices.area }, this.area || '', (v) => {
+            this.area = v;
+            update();
+          }),
+        ),
       );
     }
-  }
-
-  _render() {
-    this._cleanupControls();
-    this._saveBtn = null;
-
-    if (this.view === 'list') {
-      this.onHeaderChange?.({ title: 'Schalter & Taster', view: 'list' });
-      this.el.replaceChildren(...this._renderList());
-    } else {
-      const title = this.view === 'edit' ? 'Automatisierung bearbeiten' : 'Neue Automatisierung';
-      this.onHeaderChange?.({ title, view: this.view });
-      this.el.replaceChildren(...this._renderEditor());
-    }
-  }
-
-  _renderList() {
-    const nodes = [];
-    const toolbarChildren = [];
-
-    if (this.items.length > 3) {
-      const searchInput = h('input', {
-        type: 'text',
-        value: this._searchQuery,
-        placeholder: 'Suchen (Name, Auslöser, Ziel)',
-        onInput: (e) => {
-          this._searchQuery = e.target.value.toLowerCase().trim();
-          this._updateListRows();
-        },
-      });
-      toolbarChildren.push(h('div', { class: 'search-bar ma-search' }, icon('mdi:magnify'), searchInput));
-    } else {
-      toolbarChildren.push(h('div', { class: 'ma-toolbar-caption' },
-        this.items.length
-          ? `${this.items.length} verwaltete ${this.items.length === 1 ? 'Automatisierung' : 'Automatisierungen'}`
-          : 'Schalter & Taster ohne Blueprints'));
-    }
-
-    toolbarChildren.push(
-      h('button', {
-        type: 'button',
-        class: 'btn primary ma-create-btn',
-        onClick: () => this._openEditor(null),
-      }, icon('mdi:plus'), 'Neue Automatisierung'),
-    );
-    nodes.push(h('div', { class: 'ma-toolbar' }, toolbarChildren));
-
-    if (this._loading && !this.items.length) {
-      nodes.push(h('div', { class: 'empty ma-empty' },
-        icon('mdi:loading'),
-        h('div', { class: 'ma-empty-title' }, 'Lade Automatisierungen')));
-      return nodes;
-    }
-
-    if (this._error && !this.items.length) {
-      nodes.push(h('div', { class: 'empty ma-empty' },
-        icon('mdi:alert-circle-outline'),
-        h('div', { class: 'ma-empty-title' }, 'Laden fehlgeschlagen'),
-        h('div', { class: 'hint' }, this._error),
-        h('button', {
-          type: 'button',
-          class: 'btn secondary',
-          onClick: () => this._load(),
-        }, icon('mdi:refresh'), 'Erneut versuchen')));
-      return nodes;
-    }
-
-    if (!this.items.length) {
-      nodes.push(h('div', { class: 'empty ma-empty' },
-        icon('mdi:gesture-tap-button'),
-        h('div', { class: 'ma-empty-title' }, 'Keine Schalter-Automatisierung'),
-        h('div', { class: 'hint' }, '• Native HA-Automationen\n• Nur eingerichtete Geräte\n• Bearbeitbar direkt hier'),
-        h('button', {
-          type: 'button',
-          class: 'btn primary',
-          onClick: () => this._openEditor(null),
-        }, icon('mdi:plus'), 'Neue Automatisierung')));
-      return nodes;
-    }
-
-    this._listEl = h('div', { class: 'ma-list' });
-    nodes.push(this._listEl);
-    this._updateListRows();
-    return nodes;
-  }
-
-  _updateListRows() {
-    if (!this._listEl) return;
-    const q = this._searchQuery;
-    const filtered = !q ? this.items : this.items.filter((item) => {
-      const hay = [
-        item.name,
-        item.trigger_entity,
-        _maFriendlyName(this.hass, item.trigger_entity),
-        this._summarizeBindings(item),
-      ].join(' ').toLowerCase();
-      return hay.includes(q);
-    });
-
-    if (!filtered.length) {
-      this._listEl.replaceChildren(
-        h('div', { class: 'empty ma-empty-inline' }, 'Keine Treffer'),
+    this.el.append(list);
+    update();
+    if (device)
+      this.el.append(
+        routineButton(
+          'Alle Automatisierungen',
+          'format-list-bulleted',
+          () => {
+            this.context = null;
+            this.go('list');
+          },
+          'rt-link',
+        ),
       );
-      return;
-    }
-
-    this._listEl.replaceChildren(...filtered.map((item) => {
-      const drift = MA_DRIFT_META[item.drift_status] || MA_DRIFT_META.clean;
-      const triggerName = _maFriendlyName(this.hass, item.trigger_entity);
-      const summary = this._summarizeBindings(item);
-      const subParts = [triggerName, summary].filter(Boolean).join(' · ');
-
-      return h('div', {
-        class: 'ma-row',
-        role: 'button',
-        tabindex: '0',
-        onClick: () => this._openEditor(item),
-        onKeydown: (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            this._openEditor(item);
-          }
-        },
-      },
-      h('div', { class: 'ma-row-main' },
-        h('div', { class: 'ma-row-title-line' },
-          h('span', { class: 'ma-row-title' }, item.name || item.id),
-          h('span', { class: `ma-status ${drift.cls}` },
-            h('span', { class: `ma-status-dot ${drift.cls}`, 'aria-hidden': 'true' }),
-            drift.label)),
-        subParts ? h('div', { class: 'ma-row-sub' }, subParts) : null),
-      h('div', {
-        class: 'ma-row-actions',
-        onClick: (e) => e.stopPropagation(),
-      },
-      h('button', {
-        type: 'button',
-        class: 'icon-btn ma-action-btn',
-        title: 'Bearbeiten',
-        'aria-label': 'Bearbeiten',
-        onClick: () => this._openEditor(item),
-      }, icon('mdi:pencil-outline')),
-      h('button', {
-        type: 'button',
-        class: `icon-btn ma-action-btn${item.drift_status === 'modified' ? ' ma-warn' : ''}`,
-        title: 'Zurücksetzen',
-        'aria-label': 'Zurücksetzen',
-        onClick: () => this._handleReset(item),
-      }, icon('mdi:restore')),
-      item.ha_id ? h('button', {
-        type: 'button',
-        class: 'icon-btn ma-action-btn ma-subtle',
-        title: 'In Home Assistant öffnen',
-        'aria-label': 'In Home Assistant öffnen',
-        onClick: () => {
-          navigate(`/config/automation/edit/${encodeURIComponent(item.ha_id)}`);
-          this.onRequestClose?.();
-        },
-      }, icon('mdi:open-in-new')) : null,
-      h('button', {
-        type: 'button',
-        class: 'icon-btn ma-action-btn ma-danger',
-        title: 'Löschen',
-        'aria-label': 'Löschen',
-        onClick: () => this._handleDelete(item),
-      }, icon('mdi:delete-outline'))));
-    }));
   }
-
-  _renderEditor() {
-    if (!this.draft) this.draft = this._emptyDraft();
-    const isEvent = String(this.draft.trigger_entity || '').startsWith('event.');
-    const nodes = [];
-
-    nodes.push(h('div', { class: 'ma-editor-head' },
-      h('button', {
-        type: 'button',
-        class: 'btn secondary small',
-        onClick: () => this._backToList(),
-      }, icon('mdi:arrow-left'), this._directCreate ? 'Abbrechen' : 'Übersicht'),
-      this._editingItem?.ha_id ? h('button', {
-        type: 'button',
-        class: 'btn secondary small ma-ha-link',
-        onClick: () => {
-          navigate(`/config/automation/edit/${encodeURIComponent(this._editingItem.ha_id)}`);
-          this.onRequestClose?.();
-        },
-      }, icon('mdi:open-in-new'), 'In HA öffnen') : null));
-
-    if (this._editingItem?.drift_status === 'modified') {
-      nodes.push(h('div', { class: 'ma-inline-notice modified' },
-        h('span', { class: 'ma-status-dot modified', 'aria-hidden': 'true' }),
-        'Manuell in HA angepasst · Speichern fragt vor Überschreiben nach'));
-    } else if (this._editingItem?.drift_status === 'missing') {
-      nodes.push(h('div', { class: 'ma-inline-notice missing' },
-        h('span', { class: 'ma-status-dot missing', 'aria-hidden': 'true' }),
-        'In HA gelöscht · Speichern legt die Automatisierung neu an'));
+  summary(item, template) {
+    const v = item.inputs || {};
+    const times = [];
+    if (item.kind === 'light') {
+      if (v.sunset_state !== 'none') times.push('Sonnenuntergang');
+      if (v.sunrise_state !== 'none') times.push('Sonnenaufgang');
+      for (const suffix of ['on', 'off', 'on_2', 'off_2']) {
+        const time = v['fixed_time_' + suffix];
+        if (v['enable_fixed_' + suffix] && time) times.push(time.slice(0, 5));
+      }
+    } else if (item.kind === 'presence') {
+      times.push(template.fields.find((f) => f.key === 'presence_state')?.options[v.presence_state]);
+    } else if (item.kind === 'night') {
+      times.push(v.time_weekday?.slice(0, 5), v.time_weekend?.slice(0, 5));
+    } else if (item.kind === 'blinds') {
+      times.push(v.time_open?.slice(0, 5), v.time_close?.slice(0, 5));
+    } else if (item.kind === 'learn') {
+      times.push(
+        v.signal?.topic || this.name(v.signal?.data?.device_id),
+        v.signal?.command || v.signal?.data?.command || v.signal?.data?.click_type,
+      );
     }
-
-    // Basis section
-    const nameInput = h('input', {
-      type: 'text',
-      value: this.draft.name,
-      placeholder: 'z. B. Flur Taster',
-      onInput: (e) => { this.draft.name = e.target.value; },
+    return times.filter(Boolean).join(' · ') || template.name;
+  }
+  start(kind, item) {
+    this.learning = null;
+    this.protocol = item?.inputs?.signal?.kind || 'zha_event';
+    const t = this.templates[kind];
+    this.item = item;
+    this.opened = new Set([t.fields[0].section]);
+    this.draft = { kind, name: item?.name || t.name, inputs: JSON.parse(JSON.stringify(item?.inputs || {})) };
+    const eid = this.context?.spec?.entity_id;
+    for (const f of t.fields) {
+      if (f.key in this.draft.inputs) continue;
+      this.draft.inputs[f.key] = structuredClone(f.default ?? (f.multiple ? [] : null));
+      if (
+        !item &&
+        eid &&
+        ['target_entity', 'shutter_entity', 'target_entities', 'left_lights', 'left_switches'].includes(f.key) &&
+        f.domains?.includes(eid.split('.')[0])
+      )
+        this.draft.inputs[f.key] = [eid];
+    }
+    this.page = 'edit';
+    this.render();
+  }
+  select(options, value, onChange) {
+    const ctrl = new CustomDropdown({
+      options: Object.entries(options).map(([v, label]) => ({ value: v, label })),
+      value: value ?? '',
+      onChange,
     });
-
-    const triggerPicker = this._trackControl(new EntityPicker({
-      hass: this.hass,
-      value: this.draft.trigger_entity,
-      domain: MA_TRIGGER_DOMAINS,
-      placeholder: this.configuredTriggerIds.size
-        ? 'Eingerichteten Taster wählen'
-        : 'Kein Taster eingerichtet',
-      filter: (eid) => this.configuredTriggerIds.has(eid),
-      onChange: (val) => {
-        const prevIsEvent = String(this.draft.trigger_entity || '').startsWith('event.');
-        const nextIsEvent = String(val || '').startsWith('event.');
-        this.draft.trigger_entity = val || '';
-        if (prevIsEvent !== nextIsEvent) {
-          if (!nextIsEvent && this.draft.bindings.length > 1) {
-            this.draft.bindings = [this.draft.bindings[0]];
-          }
-          this._render();
-        }
-      },
-    }));
-
-    const modeDropdown = this._trackControl(new CustomDropdown({
-      options: MA_MODE_OPTIONS,
-      value: this.draft.mode,
-      searchable: false,
-      onChange: (val) => { this.draft.mode = val || 'single'; },
-    }));
-
-    nodes.push(h('section', { class: 'ma-section' },
-      h('div', { class: 'section-title' }, 'Grundlagen'),
-      h('div', { class: 'fields' },
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), nameInput),
-        h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'Auslöser'),
-          triggerPicker.el,
-          !this.configuredTriggerIds.size
-            ? h('span', { class: 'hint' }, 'Kein Taster eingerichtet · zuerst Gerät anlegen')
-            : null),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Ausführung'), modeDropdown.el))));
-
-    // Bindings section
-    const bindingNodes = this.draft.bindings.map((binding, idx) =>
-      this._renderBinding(binding, idx, isEvent),
-    );
-
-    const addBindingBtn = isEvent ? h('button', {
-      type: 'button',
-      class: 'btn secondary',
-      onClick: () => {
-        this.draft.bindings.push({
-          press_type: _maNextFreePress(this.draft.bindings),
-          action: 'toggle',
-          targets: [],
-          brightness_pct: null,
-        });
-        this._render();
-      },
-    }, icon('mdi:plus'), 'Belegung hinzufügen') : null;
-
-    nodes.push(h('section', { class: 'ma-section' },
-      h('div', { class: 'ma-section-head' },
-        h('div', { class: 'section-title' }, isEvent ? 'Belegungen' : 'Aktion'),
-        addBindingBtn),
-      h('div', { class: 'ma-bindings' }, bindingNodes)));
-
-    // Editor actions
-    this._saveBtn = h('button', {
-      type: 'button',
-      class: 'btn primary',
-      disabled: this._saving,
-      onClick: () => this._handleSave(false),
-    }, icon('mdi:content-save-outline'), 'Speichern');
-
-    nodes.push(h('div', { class: 'ma-editor-foot' },
-      h('button', {
-        type: 'button',
-        class: 'btn secondary',
-        onClick: () => this._backToList(),
-      }, 'Abbrechen'),
-      this._saveBtn));
-
-    return nodes;
+    this.controls.push(ctrl);
+    return ctrl.el;
   }
-
-  _renderBinding(binding, idx, isEvent) {
-    const controls = [];
-
-    if (isEvent) {
-      const pressDrop = this._trackControl(new CustomDropdown({
-        options: MA_PRESS_OPTIONS,
-        value: binding.press_type,
-        searchable: false,
-        onChange: (val) => { binding.press_type = val || 'single_press'; },
-      }));
-      controls.push(h('div', { class: 'field' },
-        h('span', { class: 'field-label' }, 'Druckart'),
-        pressDrop.el));
-    }
-
-    const actionDrop = this._trackControl(new CustomDropdown({
-      options: MA_ACTION_OPTIONS,
-      value: binding.action,
-      searchable: false,
-      onChange: (val) => {
-        binding.action = val || 'toggle';
-        const allowedDomains = new Set(_maDomainsForAction(binding.action));
-        binding.targets = binding.targets.filter((eid) => allowedDomains.has(domainOf(eid)));
-        if (binding.action !== 'turn_on') binding.brightness_pct = null;
-        this._render();
-      },
-    }));
-    controls.push(h('div', { class: 'field' },
-      h('span', { class: 'field-label' }, 'Aktion'),
-      actionDrop.el));
-
-    // Optional brightness toggle for turn_on
-    let brightnessRow = null;
-    if (binding.action === 'turn_on') {
-      const hasBrightness = binding.brightness_pct !== null && binding.brightness_pct !== undefined;
-      const toggleInput = h('input', {
+  toggle(title, value, change) {
+    const sw = h('span', { class: 'switch-ui', ...(value ? { 'data-active': '' } : {}) });
+    return h(
+      'label',
+      { class: 'rt-toggle' },
+      h('input', {
         type: 'checkbox',
         class: 'cd-sr-checkbox',
-        checked: hasBrightness,
+        'aria-label': title,
+        checked: !!value,
         onChange: (e) => {
-          binding.brightness_pct = e.target.checked ? 100 : null;
-          this._render();
+          const box = e.target;
+          sw.toggleAttribute('data-active', box.checked);
+          Promise.resolve(change(box.checked, box)).finally(() => sw.toggleAttribute('data-active', box.checked));
         },
-      });
-      const pctInput = hasBrightness ? h('input', {
-        type: 'number',
-        class: 'ma-pct-input',
-        min: '5',
-        max: '100',
-        step: '5',
-        value: String(binding.brightness_pct),
-        onInput: (e) => {
-          const n = Number(e.target.value);
-          if (Number.isFinite(n)) binding.brightness_pct = Math.max(1, Math.min(100, Math.round(n)));
-        },
-      }) : null;
-      brightnessRow = h('div', { class: 'ma-brightness-row' },
-        h('label', { class: 'ma-toggle-label' },
-          toggleInput,
-          h('span', { class: `ma-switch-track${hasBrightness ? ' on' : ''}`, 'aria-hidden': 'true' }),
-          h('span', {}, 'Helligkeit vorgeben')),
-        hasBrightness ? h('div', { class: 'ma-pct-wrap' }, pctInput, h('span', { class: 'ma-pct-unit' }, '%')) : null);
-    }
-
-    const allowedDomains = _maDomainsForAction(binding.action);
-    const allowedDomainSet = new Set(allowedDomains);
-    const targetChips = binding.targets.length
-      ? h('div', { class: 'ma-target-chips' }, binding.targets.map((eid) => h('span', { class: 'ma-target-chip' },
-          h('span', { class: 'ma-target-chip-name' }, _maFriendlyName(this.hass, eid)),
-          h('button', {
-            type: 'button',
-            class: 'ma-chip-remove',
-            'aria-label': `${_maFriendlyName(this.hass, eid)} entfernen`,
-            onClick: () => {
-              binding.targets = binding.targets.filter((t) => t !== eid);
-              this._render();
-            },
-          }, icon('mdi:close')))))
-      : h('div', { class: 'ma-no-targets' }, 'Noch kein Zielgerät gewählt');
-
-    const hasAvailableTarget = Array.from(this.configuredTargetIds).some(
-      (eid) => allowedDomainSet.has(domainOf(eid)) && !binding.targets.includes(eid),
+      }),
+      sw,
     );
-    const targetPicker = this._trackControl(new EntityPicker({
-      hass: this.hass,
-      value: '',
-      domain: allowedDomains,
-      allowClear: false,
-      placeholder: hasAvailableTarget ? 'Zielgerät hinzufügen' : 'Kein passendes Gerät eingerichtet',
-      filter: (eid) => this.configuredTargetIds.has(eid) && !binding.targets.includes(eid),
-      onChange: (val) => {
-        if (val && !binding.targets.includes(val)) {
-          binding.targets.push(val);
-          this._render();
-        }
-      },
-    }));
-
-    return h('div', { class: 'ma-binding' },
-      h('div', { class: 'ma-binding-head' },
-        h('span', { class: 'ma-binding-title' },
-          isEvent ? _maLabelFrom(MA_PRESS_OPTIONS, binding.press_type) : `Aktion ${idx + 1}`),
-        this.draft.bindings.length > 1 ? h('button', {
-          type: 'button',
-          class: 'icon-btn ma-action-btn ma-danger',
-          title: 'Belegung entfernen',
-          'aria-label': 'Belegung entfernen',
-          onClick: () => {
-            this.draft.bindings.splice(idx, 1);
-            this._render();
+  }
+  picker(f, v, set) {
+    const allowed = this.data.choices[f.type] || f.options;
+    const multi = f.multiple,
+      ids = multi ? v || [] : [];
+    const change = (x) => {
+      set(multi ? [...new Set([...ids, x])] : x || null);
+      this.render(true);
+    };
+    let el;
+    if (allowed) {
+      const options = Object.fromEntries(Object.entries(allowed).filter(([id]) => !ids.includes(id)));
+      if (!multi && v && !options[v]) options[v] = v;
+      el = this.select({ '': 'Auswählen', ...options }, multi ? '' : v, (id) => {
+        if (id || !multi) change(id);
+      });
+    } else {
+      const ctrl = new EntityPicker({
+        hass: this.hass,
+        value: multi ? '' : v,
+        domain: f.domains?.length ? f.domains : null,
+        placeholder: 'Auswählen',
+        onChange: change,
+        filter: (id) => !ids.includes(id) && (!f.limit || f.limit.includes(id)),
+      });
+      this.controls.push(ctrl);
+      el = ctrl.el;
+    }
+    return h(
+      'div',
+      { class: 'rt-stack' },
+      ids.length
+        ? h(
+            'div',
+            { class: 'user-chips' },
+            ...ids.map((id) =>
+              routineButton(
+                allowed?.[id] || this.name(id),
+                'close',
+                () => {
+                  set(ids.filter((x) => x !== id));
+                  this.render(true);
+                },
+                'small',
+              ),
+            ),
+          )
+        : null,
+      el,
+    );
+  }
+  statesFor(entity) {
+    const domain = entity?.split('.')[0];
+    if (['person', 'device_tracker'].includes(domain)) return { home: 'Zu Hause', not_home: 'Abwesend' };
+    if (domain === 'sun') return { above_horizon: 'Tag', below_horizon: 'Nacht' };
+    return { on: 'Ein', off: 'Aus' };
+  }
+  actions(f, rows, set) {
+    const condition = f.type === 'condition';
+    return h(
+      'div',
+      { class: 'rt-stack' },
+      ...rows.map((r, j) => {
+        const targetDomains = r.action?.startsWith('cover_')
+          ? ['cover']
+          : ['scene', 'script'].includes(r.action)
+            ? [r.action]
+            : ['light', 'switch', 'fan', 'media_player'];
+        const fields = condition
+          ? [
+              this.picker(
+                {
+                  type: 'entity',
+                  domains: ['person', 'device_tracker', 'binary_sensor', 'input_boolean', 'switch', 'light', 'sun'],
+                },
+                r.entity,
+                (x) => {
+                  r.entity = x;
+                  r.state = Object.keys(this.statesFor(x))[0];
+                },
+              ),
+              this.select(this.statesFor(r.entity), r.state, (x) => (r.state = x)),
+            ]
+          : [
+              f.key === 'bindings' && this.draft.inputs.trigger_entity?.startsWith('event.')
+                ? this.select(routinePress, r.press_type || 'single_press', (x) => (r.press_type = x))
+                : null,
+              this.select(routineActions, r.action, (x) => {
+                r.action = x;
+                r.targets = [];
+                this.render(true);
+              }),
+              this.picker(
+                { multiple: true, type: 'entity', domains: targetDomains, limit: this.data.configured_target_ids },
+                r.targets,
+                (x) => (r.targets = x),
+              ),
+              r.action === 'turn_on'
+                ? h('input', {
+                    type: 'number',
+                    min: 1,
+                    max: 100,
+                    placeholder: 'Helligkeit in %',
+                    value: r.brightness_pct ?? '',
+                    onInput: (e) => (r.brightness_pct = e.target.value ? Number(e.target.value) : null),
+                  })
+                : null,
+            ];
+        return h(
+          'div',
+          { class: 'rt-step' },
+          h('div', { class: 'rt-stack' }, ...fields),
+          h(
+            'button',
+            {
+              class: 'icon-btn',
+              'aria-label': 'Entfernen',
+              onClick: () => {
+                set(rows.filter((_, k) => k !== j));
+                this.render(true);
+              },
+            },
+            icon('mdi:close'),
+          ),
+        );
+      }),
+      routineButton(
+        condition ? 'Bedingung hinzufügen' : 'Aktion hinzufügen',
+        'plus',
+        () => {
+          set([...rows, condition ? { state: 'on' } : { action: 'toggle', targets: [] }]);
+          this.render(true);
+        },
+        'small',
+      ),
+    );
+  }
+  field(f) {
+    const { inputs, kind } = this.draft,
+      v = inputs[f.key],
+      set = (x) => (inputs[f.key] = x);
+    const label = h('span', { class: 'field-label' }, f.label);
+    let control;
+    if (f.type === 'boolean')
+      return h(
+        'div',
+        { class: 'rt-switch' },
+        f.label,
+        this.toggle(f.label, v, (x) => {
+          set(x);
+          this.render(true);
+        }),
+      );
+    if (f.type === 'select' && f.multiple) {
+      control = h(
+        'div',
+        { class: 'rt-days' },
+        ...Object.entries(f.options).map(([id, name]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              title: name,
+              'aria-pressed': String(v.includes(id)),
+              onClick: () => {
+                set(v.includes(id) ? v.filter((x) => x !== id) : [...v, id]);
+                this.render(true);
+              },
+            },
+            name.slice(0, 2),
+          ),
+        ),
+      );
+    } else if (f.type === 'select')
+      control = this.select(f.options, v, (x) => {
+        set(x);
+        this.render(true);
+      });
+    else if (['action', 'condition'].includes(f.type)) control = this.actions(f, v || [], set);
+    else if (f.type === 'signal') {
+      control = h(
+        'div',
+        { class: 'rt-stack' },
+        this.select(
+          { zha_event: 'ZHA', 'shelly.click': 'Shelly', mqtt: 'Zigbee2MQTT' },
+          this.protocol || v?.kind || 'zha_event',
+          (x) => {
+            this.learning = null;
+            this.protocol = x;
+            set(null);
+            this.render(true);
           },
-        }, icon('mdi:close')) : null),
-      h('div', { class: 'fields' }, controls),
-      brightnessRow,
-      h('div', { class: 'field ma-targets-field' },
-        h('span', { class: 'field-label' }, 'Zielgeräte'),
-        targetChips,
-        targetPicker.el));
+        ),
+        v
+          ? h(
+              'strong',
+              {},
+              [v.topic || this.name(v.data?.device_id), v.command || v.data?.command || v.data?.click_type].join(
+                ' · ',
+              ),
+            )
+          : null,
+        routineButton(
+          this.learning ? 'Taste drücken …' : v ? 'Erneut anlernen' : 'Anlernen starten',
+          'remote',
+          async () => {
+            if (this.learning) return;
+            const draft = this.draft;
+            const attempt = {};
+            this.learning = attempt;
+            this.render(true);
+            try {
+              const res = await this.call('managed_automations/learn', {
+                protocol: this.protocol || v?.kind || 'zha_event',
+              });
+              if (draft === this.draft && this.learning === attempt) set(res);
+            } catch (e) {
+              if (!this.dead && this.learning === attempt) this.error(e);
+            } finally {
+              if (this.learning === attempt) {
+                this.learning = null;
+                if (!this.dead) this.render(true);
+              }
+            }
+          },
+        ),
+      );
+    } else if (f.type === 'color') {
+      const colors = {
+        '': 'Unverändert',
+        '#ffcb88': 'Warmweiß',
+        '#ffffff': 'Weiß',
+        '#ff8800': 'Orange',
+        '#ff3333': 'Rot',
+        '#22bb66': 'Grün',
+        '#3377ff': 'Blau',
+      };
+      control = h(
+        'div',
+        { class: 'rt-colors' },
+        ...Object.entries(colors).map(([color, title]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              title,
+              'aria-label': title,
+              'aria-pressed': String(v === color),
+              style: { '--swatch': color || 'transparent' },
+              onClick: () => {
+                set(color);
+                this.render(true);
+              },
+            },
+            color ? null : icon('mdi:close'),
+          ),
+        ),
+        h(
+          'label',
+          {
+            'aria-pressed': String(!!v && !colors[v]),
+            style: {
+              '--swatch': v && !colors[v] ? v : 'conic-gradient(#ff6565,#ffe58d,#6be1a6,#63a3ff,#e6a3ff,#ff6565)',
+            },
+          },
+          h('input', {
+            type: 'color',
+            value: v || '#ffcb88',
+            'aria-label': 'Andere Farbe',
+            onChange: (e) => {
+              set(e.target.value);
+              this.render(true);
+            },
+          }),
+        ),
+      );
+    } else if (['time', 'number'].includes(f.type)) {
+      control = h(
+        'div',
+        { class: 'rt-input' },
+        h('input', {
+          type: f.type,
+          'aria-label': f.label,
+          min: f.min,
+          max: f.max,
+          step: f.step,
+          value: v ?? '',
+          placeholder: f.default == null ? 'Optional' : '',
+          onInput: (e) =>
+            set(e.target.value === '' ? null : f.type === 'number' ? Number(e.target.value) : e.target.value),
+        }),
+        f.unit || null,
+      );
+    } else {
+      const limit =
+        f.key === 'trigger_entity'
+          ? this.data.configured_trigger_ids
+          : ['target', 'entity'].includes(f.type) &&
+              f.domains?.length &&
+              f.domains.every((d) => ['light', 'switch', 'cover'].includes(d))
+            ? this.data.configured_target_ids
+            : null;
+      control = this.picker({ ...f, limit }, v, set);
+    }
+    return h('div', { class: 'field rt-field' }, label, control);
+  }
+  simpleInput(field, values) {
+    const key = field.key;
+    const input = values['shelly_input_' + key.split('_')[0]];
+    return input && !input.startsWith('event.') && /_(mode|custom_action)_(double|long)$/.test(key);
+  }
+  edit() {
+    const d = this.draft,
+      t = this.templates[d.kind],
+      v = d.inputs;
+    this.el.append(
+      h(
+        'div',
+        { class: 'rt-bar' },
+        routineButton(
+          this.item ? 'Übersicht' : 'Auswahl',
+          'chevron-left',
+          () => this.go(this.item ? 'list' : 'catalog'),
+          'rt-link',
+        ),
+        this.item && !t.native
+          ? routineButton('Löschen', 'delete-outline', () => this.remove(), 'danger small')
+          : null,
+      ),
+    );
+    if (['modified', 'missing'].includes(this.item?.drift_status)) {
+      this.el.append(routineButton('Gespeicherte Version wiederherstellen', 'restore', () => this.restore()));
+    }
+    if (!t.native)
+      this.el.append(
+        h(
+          'label',
+          { class: 'field' },
+          h('span', { class: 'field-label' }, 'Name'),
+          h('input', { type: 'text', value: d.name, onInput: (e) => (d.name = e.target.value) }),
+        ),
+      );
+    else this.el.append(h('strong', {}, d.name));
+    for (const section of new Set(t.fields.map((f) => f.section))) {
+      if (
+        d.kind === 'shelly' &&
+        ((section === 'Eingang 1' && v.inputs === 'left') || (section === 'Eingang 0' && v.inputs === 'right'))
+      )
+        continue;
+      const fields = t.fields.filter(
+        (f) =>
+          f.section === section &&
+          !(d.kind === 'shelly' && this.simpleInput(f, v)) &&
+          (!f.when || v[f.when[0]] === f.when[1]) &&
+          (!f.unless || v[f.unless[0]] !== f.unless[1]),
+      );
+      if (!fields.length) continue;
+      const open = this.opened.has(section);
+      this.el.append(
+        h(
+          'section',
+          { class: 'rt-section' },
+          h(
+            'button',
+            {
+              class: 'rt-heading',
+              type: 'button',
+              'aria-expanded': String(open),
+              onClick: () => {
+                if (open) this.opened.delete(section);
+                else this.opened.add(section);
+                this.render(true);
+              },
+            },
+            section,
+            icon(open ? 'mdi:chevron-up' : 'mdi:chevron-down'),
+          ),
+          open ? h('div', { class: 'rt-fields' }, ...fields.map((f) => this.field(f))) : null,
+        ),
+      );
+    }
+    const save = routineButton('Speichern', 'check', () => this.save(), 'primary');
+    save.disabled = !!this.learning || !!this.busy;
+    this.el.append(h('div', { class: 'rt-save' }, save));
+  }
+  async restore() {
+    const item = this.item;
+    const modified = item.drift_status === 'modified';
+    if (
+      !(await showConfirmDialog(this.el, {
+        title: 'Automatisierung wiederherstellen?',
+        message: modified ? 'Dadurch gehen die Änderungen in Home Assistant verloren.' : item.name,
+        confirmLabel: 'Wiederherstellen',
+      }))
+    )
+      return;
+    try {
+      const res = await this.call('managed_automations/reset', { record_id: item.id, force_overwrite: modified });
+      if (!res.reset) throw Error('Bitte die Übersicht aktualisieren und erneut versuchen.');
+      this.draft = null;
+      this.page = 'list';
+      await this.load();
+    } catch (e) {
+      this.error(e);
+    }
+  }
+  async remove() {
+    if (
+      !(await showConfirmDialog(this.el, {
+        title: 'Automatisierung löschen?',
+        message: `„${this.item.name}“ aus Home Assistant entfernen?`,
+        confirmLabel: 'Löschen',
+      }))
+    )
+      return;
+    try {
+      const res = await this.call('managed_automations/delete', { record_id: this.item.id });
+      if (!res.deleted) throw Error('Löschen fehlgeschlagen. Übersicht neu laden.');
+      this.draft = null;
+      this.page = 'list';
+      await this.load();
+    } catch (e) {
+      this.error(e);
+    }
+  }
+  async save() {
+    if (this.busy || this.learning) return;
+    const { kind, name, inputs } = this.draft;
+    this.busy = true;
+    const saveButton = this.el.querySelector('.rt-save button');
+    if (saveButton) saveButton.disabled = true;
+    try {
+      if (!name.trim()) throw Error('Bitte einen Namen eingeben.');
+      if (kind === 'native_blinds') {
+        const blinds = await this.call('blinds/get');
+        blinds[this.item.subject] = inputs;
+        await this.call('blinds/save', { blinds });
+      } else if (kind === 'native_adaptive') await this.call('adaptive_light/save', { config: inputs });
+      else {
+        const automation = { kind, name, inputs, id: this.item?.id, mode: this.item?.mode };
+        let res = await this.call('managed_automations/save', { automation });
+        if (res.requires_confirmation) {
+          if (
+            !(await showConfirmDialog(this.el, {
+              title: 'Änderungen überschreiben?',
+              message: 'Diese Automatisierung wurde in Home Assistant bearbeitet.',
+              confirmLabel: 'Überschreiben',
+            }))
+          )
+            return;
+          res = await this.call('managed_automations/save', { automation, force_overwrite: true });
+        }
+        if (!res.saved) throw Error('Speichern fehlgeschlagen');
+      }
+      this.query = '';
+      this.area = '';
+      this.page = 'list';
+      this.draft = null;
+      await this.load();
+      showToast(this.anchor || this.el, 'Gespeichert');
+    } catch (e) {
+      this.error(e);
+    } finally {
+      this.busy = false;
+      if (saveButton?.isConnected) saveButton.disabled = false;
+    }
   }
 }
 class ManagedAutomationsModal {
-  /**
-   * @param {{hass:object, initialView?:'list'|'create'|'edit', initialId?:string|null, onClose?:Function}} opts
-   */
-  constructor({ hass, initialView = 'list', initialId = null, onClose = null }) {
-    this.hass = hass;
-    this.onClose = onClose;
-
-    this._titleEl = h('h2', {}, initialView === 'create' ? 'Neue Automatisierung' : 'Schalter & Taster');
+  constructor(opts) {
+    this.onClose = opts.onClose;
+    const title = h('h2', {}, 'Automatisierungen');
     this.el = h('div', {
       class: 'overlay',
-      onClick: (e) => { if (e.target === this.el) this._close(); },
+      onClick: (e) => {
+        if (e.target === this.el) this.close();
+      },
     });
-
     this.view = new ManagedAutomationsView({
-      hass,
-      initialView,
-      initialId,
-      embedded: false,
+      ...opts,
       toastAnchor: this.el,
-      onHeaderChange: ({ title }) => { this._titleEl.textContent = title; },
-      onRequestClose: () => this._close(),
+      onHeaderChange: (text) => (title.textContent = text),
     });
-
-    const dialog = h('div', {
-      class: 'dialog ma-dialog',
-      role: 'dialog',
-      'aria-modal': 'true',
-      'aria-label': 'Automatisierungen',
-    },
-    h('div', { class: 'dialog-head' },
-      h('div', { class: 'dialog-head-icon' }, icon('mdi:gesture-tap-button')),
-      this._titleEl,
-      h('button', {
-        type: 'button',
-        class: 'icon-btn',
-        'aria-label': 'Schließen',
-        title: 'Schließen',
-        onClick: () => this._close(),
-      }, icon('mdi:close'))),
-    h('div', { class: 'dialog-body ma-dialog-body' }, this.view.el));
-
-    this.el.append(dialog);
-
-    this._onKeyDown = (e) => {
+    this.el.append(
+      h(
+        'div',
+        { class: 'dialog ma-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Automatisierungen' },
+        h(
+          'div',
+          { class: 'dialog-head' },
+          h('div', { class: 'dialog-head-icon' }, icon('mdi:lightning-bolt-outline')),
+          title,
+          h(
+            'button',
+            { class: 'icon-btn', 'aria-label': 'Schließen', onClick: () => this.close() },
+            icon('mdi:close'),
+          ),
+        ),
+        h('div', { class: 'dialog-body' }, this.view.el),
+      ),
+    );
+    this.key = (e) => {
       if (e.key === 'Escape') {
-        e.stopPropagation();
-        this._close();
+        if (this.view?.learning) {
+          this.view.learning = null;
+          this.view.render(true);
+          return;
+        }
+        this.close();
       }
     };
-    document.addEventListener('keydown', this._onKeyDown);
+    document.addEventListener('keydown', this.key);
   }
-
-  _close() {
+  close() {
     this.destroy();
     this.onClose?.();
   }
-
   destroy() {
-    if (this._onKeyDown) {
-      document.removeEventListener('keydown', this._onKeyDown);
-      this._onKeyDown = null;
-    }
-    this.view?.destroy?.();
-    this.view = null;
-    this.el?.remove();
-    this.el = null;
+    document.removeEventListener('keydown', this.key);
+    this.view.destroy();
+    this.el.remove();
   }
 }
 // ─── END: components/managed_automations_modal.js ───
@@ -10550,7 +10205,7 @@ class Settings {
       ['infos', 'Infos & Dienste', () => this._tabInfos(), 'mdi:weather-partly-cloudy', 'Infos'],
       ['nav', 'Navigation & Design', () => this._tabNavAndDesign(), 'mdi:palette-outline', 'Design'],
       ['devices', 'Geräte', () => this._tabDevices(), 'mdi:devices', 'Geräte'],
-      ['automations', 'Automationen', () => this._tabAutomations(), 'mdi:gesture-tap-button', 'Auto'],
+      ['automations', 'Automatisierungen', () => this._tabAutomations(), 'mdi:lightning-bolt-outline', 'Auto'],
     ];
     this._build();
     this.hass?.callWS?.({ type: 'smarthome_companion/hybrids/get' })
@@ -10558,7 +10213,7 @@ class Settings {
         const pref = res?.hybrid_settings?.preferred_protocol;
         if (pref) this.hybridPreferredProtocol = pref;
         this._hybridSettingsLoaded = true;
-        if (this.tab === 'nav' && this.el) this._renderBody(true);
+        if (this.tab === 'nav' && this.el && !this._dirty) this._renderBody(true);
       })
       ?.catch(() => {});
   }
@@ -11631,13 +11286,7 @@ class Settings {
       toastAnchor: this.el,
       embedded: true,
     }));
-    return [
-      this._title('Automatisierungen'),
-      h('div', { class: 'inline-notice' },
-        icon('mdi:information-outline'),
-        h('span', {}, 'Änderungen werden direkt in Home Assistant gespeichert.')),
-      view.el,
-    ];
+    return [view.el];
   }
 
   // ═══════════ TAB 5: Geräte & Gruppen ═══════════
@@ -12136,6 +11785,8 @@ class RoomEditModal {
 
 // ─── START: components/whats_new_modal.js ───
 // Apple-style "Neu in deinem Smart Home" welcome modal with strict per-user frequency limits.
+// Re-enable together with new highlights and a fresh storage version.
+const WHATS_NEW_ENABLED = false;
 const WHATS_NEW_MAX_SHOWS = 3;
 const WHATS_NEW_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000; // 10,800,000 ms (3 hours)
 const WHATS_NEW_STORAGE_PREFIX = 'smarthome_companion.whats_new.v1.';
@@ -12218,7 +11869,7 @@ function writeWhatsNewState(userId, state, storage = null) {
  * 2) At least 3 hours (10,800,000 ms) since last show/dismiss.
  */
 function shouldShowWhatsNew(userId, now = Date.now(), storage = null) {
-  if (!userId) return false;
+  if (!WHATS_NEW_ENABLED || !userId) return false;
   const state = readWhatsNewState(userId, storage);
   if (state.count >= WHATS_NEW_MAX_SHOWS) return false;
   if (state.lastShownAt > 0 && (now - state.lastShownAt) < WHATS_NEW_MIN_INTERVAL_MS) {
@@ -12332,9 +11983,10 @@ class DeviceWizard {
   /**
    * @param {{hass:object, initialDeviceId?:string, onClose:Function, onSaved:Function}} opts
    */
-  constructor({ hass, initialDeviceId, initialGroupId, onClose, onSaved }) {
+  constructor({ hass, initialDeviceId, initialGroupId, createGroup = false, onClose, onSaved }) {
     this.hass = hass;
     this.initialDeviceId = initialDeviceId || null;
+    this.createGroup = createGroup;
     this.initialGroupId = initialGroupId || null;
     this.directMode = !!(this.initialDeviceId || this.initialGroupId);
     this.onClose = onClose;
@@ -12474,6 +12126,11 @@ class DeviceWizard {
         }
       }
 
+      if (!preserveStep0 && this.createGroup) {
+        this.dialog.style.display = 'none';
+        this._openGroupModal(null, true);
+        return;
+      }
       if (!preserveStep0 && this.initialGroupId) {
         if (this.groups?.[this.initialGroupId]) {
           this.dialog.hidden = true;
@@ -13348,7 +13005,7 @@ class DeviceWizard {
 
   _openGroupModal(existingGroup = null, isDirect = false) {
     let selectedIds = existingGroup ? [...(existingGroup.children || [])] : Array.from(this.selectedDevices);
-    if (!existingGroup && selectedIds.length < 2) return;
+    if (!existingGroup && !isDirect && selectedIds.length < 2) return;
     const isMultiGroup = !existingGroup && selectedIds.some((id) => !!this.groups[id]);
 
     let groupName = existingGroup ? existingGroup.name : (isMultiGroup ? 'Hauptgruppe' : 'Lichtgruppe');
@@ -13595,7 +13252,7 @@ class DeviceWizard {
             class: 'btn primary',
             onClick: async () => {
               if (!groupName) { showToast(this.el, 'Name fehlt', { error: true }); return; }
-              if (selectedIds.length === 0) { showToast(this.el, 'Mind. 1 Element wählen', { error: true }); return; }
+              if (selectedIds.length < (existingGroup ? 1 : 2)) { showToast(this.el, existingGroup ? 'Element auswählen' : 'Mindestens zwei Geräte auswählen', { error: true }); return; }
               try {
                 const saveRes = await this.hass.callWS({
                   type: 'smarthome_companion/groups/save',
@@ -19085,8 +18742,9 @@ class CompanionDashboardPanel extends HTMLElement {
       onOpenRoom: (areaId) => this._openRoom(areaId),
       onEditRoom: (roomSpec) => this._openRoomEdit(roomSpec),
       onAddDevice: () => this._openWizard(null),
-      onOpenDevice: (deviceId) => {
-        this._openWizard(deviceId);
+      onOpenDevice: (deviceId, spec) => {
+        if (this._editMode) this._openAutomations('device', { deviceId, spec });
+        else this._openWizard(deviceId);
       },
       onOpenGroup: (groupId) => {
         this._openWizard(null, groupId);
@@ -19440,7 +19098,7 @@ class CompanionDashboardPanel extends HTMLElement {
     }
     this._closePlusMenu();
 
-    const makeItem = (ic, title, sub, onSelect) => h('button', {
+    const makeItem = (ic, title, onSelect) => h('button', {
       type: 'button',
       class: 'plus-menu-item',
       role: 'menuitem',
@@ -19450,20 +19108,18 @@ class CompanionDashboardPanel extends HTMLElement {
       },
     },
     h('span', { class: 'plus-menu-icon' }, icon(ic)),
-    h('span', { class: 'plus-menu-text' },
-      h('span', { class: 'plus-menu-title' }, title),
-      h('span', { class: 'plus-menu-sub' }, sub)));
+    h('span', { class: 'plus-menu-title' }, title));
 
     const menuEl = h('div', { class: 'plus-menu', role: 'menu', 'aria-label': 'Hinzufügen' },
-      makeItem('mdi:devices', 'Gerät einrichten', 'Geräte, Gruppen & Hybride', () => this._openWizard()),
-      makeItem('mdi:gesture-tap-button', 'Neue Automatisierung', 'Schalter & Taster ohne Blueprints', () => this._openAutomations('create')),
-      makeItem('mdi:tune-variant', 'Automatisierungen verwalten', 'Bestehende Taster bearbeiten', () => this._openAutomations('list')));
+      makeItem('mdi:devices', 'Gerät einrichten', () => this._openWizard()),
+      makeItem('mdi:folder-multiple-outline', 'Gruppe erstellen', () => this._openWizard(null, null, true)),
+      makeItem('mdi:lightning-bolt-outline', 'Automatisierung einrichten', () => this._openAutomations('create')));
 
     this.shadowRoot.append(menuEl);
     this._plusMenuEl = menuEl;
     this._plusMenuAnchor = anchorEl;
     this._plusMenuPortalCleanup = positionFloatingMenu(anchorEl, menuEl, {
-      minWidth: 268,
+      minWidth: 300, portalHost: this.shadowRoot,
       maxHeight: 280,
       matchWidth: false,
       alignRight: true,
@@ -19493,6 +19149,11 @@ class CompanionDashboardPanel extends HTMLElement {
       hass: this._hass,
       initialView,
       initialId,
+      onDevice: (id) => {
+        this._autoModal?.destroy();
+        this._autoModal = null;
+        this._openWizard(id);
+      },
       onClose: () => {
         this._autoModal?.destroy?.();
         this._autoModal = null;
@@ -19503,14 +19164,14 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   // ── device wizard ──
-  _openWizard(deviceId = null, groupId = null) {
+  _openWizard(deviceId = null, groupId = null, createGroup = false) {
     if (!this._isAdmin()) return;
     this._saveCurrentScroll();
     this._wizard?.destroy?.();
     this._wizard = new DeviceWizard({
       hass: this._hass,
       initialDeviceId: deviceId,
-      initialGroupId: groupId,
+      initialGroupId: groupId, createGroup,
       onClose: () => {
         this._wizard?.destroy?.();
         this._wizard = null;
@@ -19686,12 +19347,12 @@ class CompanionDashboardPanel extends HTMLElement {
   }
 
   _maybeShowWhatsNew() {
-    if (this._whatsNew || this._whatsNewTimer || this._wizard || this._settings || this._roomModal) return;
+    if (this._whatsNew || this._whatsNewTimer || this._wizard || this._settings || this._roomModal || this._autoModal || this._plusMenuEl) return;
     const userId = this._hass?.user?.id || this._data?.user?.id;
     if (!shouldShowWhatsNew(userId)) return;
     this._whatsNewTimer = setTimeout(() => {
       this._whatsNewTimer = null;
-      if (!this.isConnected || this._whatsNew || this._wizard || this._settings || this._roomModal) return;
+      if (!this.isConnected || this._whatsNew || this._wizard || this._settings || this._roomModal || this._autoModal || this._plusMenuEl) return;
       if (!shouldShowWhatsNew(userId)) return;
       recordWhatsNewShown(userId);
       this._whatsNew = new WhatsNewModal({
